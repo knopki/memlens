@@ -330,6 +330,53 @@ describe("console Remote over the real gateway", () => {
 		expect(answer.scopes.some((scope) => scope.live === 1)).toBe(true);
 	});
 
+	it("edits note metadata through the gateway", async () => {
+		const testCase = composition();
+		await registered(testCase);
+		const session = testCase.agent.id;
+		const saved = (await call(testCase, "action", {
+			input: {
+				session,
+				action: "note",
+				body: "Editor metadata",
+				ts: "2026-11-27T09:00:00.000Z",
+				refs: "https://example.com/a, https://example.com/b",
+				review_at: "2027-11-27T09:00:00.000Z",
+			},
+		})) as { id: string };
+		const open = async () => {
+			const hits = (await call(testCase, "search", {
+				input: { session, query: "Editor metadata" },
+			})) as { addr: string }[];
+			return call(testCase, "open", {
+				input: { session, target: hits[0]?.addr },
+			});
+		};
+		const first = (await open()) as { addr: string };
+		expect(first).toMatchObject({
+			id: saved.id,
+			ts: "2026-11-27T09:00:00.000Z",
+			refs: ["https://example.com/a", "https://example.com/b"],
+			review_at: "2027-11-27T09:00:00.000Z",
+		});
+		await call(testCase, "action", {
+			input: {
+				session,
+				action: "amend",
+				target: first.addr,
+				body: "Editor metadata",
+				ts: "2026-11-28T09:00:00.000Z",
+				refs: "",
+				review_at: "2027-12-01T09:00:00.000Z",
+			},
+		});
+		expect(await open()).toMatchObject({
+			ts: "2026-11-28T09:00:00.000Z",
+			refs: [],
+			review_at: "2027-12-01T09:00:00.000Z",
+		});
+	});
+
 	it("rejects a malformed input before the service runs", async () => {
 		const testCase = composition();
 		await registered(testCase);

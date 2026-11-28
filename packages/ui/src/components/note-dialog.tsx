@@ -2,8 +2,7 @@
  * #region moduleContract
  * @purpose Give both console hosts one React record form, so a human creates, amends, or supersedes
  * a note from the shared component layer.
- * @scope The five form values, the character count, the two footer actions, and the save call.
- * NOT: the transport, the address, the store rules, and the stylesheet.
+ * @scope The record form. NOT: persistence or transport.
  * @invariants The form renders nothing while the API holds no open dialog.
  * @invariants A field text goes into a control value or into a text node, never into markup.
  * @invariants The form holds the drafts only. The open dialog, the status text, and the save come
@@ -16,7 +15,7 @@
  */
 
 import type { NoteKind } from "@memlens/core";
-import { NOTE_KINDS } from "@memlens/core/view";
+import { dayOf, NOTE_KINDS } from "@memlens/core/view";
 import type { JSX } from "react";
 import { useState } from "react";
 import { kindName } from "../format.js";
@@ -29,6 +28,7 @@ import {
 	Button,
 	Dialog,
 	Field,
+	KeyValue,
 	Select,
 	TextArea,
 	TextInput,
@@ -63,13 +63,7 @@ interface NoteFormProps {
 function NoteForm({ api, dialog }: NoteFormProps): JSX.Element {
 	const t = api.t;
 	const amend = dialog.mode === "amend";
-	const [draft, setDraft] = useState<DialogPayload>({
-		body: dialog.body,
-		longform: dialog.longform,
-		scope: dialog.scope,
-		kind: dialog.kind,
-		supersedes: dialog.supersedes,
-	});
+	const [draft, setDraft] = useState<DialogPayload>(dialog);
 	const patch = (fields: Partial<DialogPayload>): void =>
 		setDraft((current) => ({ ...current, ...fields }));
 	const close = (): void => api.call.closeDialog();
@@ -134,6 +128,42 @@ function NoteForm({ api, dialog }: NoteFormProps): JSX.Element {
 					/>
 				</Field>
 			</div>
+			<div className="row2">
+				<Field label={t("time")}>
+					<TextInput
+						id="note-time"
+						type="date"
+						required={amend}
+						value={draft.ts ? dayOf(draft.ts) : ""}
+						onChange={(ts) =>
+							patch({ ts: ts ? new Date(`${ts}T00:00:00`).toISOString() : "" })
+						}
+					/>
+				</Field>
+				<Field label={t("reviewAt")}>
+					<TextInput
+						id="note-review"
+						type="date"
+						required={Boolean(dialog.review_at)}
+						value={draft.review_at ? dayOf(draft.review_at) : ""}
+						onChange={(date) =>
+							patch({
+								review_at: date
+									? new Date(`${date}T00:00:00`).toISOString()
+									: "",
+							})
+						}
+					/>
+				</Field>
+			</div>
+			<Field label={t("refs")}>
+				<TextInput
+					id="note-refs"
+					value={draft.refs ?? ""}
+					onChange={(refs) => patch({ refs })}
+					spellCheck={false}
+				/>
+			</Field>
 			{amend && dialog.links.length ? (
 				<Field label={t("supersedesLinks")}>
 					<div className="links">
@@ -152,6 +182,16 @@ function NoteForm({ api, dialog }: NoteFormProps): JSX.Element {
 					spellCheck={false}
 				/>
 			</Field>
+			{dialog.id ? (
+				<KeyValue
+					rows={[
+						[t("id"), dialog.id],
+						...(dialog.supersededBy
+							? [[t("supersededBy"), dialog.supersededBy] as [string, string]]
+							: []),
+					]}
+				/>
+			) : null}
 		</Dialog>
 	);
 }

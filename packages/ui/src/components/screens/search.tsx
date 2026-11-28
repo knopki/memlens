@@ -127,6 +127,7 @@ function SearchScreen({ api }: ScreenProps): JSX.Element {
 							<Select
 								value={scope}
 								options={scopeOptions}
+								ariaLabel={t("scope")}
 								onChange={setScope}
 							/>
 						),
@@ -150,23 +151,37 @@ function SearchScreen({ api }: ScreenProps): JSX.Element {
 					{
 						label: t("since"),
 						control: (
-							<TextInput type="date" value={since} onChange={setSince} />
+							<TextInput
+								type="date"
+								value={since}
+								ariaLabel={t("since")}
+								onChange={setSince}
+							/>
 						),
 					},
 					{
 						label: t("until"),
 						control: (
-							<TextInput type="date" value={until} onChange={setUntil} />
+							<TextInput
+								type="date"
+								value={until}
+								ariaLabel={t("until")}
+								onChange={setUntil}
+							/>
 						),
 					},
 					{
 						label: t("dueOnly"),
 						control: (
-							<input
-								type="checkbox"
-								checked={due}
-								onChange={(event) => setDue(event.target.checked)}
-							/>
+							<span className="check">
+								<input
+									type="checkbox"
+									checked={due}
+									aria-label={t("dueOnly")}
+									onChange={(event) => setDue(event.target.checked)}
+								/>
+								<span className="box" aria-hidden="true" />
+							</span>
 						),
 					},
 					{
@@ -178,6 +193,7 @@ function SearchScreen({ api }: ScreenProps): JSX.Element {
 								onChange={setLimit}
 								min="1"
 								max="50"
+								ariaLabel={t("limit")}
 							/>
 						),
 					},

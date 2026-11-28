@@ -64,6 +64,9 @@ export interface DialogPayload {
 	readonly scope: string;
 	readonly kind: NoteKind | "";
 	readonly supersedes: string;
+	readonly ts?: string;
+	readonly refs?: string;
+	readonly review_at?: string;
 }
 // #endregion INTERFACE_DialogPayload
 
@@ -78,6 +81,8 @@ export interface DialogPayload {
 export interface DialogState extends DialogPayload {
 	readonly mode: DialogMode;
 	readonly target: string;
+	readonly id: string;
+	readonly supersededBy: string;
 
 	/** The supersede links that the record holds. The form shows them and adds no removal. */
 	readonly links: readonly string[];

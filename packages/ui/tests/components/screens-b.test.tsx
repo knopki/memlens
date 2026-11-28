@@ -75,6 +75,8 @@ const PROPOSAL: Proposal = {
 const CREATE_NOTE: DialogState = {
 	mode: "create",
 	target: "",
+	id: "",
+	supersededBy: "",
 	body: "the alpha note",
 	longform: "the doc",
 	scope: "project:alpha",
@@ -87,6 +89,11 @@ const CREATE_NOTE: DialogState = {
 const AMEND_NOTE: DialogState = {
 	mode: "amend",
 	target: "project:alpha#1",
+	id: "01M8FBJVXRX1AHQD3BN4NMZJVG",
+	supersededBy: "project:alpha#9",
+	ts: "2026-11-27T10:15:23.123Z",
+	refs: "https://example.com/note",
+	review_at: "2027-11-27T11:30:00.000Z",
 	body: "the due note",
 	longform: "",
 	scope: "project:alpha",
@@ -220,13 +227,23 @@ describe("search screen", () => {
 		expect(markup).toContain("Find notes by words.");
 		expect(markup).toContain('class="searchbar"');
 		expect(markup).toContain('class="filters"');
-		expect(markup).toContain("<span>scope</span>");
-		expect(markup).toContain("<span>kind</span>");
-		expect(markup).toContain("<span>since</span>");
-		expect(markup).toContain("<span>until</span>");
-		expect(markup).toContain("<span>due for review</span>");
-		expect(markup).toContain('type="checkbox"');
-		expect(markup).toContain("<span>limit</span>");
+		for (const label of [
+			"scope",
+			"kind",
+			"since",
+			"until",
+			"due for review",
+			"limit",
+		]) {
+			expect(markup).toContain(`<legend>${label}</legend>`);
+		}
+		expect(markup).toMatch(/<select aria-label="scope"/);
+		expect(markup).toMatch(/<input type="date" aria-label="since"/);
+		expect(markup).toMatch(/<input type="date" aria-label="until"/);
+		expect(markup).toMatch(
+			/<input type="checkbox" aria-label="due for review"/,
+		);
+		expect(markup).toMatch(/<input type="number" aria-label="limit"/);
 		expect(markup).toContain('<option value="project:alpha" selected="">');
 		expect(markup).toContain(">Find</button>");
 		expect(markup).toContain('<span class="t">1 matches</span>');
@@ -245,6 +262,24 @@ describe("search screen", () => {
 		expect(markup).toContain('<p class="muted">Select a line.</p>');
 	});
 
+	it("names each filter with a fieldset caption and no label around the kinds", () => {
+		const markup = renderToStaticMarkup(<Search api={apiOf(stateOf({}))} />);
+		expect(markup).toMatch(
+			/<fieldset><legend>kind<\/legend><div class="kinds"><button/,
+		);
+		expect(markup).toMatch(
+			/<fieldset><legend>scope<\/legend><select aria-label="scope"/,
+		);
+		expect(markup).not.toMatch(/<label[\s>]/);
+	});
+
+	it("wraps the due checkbox in the styled box", () => {
+		const markup = renderToStaticMarkup(<Search api={apiOf(stateOf({}))} />);
+		expect(markup).toContain(
+			'<span class="check"><input type="checkbox" aria-label="due for review"/><span class="box" aria-hidden="true"></span></span>',
+		);
+	});
+
 	it("keeps the body text and states the empty list", () => {
 		const markup = renderToStaticMarkup(
 			<Search api={apiOf(stateOf({ query: "alpha" }))} />,
@@ -260,6 +295,8 @@ describe("review screen", () => {
 			<Review api={apiOf(stateOf({ screen: "review" }))} />,
 		);
 		expect(markup).toContain("The notes with a review time of now");
+		expect(markup).toContain("<fieldset><legend>kind</legend>");
+		expect(markup).toMatch(/<select aria-label="kind"/);
 		expect(markup).toContain('<span class="t">Due</span>');
 		expect(markup).toContain('<span class="r">1 / 1</span>');
 		expect(markup).toContain('<span class="r">1 / 4</span>');
@@ -423,7 +460,7 @@ describe("note dialog", () => {
 		);
 	});
 
-	it("renders the five fields and the two actions of a new note", () => {
+	it("renders the note fields and the two actions of a new note", () => {
 		const markup = renderToStaticMarkup(
 			<NoteDialog api={apiOf(stateOf({ dialog: CREATE_NOTE }))} />,
 		);
@@ -448,6 +485,17 @@ describe("note dialog", () => {
 		expect(markup).toContain('<span class="t">Amend note</span>');
 		expect(markup).toContain(">Save changes</button>");
 		expect(markup).not.toContain('class="hint"');
+		expect(markup).toContain('id="note-time" required="" value="2026-11-27"');
+		expect(markup).toContain('id="note-review" required="" value="2027-11-27"');
+		expect(markup).toContain(
+			'id="note-refs" spellCheck="false" value="https://example.com/note"',
+		);
+		expect(markup).toContain("01M8FBJVXRX1AHQD3BN4NMZJVG");
+		expect(markup).toContain("project:alpha#9");
+		expect(markup).toContain("superseded by");
+		expect(markup.indexOf('class="kv"')).toBeGreaterThan(
+			markup.indexOf('id="note-refs"'),
+		);
 	});
 
 	it("shows the links of the record as text and takes added addresses only", () => {

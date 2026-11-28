@@ -120,6 +120,7 @@ export function Review({ api }: ScreenProps): JSX.Element | null {
 							<Select
 								value={state.reviewKind}
 								options={kinds}
+								ariaLabel={t("kindLabel")}
 								onChange={(value) =>
 									void api.call.reload(value as NoteKind | "")
 								}

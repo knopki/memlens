@@ -57,7 +57,7 @@ import {
 import { type OpenChildren, type OpenEntry, openNote } from "./reads.js";
 import { isCatalogKey, validateScopeKey } from "./scope.js";
 import { resolveTarget } from "./target.js";
-import { addDaysAtTime, nowIso } from "./time.js";
+import { addDaysAtTime, nowIso, parseNoteTime } from "./time.js";
 
 const debug = debuglog("memlens:console");
 
@@ -91,6 +91,18 @@ export function text(fields: Fields, key: string): string {
 	return value;
 }
 // #endregion FUNC_text
+
+function isoField(fields: Fields, key: string): string | undefined {
+	const value = text(fields, key);
+	if (!value) return undefined;
+	const time = parseNoteTime(value);
+	if (time === null)
+		throw new MemlensError(
+			"Usage",
+			`The field ${key} must be a day or an ISO 8601 time.`,
+		);
+	return time;
+}
 
 // #region FUNC_allowedScope
 /** @purpose Refuse a scope outside the profile of the host, so one request changes no record of
@@ -181,14 +193,18 @@ function applyNote(
 		.map((item) => item.trim())
 		.filter(Boolean)
 		.map((target) => targetRecord(host, scope, target).id);
+	const refs =
+		fields.refs === undefined ? undefined : listField(fields, "refs");
+	const reviewAt = isoField(fields, "review_at");
 	const saved = note(host.store, {
 		scope,
 		body: text(fields, "body"),
 		kind,
 		longform: text(fields, "longform"),
 		...(supersedes.length ? { supersedes } : {}),
-		ts: nowIso(),
-		review_at: addDaysAtTime(Date.now(), host.config.review[kind]),
+		...(refs === undefined ? {} : { refs }),
+		ts: isoField(fields, "ts") ?? nowIso(),
+		review_at: reviewAt ?? addDaysAtTime(Date.now(), host.config.review[kind]),
 		session: "ui",
 		turn: "ui",
 		preset: "ui",
@@ -360,14 +376,14 @@ function applyRecordAction(
 // #endregion FUNC_applyRecordAction
 
 // #region FUNC_amendRecord
-/**
- * @purpose Change the body, the longform, the kind, the scope, or the supersedes of one note.
- * @invariants One publish applies the supersede links and the amendment, so a refused edit changes
- *   no note.
- */
+/** @purpose Let a human correct one note. */
 function amendRecord(host: ConsoleHost, record: Note, fields: Fields): void {
 	const destination = text(fields, "dest") || record.scope;
 	const kind = text(fields, "kind");
+	const ts = isoField(fields, "ts");
+	const refs =
+		fields.refs === undefined ? undefined : listField(fields, "refs");
+	const reviewAt = isoField(fields, "review_at");
 	const destScope = allowedScope(host, destination);
 	const targets = text(fields, "supersedes")
 		.split(",")
@@ -382,7 +398,10 @@ function amendRecord(host: ConsoleHost, record: Note, fields: Fields): void {
 			body: text(fields, "body"),
 			longform: text(fields, "longform"),
 			...(kind ? { kind: noteKind(kind) } : {}),
+			...(ts ? { ts } : {}),
+			...(refs === undefined ? {} : { refs }),
 		});
+		if (reviewAt !== undefined) reviewTx(tx, { id: record.id, reviewAt });
 	});
 }
 // #endregion FUNC_amendRecord

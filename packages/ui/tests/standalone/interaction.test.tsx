@@ -229,7 +229,9 @@ describe("standalone interaction", () => {
 		// The kind buttons are in the order of the store: fact is the third, and task is the fifth.
 		await click(container, ".kinds button:nth-child(3)");
 		await click(container, ".kinds button:nth-child(5)");
-		await pick(container, ".filters label:nth-of-type(4) input", "2026-11-30");
+		// The caption sits outside a label, so a click near it reaches no kind button.
+		await click(container, ".filters fieldset:nth-of-type(2) legend");
+		await pick(container, '.filters input[aria-label="until"]', "2026-11-30");
 		await click(container, '.filters input[type="checkbox"]');
 		await key(need(container, ".searchbar input"), "Enter");
 
@@ -378,6 +380,9 @@ describe("standalone interaction", () => {
 		});
 
 		await type(container, "dialog textarea", "hello");
+		await type(container, "#note-time", "2026-11-27");
+		await type(container, "#note-review", "2027-11-27");
+		await type(container, "#note-refs", "https://example.com/new");
 		await act(async () => {
 			need(container, "dialog form").dispatchEvent(
 				new Event("submit", { bubbles: true, cancelable: true }),
@@ -391,8 +396,65 @@ describe("standalone interaction", () => {
 			body: "hello",
 			kind: "note",
 			scope: "project:alpha",
+			ts: new Date("2026-11-27T00:00:00").toISOString(),
+			review_at: new Date("2027-11-27T00:00:00").toISOString(),
+			refs: "https://example.com/new",
 		});
 		expect(h.state().dialog).toBeNull();
+	});
+
+	it("edits note dates and links without removing the review date", async () => {
+		const h = harness(
+			{
+				open: async () =>
+					entryOf("project:alpha", 3, {
+						ts: "2026-11-27T10:15:23.123Z",
+						refs: ["https://example.com/old"],
+						review_at: "2027-11-27T11:30:00.000Z",
+					}),
+			},
+			{ model: viewOf() },
+		);
+		const container = await mount(h);
+		await act(async () => {
+			await h.call.editNote("project:alpha#3", false);
+		});
+		expect((need(container, "#note-time") as HTMLInputElement).value).toBe(
+			"2026-11-27",
+		);
+		await type(container, "#note-time", "2026-11-28");
+		await type(container, "#note-review", "2027-12-01");
+		await type(
+			container,
+			"#note-refs",
+			"https://example.com/new, https://example.com/other",
+		);
+		await click(container, 'dialog button[type="submit"]');
+		expect(
+			h.calls.filter((call) => call.name === "amend").at(-1)?.fields,
+		).toMatchObject({
+			ts: new Date("2026-11-28T00:00:00").toISOString(),
+			review_at: new Date("2027-12-01T00:00:00").toISOString(),
+			refs: "https://example.com/new, https://example.com/other",
+		});
+		await act(async () => {
+			await h.call.editNote("project:alpha#3", false);
+		});
+		await type(container, "#note-review", "");
+		expect(
+			(need(container, "#note-review") as HTMLInputElement).validity
+				.valueMissing,
+		).toBe(true);
+		await type(container, "#note-review", "2027-11-27");
+		await type(container, "#note-refs", "");
+		await click(container, 'dialog button[type="submit"]');
+		expect(
+			h.calls.filter((call) => call.name === "amend").at(-1)?.fields,
+		).toMatchObject({
+			ts: "2026-11-27T10:15:23.123Z",
+			review_at: new Date("2027-11-27T00:00:00").toISOString(),
+			refs: "",
+		});
 	});
 
 	it("drops the armed confirm when another record opens", async () => {

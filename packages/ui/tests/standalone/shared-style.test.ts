@@ -2,7 +2,8 @@
  * #region moduleContract
  * @purpose Hold the shared stylesheet to the surface scope, so no rule of a console reaches the
  * page of a host and no page rule reaches a console control.
- * @scope The selector scope, the colour values, and the page elements of the shared source.
+ * @scope The selector scope, the colour values, the page elements, the filter fieldset, and the
+ *   filter checkbox of the shared source.
  * @invariants Each test reads the shared source from the package, as the build reads it.
  * @dependencies READS: the shared stylesheet
  * @keywords test, style, css, scope, selector, colour, page element, shared
@@ -25,6 +26,18 @@ function source(): string {
 }
 // #endregion FUNC_source
 
+// #region FUNC_rule
+/**
+ * @purpose Give the declarations of one rule of the shared stylesheet.
+ * @invariants A missing selector fails the guard, so a renamed rule cannot pass.
+ */
+function rule(css: string, selector: string): string {
+	const at = css.indexOf(selector);
+	expect(at).toBeGreaterThan(-1);
+	return css.slice(at, css.indexOf("}", at));
+}
+// #endregion FUNC_rule
+
 describe("shared stylesheet", () => {
 	it("keeps every selector under the surface root", () => {
 		const selectors = source()
@@ -45,5 +58,34 @@ describe("shared stylesheet", () => {
 
 	it("reaches no page element", () => {
 		expect(source()).not.toMatch(/(^|[\s,{])(:root|html|body|\*)/m);
+	});
+
+	it("resets the filter fieldset and its caption for the flex row", () => {
+		const css = source();
+		const fieldset = rule(css, ".ml-console .filters fieldset {");
+		expect(fieldset).toMatch(/border:\s*0/);
+		expect(fieldset).toMatch(/margin:\s*0/);
+		expect(fieldset).toMatch(/padding:\s*0/);
+		expect(rule(css, ".ml-console .filters legend {")).toMatch(/padding:\s*0/);
+	});
+
+	it("gives the filter checkbox one explicit style for both hosts", () => {
+		const css = source();
+		const check = rule(css, ".ml-console .filters .check {");
+		expect(check).toMatch(/display:\s*block/);
+		expect(check).toMatch(/width:\s*16px/);
+		expect(check).toMatch(/height:\s*16px/);
+		expect(rule(css, ".ml-console .filters .check input {")).toMatch(
+			/appearance:\s*none/,
+		);
+		expect(
+			rule(css, ".ml-console .filters .check input:checked + .box {"),
+		).toMatch(/background:\s*var\(--ml-accent\)/);
+		expect(
+			rule(css, ".ml-console .filters .check input:checked + .box::after"),
+		).toMatch(/clip-path:\s*polygon/);
+		expect(
+			rule(css, ".ml-console .filters .check input:focus-visible + .box {"),
+		).toMatch(/outline:\s*2px solid var\(--ml-accent\)/);
 	});
 });

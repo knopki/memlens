@@ -103,6 +103,9 @@ export interface TextInputProps {
 	readonly id?: string;
 	readonly className?: string;
 
+	/** The accessible name, for a field that no label wraps. */
+	readonly ariaLabel?: string;
+
 	/** The key handler of the field. A shell uses it for the Enter key. */
 	readonly onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
 }
@@ -119,6 +122,7 @@ export function TextInput({
 	spellCheck,
 	id,
 	className,
+	ariaLabel,
 	onKeyDown,
 }: TextInputProps): JSX.Element {
 	return (
@@ -126,6 +130,7 @@ export function TextInput({
 			type={type}
 			className={className}
 			id={id}
+			aria-label={ariaLabel}
 			value={value}
 			onChange={(event) => onChange(event.target.value)}
 			onKeyDown={onKeyDown}
@@ -197,6 +202,9 @@ export interface SelectProps {
 	readonly onChange: (value: string) => void;
 	readonly id?: string;
 	readonly className?: string;
+
+	/** The accessible name, for a select that no label wraps. */
+	readonly ariaLabel?: string;
 }
 
 export function Select({
@@ -205,11 +213,13 @@ export function Select({
 	onChange,
 	id,
 	className,
+	ariaLabel,
 }: SelectProps): JSX.Element {
 	return (
 		<select
 			className={className}
 			id={id}
+			aria-label={ariaLabel}
 			value={value}
 			onChange={(event) => onChange(event.target.value)}
 		>
@@ -285,8 +295,7 @@ export function Field({ label, hint, children }: FieldProps): JSX.Element {
 
 // #region COMPONENT_FilterBar
 /**
- * @purpose Give one row of labelled filters.
- * @invariants Each filter holds one label and one control.
+ * @purpose Name the filters of one row, so a caption never reaches a control.
  */
 export interface Filter {
 	readonly label: string;
@@ -301,11 +310,10 @@ export function FilterBar({ filters }: FilterBarProps): JSX.Element {
 	return (
 		<div className="filters">
 			{filters.map((filter) => (
-				// biome-ignore lint/a11y/noLabelWithoutControl: the control arrives as a child
-				<label key={filter.label}>
-					<span>{filter.label}</span>
+				<fieldset key={filter.label}>
+					<legend>{filter.label}</legend>
 					{filter.control}
-				</label>
+				</fieldset>
 			))}
 		</div>
 	);
