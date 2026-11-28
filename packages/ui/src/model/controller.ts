@@ -590,6 +590,11 @@ export function createConsoleController(
 			kind: record?.noteKind ?? "note",
 			supersedes: amend ? "" : supersedes,
 			links: amend ? record.supersedes : [],
+			id: amend ? record.id : "",
+			supersededBy: amend ? (record.superseded_by ?? "") : "",
+			ts: amend ? record.ts : "",
+			refs: record?.refs.join(", ") ?? "",
+			...(amend ? { review_at: record.review_at ?? "" } : {}),
 		};
 	}
 	// #endregion FUNC_dialogOf
@@ -608,15 +613,23 @@ export function createConsoleController(
 			longform: payload.longform,
 			kind: payload.kind,
 			supersedes: payload.supersedes,
+			...(payload.ts ? { ts: payload.ts } : {}),
+			...(payload.refs !== undefined &&
+			(dialog.mode !== "amend" || payload.refs !== dialog.refs)
+				? { refs: payload.refs }
+				: {}),
+			...(payload.review_at && payload.review_at !== dialog.review_at
+				? { review_at: payload.review_at }
+				: {}),
 		};
 		if (dialog.mode === "amend") {
 			fields.target = dialog.target;
 			fields.dest = payload.scope;
-			await runAction("amend", fields);
-			return;
+		} else {
+			fields.scope = payload.scope;
 		}
-		fields.scope = payload.scope;
-		await runAction("note", fields);
+		await runAction(dialog.mode === "amend" ? "amend" : "note", fields);
+		if (get().screen === "search") await find("none");
 	}
 	// #endregion FUNC_saveDialog
 

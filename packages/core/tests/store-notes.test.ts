@@ -319,6 +319,155 @@ describe("amend", () => {
 });
 // #endregion FUNC_test_amend
 
+// #region FUNC_test_amendMetadata
+/**
+ * @purpose Prove that an amendment moves a note to its new time rank and changes its links.
+ */
+describe("amend metadata", () => {
+	it.each([0, 1, 2])(
+		"keeps every slot when note %i passes no other note",
+		(index) => {
+			const { store } = fresh();
+			const days = [1, 10, 20];
+			const ids = days.map((day, i) =>
+				idOf(
+					note(store, {
+						...BASE,
+						body: `Fact ${i}.`,
+						ts: `2026-01-${String(day).padStart(2, "0")}T00:00:00.000Z`,
+					}),
+				),
+			);
+			const slots = ids.map((id) => row(store, id).pos);
+			const day = days[index];
+			const id = ids[index];
+			assert.ok(day !== undefined && id !== undefined);
+			for (let offset = 1; offset <= 5; offset++) {
+				const ts = `2026-01-${String(day + offset).padStart(2, "0")}T00:00:00.000Z`;
+				amend(store, { id, ts });
+				assert.equal(row(store, id).ts, ts);
+				assert.deepEqual(
+					ids.map((id) => row(store, id).pos),
+					slots,
+				);
+			}
+		},
+	);
+
+	it("moves a note to an earlier slot when the time changes", () => {
+		const { store } = fresh();
+		const jan = idOf(
+			note(store, {
+				...BASE,
+				body: "The first fact.",
+				ts: "2026-01-01T00:00:00.000Z",
+			}),
+		);
+		const mar = idOf(
+			note(store, {
+				...BASE,
+				body: "The third fact.",
+				ts: "2026-03-01T00:00:00.000Z",
+			}),
+		);
+		const apr = idOf(
+			note(store, {
+				...BASE,
+				body: "The fourth fact.",
+				ts: "2026-04-01T00:00:00.000Z",
+			}),
+		);
+		amend(store, { id: apr, ts: "2026-02-01T00:00:00.000Z" });
+		assert.deepEqual(order(store, BASE.scope), [jan, apr, mar]);
+		assert.equal(row(store, apr).ts, "2026-02-01T00:00:00.000Z");
+	});
+
+	it("moves a note to a later slot when the time changes", () => {
+		const { store } = fresh();
+		const jan = idOf(
+			note(store, {
+				...BASE,
+				body: "The first fact.",
+				ts: "2026-01-01T00:00:00.000Z",
+			}),
+		);
+		const mar = idOf(
+			note(store, {
+				...BASE,
+				body: "The third fact.",
+				ts: "2026-03-01T00:00:00.000Z",
+			}),
+		);
+		amend(store, { id: jan, ts: "2026-05-01T00:00:00.000Z" });
+		assert.deepEqual(order(store, BASE.scope), [mar, jan]);
+		assert.equal(row(store, jan).ts, "2026-05-01T00:00:00.000Z");
+	});
+
+	it("deletes the nodes over the old slot of a retimed note", () => {
+		const { store } = fresh();
+		const id = idOf(
+			note(store, {
+				...BASE,
+				body: "One fact.",
+				ts: "2026-01-01T00:00:00.000Z",
+			}),
+		);
+		addNode(store.handle(), "pair");
+		amend(store, { id, ts: "2026-03-01T00:00:00.000Z" });
+		assert.equal(
+			count(
+				store,
+				"SELECT count(*) AS c FROM nodes WHERE scope = ?",
+				BASE.scope,
+			),
+			0,
+		);
+	});
+
+	it("keeps the stored time text of the same instant", () => {
+		const { store } = fresh();
+		const id = idOf(
+			note(store, {
+				...BASE,
+				body: "One fact.",
+				ts: "2026-01-01T09:30:00.000Z",
+			}),
+		);
+		const pos = row(store, id).pos;
+		amend(store, { id, ts: "2026-01-01T12:30:00.000+03:00" });
+		assert.equal(row(store, id).ts, "2026-01-01T09:30:00.000Z");
+		assert.equal(row(store, id).pos, pos);
+	});
+
+	it("changes the links of a note, and an absent field keeps them", () => {
+		const { store } = fresh();
+		const id = idOf(
+			note(store, { ...BASE, body: "One fact.", refs: ["doc:one"] }),
+		);
+		assert.deepEqual(row(store, id).refs, '["doc:one"]');
+		amend(store, { id, refs: ["doc:two", "doc:three"] });
+		assert.deepEqual(JSON.parse(String(row(store, id).refs)), [
+			"doc:two",
+			"doc:three",
+		]);
+		amend(store, { id, body: "The changed fact." });
+		assert.deepEqual(JSON.parse(String(row(store, id).refs)), [
+			"doc:two",
+			"doc:three",
+		]);
+	});
+
+	it("clears the links of a note", () => {
+		const { store } = fresh();
+		const id = idOf(
+			note(store, { ...BASE, body: "One fact.", refs: ["doc:one"] }),
+		);
+		amend(store, { id, refs: [] });
+		assert.equal(row(store, id).refs, "[]");
+	});
+});
+// #endregion FUNC_test_amendMetadata
+
 // #region FUNC_test_hide
 /**
  * @purpose Prove that a hide removes the index row and keeps the content row.

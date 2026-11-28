@@ -1,10 +1,10 @@
 /**
  * #region moduleContract
- * @purpose Prove that each console screen answers only its own data from selective store reads.
- * @scope The scope counts, the overview context, the tree, the catalog, the review, the
- *   maintenance, and the session answers, and the SQL of one read.
+ * @purpose Prove that each console screen answers its own data from selective store reads, and
+ *   that each note action applies its fields.
+ * @scope The screen answers, the SQL of one read, and the note save and amendment.
  * @invariants Each test writes its rows by raw SQL, so the read meets the exact store states.
- * @keywords test, console, screen, overview, session, catalog, review, maintenance, sql
+ * @keywords test, console, screen, overview, session, catalog, review, maintenance, sql, action
  * #endregion moduleContract
  */
 
@@ -23,6 +23,8 @@ import {
 import {
 	type ConsoleChildren,
 	type ConsoleEntry,
+	type ConsoleHost,
+	consoleAction,
 	consoleOpen,
 	consoleSearch,
 } from "../src/domain/console-backend.js";
@@ -91,34 +93,43 @@ interface Row {
 	readonly ts?: string;
 	readonly longform?: string;
 	readonly review_at?: string | null;
+	readonly refs?: readonly string[];
 }
 
 const INSERT_NOTE = `INSERT INTO notes
 	(id, scope, pos, state, kind, body, longform, refs, ts, created_at, modified_at, review_at, v, v_content)
-	VALUES (?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?, ?)`;
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
 function addNote(store: Store, row: Row): void {
 	const scope = row.scope ?? "project:a";
 	const ts = row.ts ?? NOW;
 	const version = `v-${scope}-${row.pos}`;
-	store
-		.handle()
-		.prepare(INSERT_NOTE)
-		.run(
-			`id-${scope}-${row.pos}`,
-			scope,
-			row.pos,
-			row.state ?? "live",
-			row.kind ?? "fact",
-			row.body,
-			row.longform ?? null,
-			ts,
-			ts,
-			ts,
-			row.review_at ?? null,
-			version,
-			version,
-		);
+	const db = store.handle();
+	db.prepare(INSERT_NOTE).run(
+		`id-${scope}-${row.pos}`,
+		scope,
+		row.pos,
+		row.state ?? "live",
+		row.kind ?? "fact",
+		row.body,
+		row.longform ?? null,
+		JSON.stringify(row.refs ?? []),
+		ts,
+		ts,
+		ts,
+		row.review_at ?? null,
+		version,
+		version,
+	);
+	if ((row.state ?? "live") !== "live") return;
+	const n = db
+		.prepare("SELECT n FROM notes WHERE id = ?")
+		.get(`id-${scope}-${row.pos}`)?.n;
+	db.prepare("INSERT INTO fts(rowid, body, longform) VALUES (?, ?, ?)").run(
+		Number(n),
+		row.body,
+		row.longform ?? null,
+	);
 }
 
 function addLive(store: Store, count: number, scope = "project:a"): void {
@@ -254,6 +265,29 @@ function watchSql(store: Store): {
 		} as unknown as ReturnType<typeof db.prepare>;
 	}) as typeof db.prepare);
 	return { sql, calls };
+}
+
+const DAY_MS = 86_400_000;
+
+/** One host of the action tests. */
+function actionHost(store: Store): ConsoleHost {
+	return { store, config: config(), scopes: ["project:a" as ScopeKey] };
+}
+
+/** Open one note of the action tests. */
+function opened(host: ConsoleHost, target: string): ConsoleEntry {
+	const answer = consoleOpen(host, { target }, "project:a");
+	if (answer.kind !== "entry") throw new Error("The target is not a note.");
+	return answer;
+}
+
+/** Count each note row of one test store. */
+function rowCount(store: Store): number {
+	const row = store
+		.handle()
+		.prepare("SELECT COUNT(*) AS count FROM notes")
+		.get();
+	return Number(row?.count ?? 0);
 }
 
 describe("console screens", () => {
@@ -739,6 +773,241 @@ describe("console screens", () => {
 	});
 });
 
+describe("note actions", () => {
+	it("saves the given time, the links, and the review time", () => {
+		const store = newStore();
+		const host = actionHost(store);
+		expect(
+			consoleAction(
+				host,
+				{
+					action: "note",
+					body: "a fact",
+					ts: "2026-11-01T09:30:00.000Z",
+					refs: "doc:one, doc:two",
+					review_at: "2026-12-01T12:00:00.000Z",
+				},
+				"project:a",
+			),
+		).toEqual({ id: expect.any(String) });
+		const row = opened(host, "project:a#0");
+		expect(row.body).toBe("a fact");
+		expect(row.ts).toBe("2026-11-01T09:30:00.000Z");
+		expect(row.refs).toEqual(["doc:one", "doc:two"]);
+		expect(row.review_at).toBe("2026-12-01T12:00:00.000Z");
+	});
+
+	it("defaults the time to now and the review time to the policy", () => {
+		const store = newStore();
+		const host = actionHost(store);
+		consoleAction(host, { action: "note", body: "no fields" }, "project:a");
+		const row = opened(host, "project:a#0");
+		expect(Number.isNaN(Date.parse(row.ts))).toBe(false);
+		expect(row.refs).toEqual([]);
+		const days =
+			(Date.parse(row.review_at ?? "") - Date.parse(row.ts)) / DAY_MS;
+		expect(Math.round(days)).toBe(host.config.review.note);
+	});
+
+	it("amends the content, the links, and the review time in one transaction", () => {
+		const store = newStore();
+		addNote(store, { pos: 0, body: "target" });
+		addNote(store, { pos: 1, body: "own" });
+		const host = actionHost(store);
+		consoleAction(
+			host,
+			{
+				action: "amend",
+				target: "project:a#1",
+				body: "own body",
+				refs: "doc:one,doc:two",
+				review_at: "2026-12-01T00:00:00.000Z",
+				supersedes: "project:a#0",
+			},
+			"project:a",
+		);
+		const row = opened(host, "project:a#1");
+		expect(row.body).toBe("own body");
+		expect(row.refs).toEqual(["doc:one", "doc:two"]);
+		expect(row.review_at).toBe("2026-12-01T00:00:00.000Z");
+		expect(
+			store
+				.handle()
+				.prepare("SELECT state, superseded_by FROM notes WHERE pos = 0")
+				.get(),
+		).toEqual({ state: "hidden", superseded_by: row.id });
+	});
+
+	it("clears links and keeps a review time when no new date is supplied", () => {
+		const store = newStore();
+		addNote(store, {
+			pos: 0,
+			body: "body",
+			refs: ["doc:one"],
+			review_at: "2026-12-01T00:00:00.000Z",
+		});
+		const host = actionHost(store);
+		consoleAction(
+			host,
+			{
+				action: "amend",
+				target: "project:a#0",
+				body: "changed",
+				refs: "",
+				review_at: "",
+			},
+			"project:a",
+		);
+		const row = opened(host, "project:a#0");
+		expect(row.body).toBe("changed");
+		expect(row.refs).toEqual([]);
+		expect(row.review_at).toBe("2026-12-01T00:00:00.000Z");
+	});
+
+	it("keeps the time, the links, and the review time that an amendment omits", () => {
+		const store = newStore();
+		addNote(store, {
+			pos: 0,
+			body: "body",
+			ts: "2026-11-01T09:30:00.000Z",
+			refs: ["doc:one"],
+			review_at: "2026-12-01T00:00:00.000Z",
+		});
+		const host = actionHost(store);
+		consoleAction(
+			host,
+			{ action: "amend", target: "project:a#0", body: "changed" },
+			"project:a",
+		);
+		const row = opened(host, "project:a#0");
+		expect(row.body).toBe("changed");
+		expect(row.ts).toBe("2026-11-01T09:30:00.000Z");
+		expect(row.refs).toEqual(["doc:one"]);
+		expect(row.review_at).toBe("2026-12-01T00:00:00.000Z");
+	});
+
+	it("keeps the stored text of an unchanged time", () => {
+		const store = newStore();
+		addNote(store, {
+			pos: 0,
+			body: "body",
+			ts: "2026-11-01T12:30:00.000+03:00",
+		});
+		const host = actionHost(store);
+		consoleAction(
+			host,
+			{
+				action: "amend",
+				target: "project:a#0",
+				body: "changed",
+				ts: "2026-11-01T12:30:00.000+03:00",
+			},
+			"project:a",
+		);
+		const row = opened(host, "project:a#0");
+		expect(row.body).toBe("changed");
+		expect(row.ts).toBe("2026-11-01T12:30:00.000+03:00");
+		expect(row.pos).toBe(0);
+	});
+
+	it("keeps the slot order by time after the time changes", () => {
+		const store = newStore();
+		addNote(store, {
+			pos: 0,
+			body: "first",
+			ts: "2026-11-01T00:00:00.000Z",
+		});
+		addNote(store, {
+			pos: 1,
+			body: "second",
+			ts: "2026-11-02T00:00:00.000Z",
+		});
+		const host = actionHost(store);
+		consoleAction(
+			host,
+			{
+				action: "amend",
+				target: "project:a#0",
+				body: "first",
+				ts: "2026-11-03T00:00:00.000Z",
+			},
+			"project:a",
+		);
+		const rows = store
+			.handle()
+			.prepare("SELECT pos, body, ts FROM notes WHERE scope = ? ORDER BY pos")
+			.all("project:a");
+		expect(rows.map((row) => row.body)).toEqual(["second", "first"]);
+		expect(rows[1]?.ts).toBe("2026-11-03T00:00:00.000Z");
+		expect(opened(host, `project:a#${rows[1]?.pos}`).ts).toBe(
+			"2026-11-03T00:00:00.000Z",
+		);
+	});
+
+	it("refuses a malformed time and changes no row", () => {
+		const store = newStore();
+		const host = actionHost(store);
+		expect(() =>
+			consoleAction(
+				host,
+				{ action: "note", body: "bad", ts: "not-a-time" },
+				"project:a",
+			),
+		).toThrow(/ISO 8601/);
+		expect(() =>
+			consoleAction(
+				host,
+				{ action: "note", body: "bad", review_at: "not-a-time" },
+				"project:a",
+			),
+		).toThrow(/ISO 8601/);
+		expect(() =>
+			consoleAction(host, { action: "note", body: "bad", ts: 5 }, "project:a"),
+		).toThrow(/must be text/);
+		expect(rowCount(store)).toBe(0);
+		addNote(store, { pos: 0, body: "kept" });
+		expect(() =>
+			consoleAction(
+				host,
+				{
+					action: "amend",
+					target: "project:a#0",
+					body: "changed",
+					review_at: "not-a-time",
+				},
+				"project:a",
+			),
+		).toThrow(/ISO 8601/);
+		const row = opened(host, "project:a#0");
+		expect(row.body).toBe("kept");
+		expect(row.review_at).toBeNull();
+	});
+
+	it("keeps a saved note after the store opens again", () => {
+		const dir = mkdtempSync(join(tmpdir(), "memlens-console-"));
+		dirs.push(dir);
+		const first = new Store(dir);
+		consoleAction(
+			actionHost(first),
+			{
+				action: "note",
+				body: "stay",
+				ts: "2026-11-01T09:30:00.000Z",
+				refs: "doc:one",
+				review_at: "2027-11-27T09:00:00.000Z",
+			},
+			"project:a",
+		);
+		first.close();
+		const again = new Store(dir);
+		const row = opened(actionHost(again), "project:a#0");
+		expect(row.body).toBe("stay");
+		expect(row.ts).toBe("2026-11-01T09:30:00.000Z");
+		expect(row.refs).toEqual(["doc:one"]);
+		expect(row.review_at).toBe("2027-11-27T09:00:00.000Z");
+	});
+});
+
 describe("selective SQL", () => {
 	it("reads no scope outside the selected scope and the directions budget", async () => {
 		const store = newStore();
@@ -857,10 +1126,6 @@ describe("selective SQL", () => {
 	it("reads only the hit columns of a search", () => {
 		const store = newStore();
 		addNote(store, { pos: 0, body: "needle here", longform: "document" });
-		store
-			.handle()
-			.prepare("INSERT INTO fts (rowid, body, longform) VALUES (1, ?, ?)")
-			.run("needle here", "document");
 		const watch = watchSql(store);
 		const hits = consoleSearch(
 			{ store, config: config(), scopes: ["project:a"] },

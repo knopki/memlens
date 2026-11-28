@@ -192,6 +192,10 @@ describe("console controller dialog", () => {
 			kind: "note",
 			supersedes: "",
 			links: [],
+			id: "",
+			supersededBy: "",
+			ts: "",
+			refs: "",
 		});
 		h.call.closeDialog();
 		expect(h.state().dialog).toBeNull();
@@ -233,6 +237,11 @@ describe("console controller dialog", () => {
 			kind: "fact",
 			supersedes: "",
 			links: [],
+			id: "project:alpha#3",
+			supersededBy: "",
+			ts: "2026-11-14T10:00:00.000Z",
+			refs: "",
+			review_at: "",
 		});
 		await h.call.saveDialog({
 			body: "new body",
@@ -253,6 +262,83 @@ describe("console controller dialog", () => {
 			dest: "team:beta",
 		});
 	});
+
+	it("opens the stored metadata only for an amendment", async () => {
+		const h = harness({
+			open: async () =>
+				entryOf("project:alpha", 3, {
+					id: "01M8FBJVXRX1AHQD3BN4NMZJVG",
+					ts: "2026-11-27T10:15:23.123Z",
+					refs: ["https://example.com/a", "https://example.com/b"],
+					review_at: "2027-11-27T11:30:00.000Z",
+					superseded_by: "project:alpha#9",
+				}),
+		});
+		await h.call.editNote("project:alpha#3", false);
+		expect(h.state().dialog).toMatchObject({
+			id: "01M8FBJVXRX1AHQD3BN4NMZJVG",
+			ts: "2026-11-27T10:15:23.123Z",
+			refs: "https://example.com/a, https://example.com/b",
+			review_at: "2027-11-27T11:30:00.000Z",
+			supersededBy: "project:alpha#9",
+		});
+		await h.call.editNote("project:alpha#3", true);
+		expect(h.state().dialog).toMatchObject({
+			id: "",
+			ts: "",
+			supersededBy: "",
+		});
+		expect(h.state().dialog?.review_at).toBeUndefined();
+	});
+
+	it("refreshes search addresses after an amendment changes the time", async () => {
+		const h = harness(
+			{
+				open: async () => entryOf("project:alpha", 0),
+				search: async () => [
+					{
+						addr: "project:alpha#1",
+						scope: "project:alpha",
+						pos: 1,
+						id: "note-id",
+						ts: "2026-11-28T09:00:00.000Z",
+						kind: "fact",
+						body: "body",
+						longformChars: 0,
+						review_at: null,
+					},
+				],
+			},
+			{ screen: "search" },
+		);
+		await h.call.editNote("project:alpha#0", false);
+		const dialog = h.state().dialog;
+		if (!dialog) throw new Error("The dialog is absent.");
+		await h.call.saveDialog({ ...dialog, ts: "2026-11-28T09:00:00.000Z" });
+		expect(h.state().hits.map((hit) => hit.addr)).toEqual(["project:alpha#1"]);
+	});
+
+	it.each([null, "2027-11-27T09:00:00.000Z"])(
+		"keeps unchanged links and review state (%s)",
+		async (reviewAt) => {
+			const h = harness({
+				open: async () =>
+					entryOf("project:alpha", 3, {
+						refs: ["https://example.com/a,b"],
+						review_at: reviewAt,
+					}),
+			});
+			await h.call.editNote("project:alpha#3", false);
+			const dialog = h.state().dialog;
+			if (!dialog) throw new Error("The dialog is absent.");
+			await h.call.saveDialog({ ...dialog, body: "changed" });
+			expect(callsOf(h, "action")[0]?.fields).not.toHaveProperty("refs");
+			expect(callsOf(h, "action")[0]?.fields).not.toHaveProperty("review_at");
+			await h.call.editNote("project:alpha#3", false);
+			await h.call.saveDialog({ ...dialog, review_at: "" });
+			expect(callsOf(h, "action")[1]?.fields).not.toHaveProperty("review_at");
+		},
+	);
 
 	it("shows the supersede links of the record and adds no removal", async () => {
 		const h = harness({

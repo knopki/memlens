@@ -381,13 +381,18 @@
 	flex-wrap: wrap;
 	gap: 12px;
 }
-.ml-console .filters label {
-	display: grid;
-	gap: 4px;
+.ml-console .filters fieldset {
+	margin: 0;
+	padding: 0;
+	border: 0;
 	color: var(--ml-label);
 	font-size: 11px;
 	text-transform: uppercase;
 	letter-spacing: 0.06em;
+}
+.ml-console .filters legend {
+	padding: 0;
+	margin-bottom: 4px;
 }
 .ml-console .filters select,
 .ml-console .filters input {
@@ -397,10 +402,6 @@
 	background: var(--ml-filter-bg);
 	color: var(--ml-filter-text);
 	font-size: 12.5px;
-}
-.ml-console .filters input[type="checkbox"] {
-	padding: 0;
-	border: none;
 }
 .ml-console .filters .kinds {
 	display: flex;
@@ -499,6 +500,52 @@
 .ml-console .field input,
 .ml-console .field select {
 	height: 34px;
+}
+.ml-console .filters .check {
+	display: block;
+	position: relative;
+	width: 16px;
+	height: 16px;
+}
+.ml-console .filters .check input {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	appearance: none;
+	cursor: pointer;
+}
+.ml-console .filters .check .box {
+	display: grid;
+	place-items: center;
+	width: 100%;
+	height: 100%;
+	border: 1px solid var(--ml-filter-border);
+	border-radius: 4px;
+	background: var(--ml-filter-bg);
+}
+.ml-console .filters .check input:checked + .box {
+	border-color: var(--ml-accent);
+	background: var(--ml-accent);
+}
+.ml-console .filters .check input:checked + .box::after {
+	content: "";
+	width: 9px;
+	height: 9px;
+	background: var(--ml-primary-text);
+	clip-path: polygon(14% 44%, 0 65%, 45% 100%, 100% 16%, 84% 0%, 43% 60%);
+}
+.ml-console .filters .check input:focus-visible {
+	outline: none;
+}
+.ml-console .filters .check input:focus-visible + .box {
+	outline: 2px solid var(--ml-accent);
+	outline-offset: 1px;
 }
 .ml-console .hint {
 	color: var(--ml-dim);

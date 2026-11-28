@@ -33,6 +33,7 @@ import {
 	splitForWrite,
 	toNote,
 } from "./note-rows.js";
+import { ScopeSlots } from "./slot-model.js";
 import { insertSlot } from "./slots.js";
 import type { Store, Tx } from "./store.js";
 import type { Note, WriteResult } from "./types.js";
@@ -61,16 +62,15 @@ export interface NoteInput {
 // #endregion INTERFACE_NoteInput
 
 // #region INTERFACE_AmendInput
-/**
- * @purpose Name the fields of one amendment, so an absent field keeps its stored value.
- * @invariants A present scope field moves the row to its rank in the destination scope.
- */
+/** @purpose Let a caller change selected fields of one note. */
 export interface AmendInput {
 	readonly id: Ulid;
 	readonly body?: string;
 	readonly longform?: string | null;
 	readonly kind?: NoteKind;
 	readonly scope?: ScopeKey;
+	readonly ts?: string;
+	readonly refs?: readonly string[];
 }
 // #endregion INTERFACE_AmendInput
 
@@ -304,12 +304,7 @@ export function linkSupersedesTx(
 // #endregion FUNC_linkSupersedesTx
 
 // #region FUNC_amend
-/**
- * @purpose Change the content group of one note, and move the note to its rank when the scope changes.
- * @invariants An absent field keeps its stored value. A cleared note refuses the change.
- * @invariants The old slot and each moved slot lose their covering nodes in the same transaction.
- * @returns The changed note.
- */
+/** @purpose Let a caller correct one note. */
 export function amend(store: Store, input: AmendInput): Note {
 	return store.publish((tx) => amendTx(tx, input)).value;
 }
@@ -324,6 +319,11 @@ export function amendTx(tx: Tx, input: AmendInput): Note {
 	const now = new Date().toISOString();
 	const scope: ScopeKey =
 		input.scope === undefined ? old.scope : checkedScope(input.scope);
+	const ts =
+		input.ts === undefined || Date.parse(input.ts) === Date.parse(old.ts)
+			? old.ts
+			: input.ts;
+	const refs = input.refs === undefined ? old.refs : JSON.stringify(input.refs);
 	const explicitLongform = Object.hasOwn(input, "longform")
 		? (input.longform ?? null)
 		: old.longform;
@@ -335,6 +335,7 @@ export function amendTx(tx: Tx, input: AmendInput): Note {
 	const longform = split === null ? explicitLongform : split.longform;
 	const kind = input.kind ?? old.kind;
 	const moved = scope !== old.scope;
+	const retimed = ts !== old.ts;
 	ftsSet(tx.db, old.n, ftsRowOf(old), {
 		body,
 		longform,
@@ -342,8 +343,11 @@ export function amendTx(tx: Tx, input: AmendInput): Note {
 		cleared: old.cleared,
 	});
 	let pos = old.pos;
-	if (moved) {
-		pos = insertSlot(tx.db, scope, old.ts, old.id);
+	if (
+		moved ||
+		(retimed && ScopeSlots.read(tx.db, scope).rekey(old.id, ts) !== null)
+	) {
+		pos = insertSlot(tx.db, scope, ts, old.id);
 		deleteCovering(tx.db, old.scope, old.pos);
 		deleteShifted(tx.db, scope, pos);
 	} else {
@@ -351,11 +355,29 @@ export function amendTx(tx: Tx, input: AmendInput): Note {
 	}
 	tx.db
 		.prepare(
-			"UPDATE notes SET scope = ?, pos = ?, kind = ?, body = ?, longform = ?, v = ?, v_content = ?, modified_at = ? WHERE id = ?",
+			"UPDATE notes SET scope = ?, pos = ?, kind = ?, body = ?, longform = ?, refs = ?, ts = ?, v = ?, v_content = ?, modified_at = ? WHERE id = ?",
 		)
-		.run(scope, pos, kind, body, longform, tx.version, tx.version, now, old.id);
+		.run(
+			scope,
+			pos,
+			kind,
+			body,
+			longform,
+			refs,
+			ts,
+			tx.version,
+			tx.version,
+			now,
+			old.id,
+		);
 	tx.journal("amend", old.id, scope);
-	debug("Note amend", { event: "amend", id: old.id, scope, moved });
+	debug("Note amend", {
+		event: "amend",
+		id: old.id,
+		scope,
+		moved,
+		retimed,
+	});
 	return requireNote(tx.db, old.id);
 }
 // #endregion FUNC_amendTx
