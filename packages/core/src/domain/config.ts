@@ -155,30 +155,18 @@ export function loadPatchConfig(value: unknown): PatchConfig {
 		],
 		"patch",
 	);
-	const patch: PatchConfig = {};
+	const patch: PatchConfig = readOverrides(row, "patch");
 	if (row.store !== undefined) patch.store = readPatchStore(row.store);
 	if (row.defaultProfile !== undefined)
 		patch.defaultProfile = expectString(
 			row.defaultProfile,
 			"patch.defaultProfile",
 		);
-	if (row.budget !== undefined)
-		patch.budget = readBudget(row.budget, "patch.budget");
 	if (row.compaction !== undefined)
 		patch.compaction = readPartialCompaction(
 			row.compaction,
 			"patch.compaction",
 		);
-	if (row.nudge !== undefined)
-		patch.nudge = readPartialNudge(row.nudge, "patch.nudge");
-	if (row.customPrompt !== undefined)
-		patch.customPrompt = expectString(row.customPrompt, "patch.customPrompt");
-	if (row.customPromptAppend !== undefined) {
-		patch.customPromptAppend = expectString(
-			row.customPromptAppend,
-			"patch.customPromptAppend",
-		);
-	}
 	debug("Patch config loaded", { event: "patch", keys: Object.keys(patch) });
 	return patch;
 }
@@ -200,26 +188,38 @@ export function loadPresetConfig(value: unknown): PresetConfig {
 		["profile", "budget", "nudge", "customPrompt", "customPromptAppend"],
 		"preset",
 	);
-	const preset: PresetConfig = {};
+	const preset: PresetConfig = readOverrides(row, "preset");
 	if (row.profile !== undefined) {
 		preset.profile = expectString(row.profile, "preset.profile");
-	}
-	if (row.budget !== undefined)
-		preset.budget = readBudget(row.budget, "preset.budget");
-	if (row.nudge !== undefined)
-		preset.nudge = readPartialNudge(row.nudge, "preset.nudge");
-	if (row.customPrompt !== undefined)
-		preset.customPrompt = expectString(row.customPrompt, "preset.customPrompt");
-	if (row.customPromptAppend !== undefined) {
-		preset.customPromptAppend = expectString(
-			row.customPromptAppend,
-			"preset.customPromptAppend",
-		);
 	}
 	debug("Preset config loaded", { event: "preset", profile: preset.profile });
 	return preset;
 }
 // #endregion FUNC_loadPresetConfig
+
+/** The four override keys that the patch and the preset share, read from one row. */
+function readOverrides(
+	row: Record<string, unknown>,
+	where: string,
+): PresetConfig {
+	const layer: PresetConfig = {};
+	if (row.budget !== undefined)
+		layer.budget = readBudget(row.budget, `${where}.budget`);
+	if (row.nudge !== undefined)
+		layer.nudge = readPartialNudge(row.nudge, `${where}.nudge`);
+	if (row.customPrompt !== undefined)
+		layer.customPrompt = expectString(
+			row.customPrompt,
+			`${where}.customPrompt`,
+		);
+	if (row.customPromptAppend !== undefined) {
+		layer.customPromptAppend = expectString(
+			row.customPromptAppend,
+			`${where}.customPromptAppend`,
+		);
+	}
+	return layer;
+}
 
 // #region FUNC_resolveConfig
 /**
