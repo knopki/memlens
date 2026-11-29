@@ -47,6 +47,7 @@ export {
 export {
 	expandTilde,
 	globMatches,
+	listed,
 	loadBaseConfig,
 	loadPatchConfig,
 	loadPresetConfig,

@@ -32,14 +32,9 @@
 
 import { debuglog } from "node:util";
 import type { ScopeKey } from "../types/primitives.js";
-import { globMatches } from "./config.js";
+import { globMatches, listed } from "./config.js";
 import type { Glob, Rule, ScopeDefault } from "./config-types.js";
-import {
-	isCatalogKey,
-	normalizeScopeKey,
-	sanitizeName,
-	validateScopeKey,
-} from "./scope.js";
+import { normalizeScopeKey, sanitizeName, validateScopeKey } from "./scope.js";
 
 const debug = debuglog("memlens:active-scope");
 
@@ -258,19 +253,16 @@ export function withActiveScope(
 // #region FUNC_visibleScopes
 /**
  * @purpose Filter the known scopes through the globs of one profile, so the profile sees its scopes only.
- * @invariants The result keeps the given order and holds each scope that at least one glob matches.
- * @invariants A hidden catalog key never enters the result. The glob `*` matches any text.
+ * @invariants The result keeps the given order and holds each scope key that the profile lists.
  * @param globs - The scope globs of the profile.
  * @param scopes - Each known scope key, in store order.
- * @returns The matched scope keys, with no hidden catalog key.
+ * @returns The listed scope keys, in the given order.
  */
 export function visibleScopes(
 	globs: readonly Glob[],
 	scopes: readonly ScopeKey[],
 ): ScopeKey[] {
-	const visible = scopes.filter(
-		(key) => !isCatalogKey(key) && globs.some((glob) => globMatches(glob, key)),
-	);
+	const visible = scopes.filter((key) => listed(globs, key));
 	debug("Visible scopes resolved", {
 		event: "visible-scopes",
 		known: scopes.length,
