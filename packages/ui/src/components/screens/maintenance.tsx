@@ -20,9 +20,12 @@
 import type { JSX } from "react";
 import { useEffect } from "react";
 import { localTime, renderRange } from "../../format.js";
-import type { ConsoleApi, ConsoleRuntime } from "../../model/console.js";
+import type {
+	ConsoleApi,
+	ConsoleRuntime,
+	ScreenProps,
+} from "../../model/console.js";
 import { KeyValue, Panel, Table, widthPercent } from "../primitives.js";
-import type { ScreenProps } from "../screen-props.js";
 import { CompactionPanel } from "./compaction.js";
 
 // #region COMPONENT_Maintenance
@@ -173,7 +176,7 @@ function runtimePanel(api: ConsoleApi, runtime: ConsoleRuntime): JSX.Element {
 						.toReversed()
 						.map((entry) => [
 							localTime(entry.at),
-							t(KIND_KEYS[entry.kind]),
+							t(EVENT_KEYS[entry.kind]),
 							entry.text,
 						])}
 					empty={t("none")}
@@ -192,7 +195,7 @@ function runtimePanel(api: ConsoleApi, runtime: ConsoleRuntime): JSX.Element {
 // #endregion FUNC_runtimePanel
 
 /** The message key of each journal event kind. */
-const KIND_KEYS = {
+const EVENT_KEYS = {
 	pass: "kindPass",
 	retry: "kindRetry",
 	error: "kindError",

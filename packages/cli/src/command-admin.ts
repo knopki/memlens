@@ -31,12 +31,12 @@ import {
 	DRY_RUN,
 	JSON_FLAG,
 	limit,
-	openCommandRuntime,
 	print,
 	type Run,
 	reply,
 	SCOPE,
 	STORE,
+	withRuntime,
 } from "./commands.js";
 
 const debug = debuglog("memlens:commands");
@@ -86,8 +86,7 @@ export async function statusCommand(
 	input: { json?: boolean; store?: string },
 	io: CommandIo,
 ): Promise<string> {
-	const runtime = await openCommandRuntime(io, input.store);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
 		const rev = runtime.store.rev();
 		const counts = liveCounts(runtime.store);
 		const status = {
@@ -103,9 +102,7 @@ export async function statusCommand(
 			: Object.entries(status)
 					.map(([key, value]) => `${key}: ${value}`)
 					.join("\n");
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_statusCommand
 
@@ -121,8 +118,7 @@ export async function checkCommand(
 	input: { json?: boolean; store?: string },
 	io: CommandIo,
 ): Promise<CommandAnswer> {
-	const runtime = await openCommandRuntime(io, input.store);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
 		const findings = check(runtime.store, { dryRun: true });
 		const counts = liveCounts(runtime.store);
 		const report = {
@@ -146,9 +142,7 @@ export async function checkCommand(
 					...(report.ok ? ["ok"] : findings),
 				].join("\n");
 		return { text, code: report.ok ? 0 : 1 };
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_checkCommand
 
@@ -165,15 +159,12 @@ export async function repairCommand(
 	input: { dryRun?: boolean; store?: string },
 	io: CommandIo,
 ): Promise<string> {
-	const runtime = await openCommandRuntime(io, input.store);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
 		const dryRun = input.dryRun === true;
 		const changes = check(runtime.store, { dryRun });
 		debug("Repair done", { event: "repair", dryRun, changes: changes.length });
 		return changes.length ? changes.join("\n") : "nothing to repair";
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_repairCommand
 
@@ -191,8 +182,7 @@ export async function journalCommand(
 		input.scope === undefined
 			? undefined
 			: (normalizeScopeKey(input.scope) as ScopeKey);
-	const runtime = await openCommandRuntime(io, input.store);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
 		const rows = journalRows(
 			runtime.store,
 			scope === undefined
@@ -201,9 +191,7 @@ export async function journalCommand(
 		);
 		debug("Journal answered", { event: "journal", rows: rows.length });
 		return input.json ? print(rows) : rows.map(renderJournalRow).join("\n");
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_journalCommand
 

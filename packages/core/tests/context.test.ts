@@ -304,13 +304,10 @@ describe("renderContext", () => {
 		expect(text.endsWith("|")).toBe(true);
 	});
 
-	it("fills the append placeholder with customPromptAppend before the append value", () => {
+	it("fills the append placeholder with customPromptAppend", () => {
 		expect(
 			renderContext({ ...input(), customPromptAppend: "extra rules" }),
 		).toContain("\nextra rules\n</how-to>");
-		expect(renderContext({ ...input(), append: "plain append" })).toContain(
-			"\nplain append\n</how-to>",
-		);
 	});
 
 	it("keeps placeholder text inside each inserted value unchanged", () => {
@@ -319,13 +316,12 @@ describe("renderContext", () => {
 		const text = renderContext({
 			...input(),
 			customPrompt: "{{policy}}|{{append}}|{{directions}}|{{here}}|{{unknown}}",
-			policy: literal,
 			customPromptAppend: literal,
 			directions: [{ scope: "project:a", newestTs: now, summary: literal }],
 			here: [{ kind: "record", pos: 0, from: now, to: now, body: literal }],
 		});
 		expect(text).toBe(
-			`${literal}|${literal}|[project:a] 0d ${literal}|#0 2026-11-10 ${literal}|{{unknown}}`,
+			`${POLICY}|${literal}|[project:a] 0d ${literal}|#0 2026-11-10 ${literal}|{{unknown}}`,
 		);
 	});
 

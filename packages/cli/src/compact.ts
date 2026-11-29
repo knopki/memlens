@@ -31,15 +31,15 @@ import {
 	type CommandIo,
 	command,
 	DRY_RUN,
-	openCommandRuntime,
 	type Run,
 	readInputText,
 	reply,
 	SCOPE,
 	STORE,
 	whole,
+	withRuntime,
 } from "./commands.js";
-import { cliActiveScope, loadCliBaseConfig, type Runtime } from "./runtime.js";
+import { cliActiveScope, loadCliBaseConfig } from "./runtime.js";
 
 const debug = debuglog("memlens:compact");
 
@@ -78,20 +78,6 @@ function compactScope(input: CompactInput, io: CommandIo): ScopeKey {
 	const raw = input.scope ?? cliActiveScope(base, io.cwd);
 	return normalizeScopeKey(raw) as ScopeKey;
 }
-
-// #region FUNC_compactRuntime
-/** Open the runtime for the compaction of one scope, with the profile check. */
-async function compactRuntime(
-	io: CommandIo,
-	store: string | undefined,
-	scope: ScopeKey,
-): Promise<Runtime> {
-	const runtime = await openCommandRuntime(io, store);
-	if (!runtime.scopes.includes(scope))
-		throw new MemlensError("NotAllowed", `The scope ${scope} is not visible.`);
-	return runtime;
-}
-// #endregion FUNC_compactRuntime
 
 // #region FUNC_compactCommand
 /**
@@ -135,8 +121,12 @@ async function compactJob(
 	io: CommandIo,
 	scope: ScopeKey,
 ): Promise<string> {
-	const runtime = await compactRuntime(io, input.store, scope);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
+		if (!runtime.scopes.includes(scope))
+			throw new MemlensError(
+				"NotAllowed",
+				`The scope ${scope} is not visible.`,
+			);
 		const dryRun = input.dryRun === true;
 		const job = prepareJob(runtime.store, scope, {
 			dryRun,
@@ -157,9 +147,7 @@ async function compactJob(
 			: "no merge inputs";
 		debug("Job listed", { event: "job", merges: job.inputs.length });
 		return [...head, body].join("\n");
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_compactJob
 
@@ -177,8 +165,12 @@ async function compactAnswer(
 	scope: ScopeKey,
 	answerPath: string,
 ): Promise<string> {
-	const runtime = await compactRuntime(io, input.store, scope);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
+		if (!runtime.scopes.includes(scope))
+			throw new MemlensError(
+				"NotAllowed",
+				`The scope ${scope} is not visible.`,
+			);
 		const answers = parseAnswerFile(answerPath);
 		const dryRun = input.dryRun === true;
 		const { built, rejected } = applyAnswers(
@@ -190,9 +182,7 @@ async function compactAnswer(
 		);
 		const hints = answerHints(rejected);
 		return `${dryRun ? "would build" : "built"} ${built} nodes, rejected ${rejected.length}${hints}`;
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_compactAnswer
 

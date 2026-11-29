@@ -15,9 +15,12 @@
 
 import type { Proposal } from "@memlens/core";
 import type { JSX } from "react";
-import type { ConsoleApi, Translate } from "../../model/console.js";
+import type {
+	ConsoleApi,
+	ScreenProps,
+	Translate,
+} from "../../model/console.js";
 import { Button, Panel, Table } from "../primitives.js";
-import type { ScreenProps } from "../screen-props.js";
 import { useConsole } from "../use-console.js";
 
 // #region COMPONENT_Decision

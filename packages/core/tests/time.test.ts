@@ -1,13 +1,12 @@
 /**
  * #region moduleContract
  * @modulecontract
- * @purpose Check the ISO time format and the text comparison.
+ * @purpose Check the ISO time format and the day and note time reads.
  * #endregion moduleContract
  */
 import { describe, expect, it } from "vitest";
 import {
 	addDaysAtTime,
-	compareIso,
 	nowIso,
 	parseNoteTime,
 	toIso,
@@ -46,26 +45,6 @@ describe("addDaysAtTime", () => {
 	it("handles month boundaries", () => {
 		const d = new Date("2026-11-28T00:00:00.000Z");
 		expect(addDaysAtTime(d, 5)).toBe("2026-12-03T00:00:00.000Z");
-	});
-});
-
-describe("compareIso", () => {
-	it("returns negative when a < b", () => {
-		expect(
-			compareIso("2026-11-10T10:00:00.000Z", "2026-11-10T11:00:00.000Z"),
-		).toBeLessThan(0);
-	});
-
-	it("returns zero when a = b", () => {
-		expect(
-			compareIso("2026-11-10T10:00:00.000Z", "2026-11-10T10:00:00.000Z"),
-		).toBe(0);
-	});
-
-	it("returns positive when a > b", () => {
-		expect(
-			compareIso("2026-11-10T11:00:00.000Z", "2026-11-10T10:00:00.000Z"),
-		).toBeGreaterThan(0);
 	});
 });
 

@@ -87,8 +87,6 @@ export interface ContextInput {
 	/** The older scopes outside the budget, from the newest to the oldest. */
 	readonly older: readonly ScopeKey[];
 	readonly now: IsoTime;
-	readonly policy?: string;
-	readonly append?: string;
 	readonly customPrompt?: string;
 	readonly customPromptAppend?: string;
 }
@@ -166,7 +164,7 @@ export function directionLines(
 /**
  * @purpose Fill the context template with the policy and the two rendered parts.
  * @invariants customPrompt replaces the template and keeps each placeholder. customPromptAppend
- * fills {{append}} before the append value. The render calls no model and waits for no compaction.
+ * fills {{append}}. The render calls no model and waits for no compaction.
  * @invariants The template holds the how-to, directions, and here parts, and each part holds its
  * guide line before the content.
  * @invariants The here budget limits the here lines, and the directions set already holds its budget.
@@ -188,8 +186,8 @@ function fillTemplate(
 	parts: { readonly directions: string; readonly here: string },
 ): string {
 	const values = {
-		policy: input.policy ?? POLICY,
-		append: input.customPromptAppend ?? input.append ?? "",
+		policy: POLICY,
+		append: input.customPromptAppend ?? "",
 		scope: attribute(input.scope),
 		directions: parts.directions,
 		here: parts.here,
