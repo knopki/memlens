@@ -309,35 +309,9 @@ function readNudgeText(value: unknown): Record<"tool_calls" | "turns", string> {
 // #region FUNC_readCompaction
 /** @purpose Read the compaction section into its complete shape with the default route and limits. */
 export function readCompaction(value: unknown): CompactionConfig {
-	if (value === undefined) return { ...DEFAULT_COMPACTION };
-	const record = expectRecord(value, "compaction");
-	expectKeys(
-		record,
-		["provider", "model", "effort", "batch", "maxCallsPerHour"],
-		"compaction",
-	);
-	return {
-		provider:
-			record.provider === undefined
-				? DEFAULT_COMPACTION.provider
-				: expectString(record.provider, "compaction.provider"),
-		model:
-			record.model === undefined
-				? DEFAULT_COMPACTION.model
-				: expectString(record.model, "compaction.model"),
-		effort:
-			record.effort === undefined
-				? DEFAULT_COMPACTION.effort
-				: expectString(record.effort, "compaction.effort"),
-		batch:
-			record.batch === undefined
-				? DEFAULT_COMPACTION.batch
-				: expectCount(record.batch, "compaction.batch"),
-		maxCallsPerHour:
-			record.maxCallsPerHour === undefined
-				? 120
-				: expectCount(record.maxCallsPerHour, "compaction.maxCallsPerHour"),
-	};
+	return value === undefined
+		? { ...DEFAULT_COMPACTION }
+		: { ...DEFAULT_COMPACTION, ...readPartialCompaction(value, "compaction") };
 }
 // #endregion FUNC_readCompaction
 
