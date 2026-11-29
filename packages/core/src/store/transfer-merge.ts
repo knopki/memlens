@@ -20,6 +20,33 @@ const STATE_RANK: Record<NoteState, number> = {
 	deleted: 2,
 };
 
+/** The fields that one content version covers. */
+const CONTENT_FIELDS = [
+	"scope",
+	"ts",
+	"kind",
+	"body",
+	"longform",
+	"refs",
+	"session",
+	"turn",
+	"preset",
+] as const;
+
+/** The fields that the lifecycle, review, and stamp channels write. */
+const LIFECYCLE_FIELDS = [
+	"state",
+	"cleared",
+	"superseded_by",
+	"review_at",
+	"reviewed_at",
+	"created_at",
+	"modified_at",
+] as const;
+
+/** The fields that hold one version text. */
+const VERSION_FIELDS = ["v", "v_content", "v_review"] as const;
+
 /** The result of one merge of a local row and an incoming row. */
 export interface Decision {
 	merged: Row;
@@ -144,28 +171,24 @@ export function setClock(db: DatabaseSync, value: string): void {
 // #endregion FUNC_setClock
 
 function copyContent(target: Row, source: Row): void {
-	target.scope = source.scope;
-	target.ts = source.ts;
-	target.kind = source.kind;
-	target.body = source.body;
-	target.longform = source.longform;
-	target.refs = source.refs;
-	target.session = source.session;
-	target.turn = source.turn;
-	target.preset = source.preset;
+	for (const field of CONTENT_FIELDS) copyField(target, source, field);
+}
+
+/** Copy one field of one row. */
+function copyField<K extends keyof Row>(
+	target: Row,
+	source: Row,
+	field: K,
+): void {
+	target[field] = source[field];
 }
 
 function contentDiffers(left: Row, right: Row): boolean {
 	return (
-		left.scope !== right.scope ||
-		left.ts !== right.ts ||
-		left.kind !== right.kind ||
-		left.body !== right.body ||
-		left.longform !== right.longform ||
 		!sameRefs(left.refs, right.refs) ||
-		left.session !== right.session ||
-		left.turn !== right.turn ||
-		left.preset !== right.preset
+		CONTENT_FIELDS.some(
+			(field) => field !== "refs" && left[field] !== right[field],
+		)
 	);
 }
 
@@ -179,25 +202,9 @@ function reviewDiffers(left: Row, right: Row): boolean {
 /** @purpose Report whether one merge changed a stored field of the note. */
 function rowDiffers(left: Row, right: Row): boolean {
 	return (
-		left.scope !== right.scope ||
-		left.ts !== right.ts ||
-		left.state !== right.state ||
-		left.cleared !== right.cleared ||
-		left.kind !== right.kind ||
-		left.body !== right.body ||
-		left.longform !== right.longform ||
-		!sameRefs(left.refs, right.refs) ||
-		left.superseded_by !== right.superseded_by ||
-		left.session !== right.session ||
-		left.turn !== right.turn ||
-		left.preset !== right.preset ||
-		left.review_at !== right.review_at ||
-		left.reviewed_at !== right.reviewed_at ||
-		left.created_at !== right.created_at ||
-		left.modified_at !== right.modified_at ||
-		left.v !== right.v ||
-		left.v_content !== right.v_content ||
-		left.v_review !== right.v_review
+		contentDiffers(left, right) ||
+		LIFECYCLE_FIELDS.some((field) => left[field] !== right[field]) ||
+		VERSION_FIELDS.some((field) => left[field] !== right[field])
 	);
 }
 // #endregion FUNC_rowDiffers
