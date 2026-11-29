@@ -2,8 +2,8 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Answer each memory read from the rows of one store, so no read scans the log.
- * @scope Note targets and supersede links, due reviews and their count, live counts, scope notes,
- *   the directions data, and the journal rows.
+ * @scope Note targets and supersede links, due reviews and their count, live counts and live marks,
+ *   scope notes, the directions data, and the journal rows.
  * @invariants The note reads give a row in any state. A hidden row is evidence, not content loss.
  * @invariants Each read uses one statement on the store handle. No read opens a long transaction.
  * @keywords read, note, due, review, count, scope, directions, journal, rest
@@ -176,7 +176,7 @@ export function countDueReviews(
 
 // #region FUNC_liveCounts
 /**
- * @purpose Count the live notes of each scope, so the scope list needs no second query.
+ * @purpose Count the live notes of each scope in one query.
  * @invariants A scope with no live note gives no entry.
  * @returns The count of each scope, in scope key order.
  */
@@ -194,6 +194,44 @@ export function liveCounts(store: Store): Map<ScopeKey, number> {
 	return counts;
 }
 // #endregion FUNC_liveCounts
+
+// #region INTERFACE_LiveMark
+/**
+ * @purpose Give the caller the live count and the latest write of one scope.
+ */
+export interface LiveMark {
+	/** The count of the live notes of the scope. */
+	readonly count: number;
+
+	/** The `modified_at` of the latest live note of the scope. */
+	readonly latest: IsoTime;
+}
+// #endregion INTERFACE_LiveMark
+
+// #region FUNC_liveMarks
+/**
+ * @purpose Give the live count and the latest write of each scope in one query, so the scope list
+ *   decodes no note row.
+ * @invariants A scope with no live note gives no entry.
+ * @returns The mark of each scope, in scope key order.
+ */
+export function liveMarks(store: Store): Map<ScopeKey, LiveMark> {
+	const rows = store
+		.handle()
+		.prepare(
+			"SELECT scope, COUNT(*) AS count, MAX(modified_at) AS latest FROM notes WHERE state = 'live' GROUP BY scope ORDER BY scope",
+		)
+		.all();
+	const marks = new Map<ScopeKey, LiveMark>();
+	for (const row of rows)
+		marks.set(String(row.scope) as ScopeKey, {
+			count: Number(row.count),
+			latest: String(row.latest) as IsoTime,
+		});
+	debug("Live marks", { event: "live_marks", scopes: marks.size });
+	return marks;
+}
+// #endregion FUNC_liveMarks
 
 // #region FUNC_scopeNotes
 /**
