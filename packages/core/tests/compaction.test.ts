@@ -1,7 +1,8 @@
 /**
  * #region moduleContract
  * @modulecontract
- * @purpose Check merge attempts, batch answers, job answers, pacing, and one compaction pass.
+ * @purpose Check merge attempts, batch answers, job answers, pacing, one compaction pass, and one
+ *   compaction job.
  * #endregion moduleContract
  */
 import { mkdtempSync, rmSync } from "node:fs";
@@ -9,7 +10,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import {
+	applyAnswers,
 	compactionPass,
+	parseAnswerText,
+	prepareJob,
 	publishRound,
 	RateWindow,
 	retryDelay,
@@ -30,6 +34,7 @@ import { candidates } from "../src/store/build.js";
 import { amend, hide, note } from "../src/store/notes.js";
 import { Store } from "../src/store/store.js";
 import { loadView, sliceOf } from "../src/store/view.js";
+import { MemlensError } from "../src/types/errors.js";
 import type { BuildChild, BuildInput } from "../src/types/tree.js";
 
 const record = (pos: number, body: string): BuildChild => ({
@@ -681,5 +686,125 @@ describe("publishRound", () => {
 		expect(rounds).toBe(7);
 		expect(publishes).toBe(7);
 		expect(reads).toBe(0);
+	});
+});
+
+describe("job", () => {
+	const stores: Store[] = [];
+	const dirs: string[] = [];
+	afterAll(() => {
+		for (const store of stores) store.close();
+		for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+	});
+	function open(): Store {
+		const dir = mkdtempSync(join(tmpdir(), "memlens-job-"));
+		dirs.push(dir);
+		const store = new Store(dir);
+		stores.push(store);
+		return store;
+	}
+	function add(store: Store, body: string, index: number): void {
+		note(store, {
+			scope: "p:x",
+			kind: "note",
+			body,
+			session: "s",
+			turn: "t",
+			preset: "p",
+			ts: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
+		});
+	}
+	it("reads one aligned range per line and skips blank lines", () => {
+		expect(parseAnswerText("#0-1: a\n\n  #2-3: b  \n")).toEqual([
+			{ addr: "#0-1", range: { start: 0, level: 1 }, text: "a" },
+			{ addr: "#2-3", range: { start: 2, level: 1 }, text: "b" },
+		]);
+		expect(parseAnswerText("#0-3: wide")[0]?.range).toEqual({
+			start: 0,
+			level: 2,
+		});
+	});
+	it("refuses a malformed line, an unaligned range, a duplicate, and no line", () => {
+		const cases = [
+			["0-1: a", /needs the form/],
+			["#1-2: a", /not one aligned range/],
+			["#0-1: a\n#0-1: b", /two answers/],
+			["\n", /no line/],
+		] as const;
+		for (const [text, message] of cases) {
+			expect(() => parseAnswerText(text)).toThrow(MemlensError);
+			expect(() => parseAnswerText(text)).toThrow(message);
+		}
+	});
+	function addLong(store: Store, index: number) {
+		// A longform keeps the pair above the join, so the range waits for an answer.
+		return note(store, {
+			scope: "p:x",
+			kind: "note",
+			body: `body ${index}`,
+			longform: "detail ".repeat(60),
+			session: "s",
+			turn: "t",
+			preset: "p",
+			ts: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
+		}).value;
+	}
+	it("publishes each fitting join and leaves no merge input", () => {
+		const store = open();
+		add(store, "note 0", 0);
+		add(store, "note 1", 1);
+		add(store, "note 2", 2);
+		add(store, "note 3", 3);
+		const job = prepareJob(store, "p:x");
+		// Four short notes join at level 1, then the two lines join at level 2.
+		expect(job.inputs).toEqual([]);
+		expect(job).toMatchObject({ published: 3, joined: 3, found: 2, job: "" });
+	});
+	it("rejects an answer whose input changed after the job", () => {
+		const store = open();
+		for (let i = 0; i < 4; i++) addLong(store, i);
+		const job = prepareJob(store, "p:x");
+		expect(job.inputs.map((input) => input.range)).toEqual([
+			{ start: 0, level: 1 },
+			{ start: 2, level: 1 },
+		]);
+		// One child of the first range changes, so its keys no longer match.
+		amend(store, { id: addLong(store, 0).id, body: "body changed" });
+		const answers = parseAnswerText("#0-1: first\n#2-3: second");
+		expect(applyAnswers(store, "p:x", answers, job.inputs)).toEqual({
+			built: 1,
+			rejected: ["#0-1"],
+		});
+	});
+	it("rejects an answer outside the copied inputs and counts a dry run", () => {
+		const store = open();
+		addLong(store, 0);
+		addLong(store, 1);
+		const job = prepareJob(store, "p:x");
+		expect(job.inputs).toHaveLength(1);
+		expect(job.job).toContain("#0-1\n");
+		const answers = parseAnswerText("#0-1: short summary");
+		expect(applyAnswers(store, "p:x", answers, [], true)).toEqual({
+			built: 0,
+			rejected: ["#0-1"],
+		});
+		expect(applyAnswers(store, "p:x", answers, job.inputs, true)).toEqual({
+			built: 1,
+			rejected: [],
+		});
+		// A dry run wrote nothing, so the range still waits.
+		expect(prepareJob(store, "p:x").inputs).toHaveLength(1);
+		expect(applyAnswers(store, "p:x", answers, job.inputs).built).toBe(1);
+		expect(prepareJob(store, "p:x").inputs).toHaveLength(0);
+	});
+	it("refuses an empty answer text", () => {
+		const store = open();
+		addLong(store, 0);
+		addLong(store, 1);
+		const job = prepareJob(store, "p:x");
+		expect(job.inputs).toHaveLength(1);
+		expect(() =>
+			applyAnswers(store, "p:x", parseAnswerText("#0-1:   "), job.inputs),
+		).toThrow(/empty/);
 	});
 });
