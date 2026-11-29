@@ -31,8 +31,8 @@ import {
 	requireRow,
 	rowById,
 	splitForWrite,
-	toNote,
 } from "./note-rows.js";
+import { noteFromRow } from "./rows.js";
 import { ScopeSlots } from "./slot-model.js";
 import { insertSlot } from "./slots.js";
 import type { Store, Tx } from "./store.js";
@@ -100,7 +100,7 @@ export function note(store: Store, input: NoteInput): WriteResult<Note> {
 		);
 		if (duplicate === undefined) return { ok: true, value: noteTx(tx, input) };
 		debug("Note duplicate", { event: "duplicate", scope, kind: input.kind });
-		return { ok: false, reason: "duplicate", value: toNote(duplicate) };
+		return { ok: false, reason: "duplicate", value: noteFromRow(duplicate) };
 	}).value;
 }
 // #endregion FUNC_note
@@ -143,7 +143,7 @@ export function noteTx(tx: Tx, input: NoteInput): Note {
 		slot: pos,
 		supersedes: supersedes.length,
 	});
-	return toNote(row);
+	return noteFromRow(row);
 }
 // #endregion FUNC_noteTx
 
@@ -205,7 +205,7 @@ export function noteCheckedTx(tx: Tx, input: NoteInput): WriteResult<Note> {
 		input.review_at ?? null,
 	);
 	if (duplicate)
-		return { ok: false, reason: "duplicate", value: toNote(duplicate) };
+		return { ok: false, reason: "duplicate", value: noteFromRow(duplicate) };
 	return { ok: true, value: noteTx(tx, input) };
 }
 // #endregion FUNC_noteCheckedTx

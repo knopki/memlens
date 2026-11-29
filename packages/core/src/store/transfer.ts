@@ -18,9 +18,9 @@ import type { DatabaseSync, StatementSync } from "node:sqlite";
 import { debuglog } from "node:util";
 import { validateScopeKey } from "../domain/scope.js";
 import { MemlensError } from "../types/errors.js";
-import type { NoteKind, ScopeKey } from "../types/primitives.js";
+import type { ScopeKey } from "../types/primitives.js";
 import { deleteCovering, deleteRange } from "./nodes.js";
-import { nullable } from "./rows.js";
+import { noteFromRow } from "./rows.js";
 import { ScopeSlots, type SlotShift } from "./slot-model.js";
 import type { Store, Tx } from "./store.js";
 import {
@@ -38,7 +38,6 @@ import {
 	mergeRow,
 	setClock,
 } from "./transfer-merge.js";
-import type { NoteState } from "./types.js";
 
 const debug = debuglog("memlens:transfer");
 
@@ -585,28 +584,10 @@ function deleteProposals(sql: Statements, id: string): void {
 function localFrom(row: Record<string, unknown> | undefined): LocalRow | null {
 	if (row === undefined) return null;
 	return {
+		...noteFromRow(row),
 		n: Number(row.n),
-		pos: Number(row.pos),
-		id: String(row.id),
-		scope: String(row.scope) as ScopeKey,
-		ts: String(row.ts),
-		state: String(row.state) as NoteState,
-		cleared: Number(row.cleared) === 1,
-		kind: String(row.kind) as NoteKind,
-		body: String(row.body),
-		longform: nullable(row.longform),
+		// A read gives an empty list for a damaged refs cell. The import refuses it, so a copy never loses refs.
 		refs: refsOfRow(row.refs),
-		superseded_by: nullable(row.superseded_by),
-		session: String(row.session),
-		turn: String(row.turn),
-		preset: String(row.preset),
-		review_at: nullable(row.review_at),
-		reviewed_at: nullable(row.reviewed_at),
-		created_at: String(row.created_at),
-		modified_at: String(row.modified_at),
-		v: String(row.v),
-		v_content: String(row.v_content),
-		v_review: nullable(row.v_review),
 	};
 }
 // #endregion FUNC_localFrom
