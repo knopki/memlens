@@ -444,13 +444,7 @@ export function globMatches(glob: Glob, value: string): boolean {
 // #endregion FUNC_globMatches
 
 // #region FUNC_listed
-/**
- * @purpose Tell whether the globs of one profile list one scope key.
- * @param globs - The scope globs of the profile.
- * @param key - The scope key to test.
- * @returns True when one glob matches the key, and the key is no catalog key.
- * @invariant A catalog key is never listed, so no profile glob exposes an internal record.
- */
+/** @purpose Tell whether the globs of one profile list one scope key, so one rule serves each caller. */
 export function listed(globs: readonly Glob[], key: ScopeKey): boolean {
 	return !isCatalogKey(key) && globs.some((glob) => globMatches(glob, key));
 }
