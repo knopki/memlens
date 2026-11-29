@@ -17,17 +17,23 @@
  */
 
 import { debuglog } from "node:util";
-import type {
-	BaseConfig,
-	Budget,
-	PatchConfig,
-	PresetConfig,
-	ProfileConfig,
-	ResolvedConfig,
+import {
+	type BaseConfig,
+	type Budget,
+	DEFAULT_BUDGET,
+	type PatchConfig,
+	type PresetConfig,
+	type ProfileConfig,
+	type ResolvedConfig,
 } from "../domain/config-types.js";
-import { defaultProfile } from "./read.js";
 
 const debug = debuglog("memlens:config");
+
+/** The values of a profile that the base file does not list. */
+const defaultProfile = (): ProfileConfig => ({
+	scopes: ["*"],
+	budget: { ...DEFAULT_BUDGET },
+});
 
 // #region FUNC_resolveConfig
 /**

@@ -7,12 +7,9 @@
  *  - The public load of the base TOML text, the harness patch row, and the agent preset row.
  *  - NOT: the merge of the layers, the platform paths, and the pure rules over typed values.
  * @invariants
- *  - A later layer wins over an earlier layer: the base, then the patch, then the preset.
- *    A table merges with a table, and a scalar or a list replaces.
  *  - The preset holds no compaction key. The base and the patch select the compaction route.
  *  - An absent base file is the default layer, and no parser runs for it.
- *  - Each layer leaves the reader complete, so the merge works on plain spreads.
- * @dependencies USES API: smol-toml
+ * @dependencies USES API: smol-toml, ./schema.js, ./errors.js
  * @keywords config, toml, layer, patch, preset, load
  * #endregion moduleContract
  */
@@ -25,22 +22,8 @@ import type {
 	Path,
 	PresetConfig,
 } from "../domain/config-types.js";
-import {
-	defaultProfile,
-	expectKeys,
-	expectRecord,
-	expectString,
-	readBudget,
-	readCompaction,
-	readNudge,
-	readPartialCompaction,
-	readPartialNudge,
-	readPatchStore,
-	readProfiles,
-	readReview,
-	readScopeDefault,
-	readStore,
-} from "./read.js";
+import { parseLayer } from "./errors.js";
+import { baseSchema, patchSchema, presetSchema } from "./schema.js";
 
 const debug = debuglog("memlens:config");
 
@@ -57,61 +40,18 @@ export function loadBaseConfig(
 	defaultStorePath: Path,
 ): BaseConfig {
 	if (text === null) {
-		const layer: BaseConfig = {
-			language: "en",
-			defaultProfile: "default",
-			store: readStore(undefined, defaultStorePath),
-			profile: readProfiles(undefined),
-			scope_default: readScopeDefault(undefined),
-			nudge: readNudge(undefined),
-			compaction: readCompaction(undefined),
-			review: readReview(undefined),
-		};
+		const layer = parseLayer<BaseConfig>(baseSchema(defaultStorePath), {});
 		debug("Base config loaded", { event: "base", absent: true });
 		return layer;
 	}
 	const value = parseToml(text) as unknown;
-	const root = expectRecord(value, "config");
-	expectKeys(
-		root,
-		[
-			"language",
-			"defaultProfile",
-			"store",
-			"profile",
-			"scope_default",
-			"nudge",
-			"compaction",
-			"review",
-		],
-		"config",
-	);
-
-	const store = readStore(root.store, defaultStorePath);
-	const profile = readProfiles(root.profile);
-
-	const result: BaseConfig = {
-		language:
-			root.language === undefined
-				? "en"
-				: expectString(root.language, "language"),
-		defaultProfile:
-			root.defaultProfile === undefined
-				? "default"
-				: expectString(root.defaultProfile, "defaultProfile"),
-		store,
-		profile,
-		scope_default: readScopeDefault(root.scope_default),
-		nudge: readNudge(root.nudge),
-		compaction: readCompaction(root.compaction),
-		review: readReview(root.review),
-	};
+	const layer = parseLayer<BaseConfig>(baseSchema(defaultStorePath), value);
 	debug("Base config loaded", {
 		event: "base",
-		profiles: Object.keys(profile).length,
-		defaultProfile: result.defaultProfile,
+		profiles: Object.keys(layer.profile).length,
+		defaultProfile: layer.defaultProfile,
 	});
-	return result;
+	return layer;
 }
 // #endregion FUNC_loadBaseConfig
 
@@ -123,32 +63,7 @@ export function loadBaseConfig(
  */
 export function loadPatchConfig(value: unknown): PatchConfig {
 	if (value === undefined) return {};
-	const row = expectRecord(value, "patch");
-	expectKeys(
-		row,
-		[
-			"store",
-			"defaultProfile",
-			"budget",
-			"compaction",
-			"nudge",
-			"customPrompt",
-			"customPromptAppend",
-		],
-		"patch",
-	);
-	const patch: PatchConfig = readOverrides(row, "patch");
-	if (row.store !== undefined) patch.store = readPatchStore(row.store);
-	if (row.defaultProfile !== undefined)
-		patch.defaultProfile = expectString(
-			row.defaultProfile,
-			"patch.defaultProfile",
-		);
-	if (row.compaction !== undefined)
-		patch.compaction = readPartialCompaction(
-			row.compaction,
-			"patch.compaction",
-		);
+	const patch = parseLayer<PatchConfig>(patchSchema, value);
 	debug("Patch config loaded", { event: "patch", keys: Object.keys(patch) });
 	return patch;
 }
@@ -164,41 +79,8 @@ export function loadPatchConfig(value: unknown): PatchConfig {
  */
 export function loadPresetConfig(value: unknown): PresetConfig {
 	if (value === undefined) return {};
-	const row = expectRecord(value, "preset");
-	expectKeys(
-		row,
-		["profile", "budget", "nudge", "customPrompt", "customPromptAppend"],
-		"preset",
-	);
-	const preset: PresetConfig = readOverrides(row, "preset");
-	if (row.profile !== undefined) {
-		preset.profile = expectString(row.profile, "preset.profile");
-	}
+	const preset = parseLayer<PresetConfig>(presetSchema, value);
 	debug("Preset config loaded", { event: "preset", profile: preset.profile });
 	return preset;
 }
 // #endregion FUNC_loadPresetConfig
-
-/** The four override keys that the patch and the preset share, read from one row. */
-function readOverrides(
-	row: Record<string, unknown>,
-	where: string,
-): PresetConfig {
-	const layer: PresetConfig = {};
-	if (row.budget !== undefined)
-		layer.budget = readBudget(row.budget, `${where}.budget`);
-	if (row.nudge !== undefined)
-		layer.nudge = readPartialNudge(row.nudge, `${where}.nudge`);
-	if (row.customPrompt !== undefined)
-		layer.customPrompt = expectString(
-			row.customPrompt,
-			`${where}.customPrompt`,
-		);
-	if (row.customPromptAppend !== undefined) {
-		layer.customPromptAppend = expectString(
-			row.customPromptAppend,
-			`${where}.customPromptAppend`,
-		);
-	}
-	return layer;
-}
