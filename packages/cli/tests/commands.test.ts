@@ -1006,6 +1006,26 @@ describe("@memlens/cli commands", () => {
 		expect(JSON.parse(status.out)).toMatchObject({ live: 1 });
 	});
 
+	it("changes no note when an amend supersedes a cleared target", async () => {
+		const test = makeEnv();
+		await run(test, "note", "First text", "--scope", "project:acme/x");
+		await run(test, "note", "Second text", "--scope", "project:acme/x");
+		await run(test, "redact", "project:acme/x#0", "--yes");
+		const refused = await run(
+			test,
+			"amend",
+			"project:acme/x#1",
+			"--body",
+			"Changed text",
+			"--supersedes",
+			"0",
+		);
+		expect(refused.code).toBe(1);
+		const opened = await run(test, "open", "project:acme/x#1");
+		expect(opened.out).toContain("Second text");
+		expect(opened.out).not.toContain("Changed text");
+	});
+
 	it("redacts a note and clears the content", async () => {
 		const test = makeEnv();
 		await run(test, "note", "Secret marker", "--scope", "user:private");

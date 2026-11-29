@@ -17,6 +17,7 @@ import { nowIso } from "../src/domain/time.js";
 import { ulid } from "../src/domain/ulid.js";
 import {
 	amend,
+	amendWithSupersedes,
 	hide,
 	move,
 	note,
@@ -262,6 +263,85 @@ describe("supersede", () => {
 	});
 });
 // #endregion FUNC_test_supersede
+
+// #region FUNC_test_amendSupersedes
+/**
+ * @purpose Prove that an amendment and its supersede links apply together, so a refused target
+ *   changes no note.
+ */
+describe("amend with supersedes", () => {
+	it("amends the note and hides each target", () => {
+		const { store } = fresh();
+		const target = idOf(note(store, { ...BASE, body: "The replaced fact." }));
+		const id = idOf(note(store, { ...BASE, body: "The old fact." }));
+		const changed = amendWithSupersedes(store, { id, body: "The new fact." }, [
+			target,
+		]);
+		assert.equal(changed.body, "The new fact.");
+		assert.equal(row(store, target).state, "hidden");
+		assert.equal(row(store, target).superseded_by, id);
+	});
+
+	it("changes no note when a target is cleared", () => {
+		const { store } = fresh();
+		const id = idOf(note(store, { ...BASE, body: "The old fact." }));
+		const cleared = idOf(note(store, { ...BASE, body: "The cleared fact." }));
+		redact(store, cleared, "test");
+		const before = row(store, id);
+		const rev = store.rev();
+		assert.throws(
+			() =>
+				amendWithSupersedes(store, { id, body: "The new fact." }, [cleared]),
+			{ code: "Data", message: "A cleared note cannot change." },
+		);
+		assert.deepEqual(row(store, id), before);
+		assert.equal(store.rev(), rev);
+	});
+
+	it("changes no note when a target is of another scope", () => {
+		const { store } = fresh();
+		const id = idOf(note(store, { ...BASE, body: "The old fact." }));
+		const other = idOf(
+			note(store, {
+				...BASE,
+				scope: "p:other" as ScopeKey,
+				body: "A fact in another scope.",
+			}),
+		);
+		const before = row(store, id);
+		const rev = store.rev();
+		assert.throws(
+			() => amendWithSupersedes(store, { id, body: "The new fact." }, [other]),
+			{
+				code: "CrossScopeSupersede",
+				message: "A supersede target belongs to another scope.",
+			},
+		);
+		assert.deepEqual(row(store, id), before);
+		assert.equal(store.rev(), rev);
+	});
+
+	it("takes targets of the destination scope when the note moves", () => {
+		const { store } = fresh();
+		const id = idOf(note(store, { ...BASE, body: "The moved fact." }));
+		const target = idOf(
+			note(store, {
+				...BASE,
+				scope: "p:dest" as ScopeKey,
+				body: "The replaced fact.",
+			}),
+		);
+		const moved = amendWithSupersedes(
+			store,
+			{ id, scope: "p:dest" as ScopeKey },
+			[target],
+		);
+		assert.equal(moved.scope, "p:dest");
+		assert.equal(row(store, target).state, "hidden");
+		assert.equal(row(store, target).superseded_by, id);
+	});
+});
+// #endregion FUNC_test_amendSupersedes
 
 // #region FUNC_test_slotOrder
 /**
