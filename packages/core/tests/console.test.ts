@@ -12,7 +12,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { loadBaseConfig, resolveConfig } from "../src/domain/config.js";
+import { loadBaseConfig } from "../src/config/load.js";
+import { resolveConfig } from "../src/config/merge.js";
 import type { ResolvedConfig } from "../src/domain/config-types.js";
 import {
 	type ConsoleModel,

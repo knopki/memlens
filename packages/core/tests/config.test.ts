@@ -8,15 +8,13 @@ import { homedir } from "node:os";
 import { isAbsolute, join, win32 } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-	expandTilde,
-	globMatches,
 	loadBaseConfig,
 	loadPatchConfig,
 	loadPresetConfig,
-	nativeDirs,
-	resolveConfig,
-	storePath,
-} from "../src/domain/config.js";
+} from "../src/config/load.js";
+import { resolveConfig } from "../src/config/merge.js";
+import { expandTilde, nativeDirs } from "../src/config/paths.js";
+import { globMatches, storePath } from "../src/domain/config.js";
 import {
 	DEFAULT_REVIEW_DAYS,
 	NUDGE_TEXTS,

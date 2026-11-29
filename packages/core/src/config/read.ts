@@ -12,8 +12,6 @@
  * #endregion moduleContract
  */
 
-import { MemlensError } from "../types/errors.js";
-import { NOTE_KINDS, type ScopeKey } from "../types/primitives.js";
 import {
 	type Budget,
 	type CompactionConfig,
@@ -30,8 +28,10 @@ import {
 	type Rule,
 	type ScopeDefault,
 	type StoreConfig,
-} from "./config-types.js";
-import { validateScopeKey } from "./scope.js";
+} from "../domain/config-types.js";
+import { validateScopeKey } from "../domain/scope.js";
+import { MemlensError } from "../types/errors.js";
+import { NOTE_KINDS, type ScopeKey } from "../types/primitives.js";
 
 // #region FUNC_expectRecord
 /** @purpose Refuse a value that is not a table, so each reader works on one shape. */

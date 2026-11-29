@@ -16,6 +16,13 @@
 export const NAME = "memlens";
 
 export {
+	loadBaseConfig,
+	loadPatchConfig,
+	loadPresetConfig,
+} from "./config/load.js";
+export { resolveConfig } from "./config/merge.js";
+export { expandTilde, nativeDirs } from "./config/paths.js";
+export {
 	activeScope,
 	automaticScope,
 	normalizeRemote,
@@ -45,15 +52,9 @@ export {
 	retryDelay,
 } from "./domain/compaction.js";
 export {
-	expandTilde,
 	globMatches,
 	listed,
-	loadBaseConfig,
-	loadPatchConfig,
-	loadPresetConfig,
-	nativeDirs,
 	profileNames,
-	resolveConfig,
 	storePath,
 } from "./domain/config.js";
 export {
