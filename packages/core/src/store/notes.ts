@@ -120,7 +120,6 @@ export function noteTx(tx: Tx, input: NoteInput): Note {
 	const now = new Date().toISOString();
 	if (rowById(tx.db, id) !== undefined)
 		throw new MemlensError("Data", "A note id already exists.");
-	const targets = targetsOf(tx.db, supersedes, scope);
 	const pos = insertSlot(tx.db, scope, ts, id);
 	const row = insertNoteRow(tx, {
 		id,
@@ -135,39 +134,18 @@ export function noteTx(tx: Tx, input: NoteInput): Note {
 	});
 	ftsSet(tx.db, row.n, null, ftsRowOf(row));
 	deleteShifted(tx.db, scope, pos);
-	hideSuperseded(tx, id, now, targets);
+	if (supersedes.length > 0) linkSupersedesTx(tx, id, supersedes);
 	tx.journal("note", id, scope);
 	debug("Note write", {
 		event: "note",
 		id,
 		scope,
 		slot: pos,
-		supersedes: targets.length,
+		supersedes: supersedes.length,
 	});
 	return toNote(row);
 }
 // #endregion FUNC_noteTx
-
-// #region FUNC_targetsOf
-/** @purpose Read each supersede target, or refuse the write when a target is absent or outside the scope. */
-function targetsOf(
-	db: DatabaseSync,
-	supersedes: readonly Ulid[],
-	scope: ScopeKey,
-): readonly RawNote[] {
-	return supersedes.map((target) => {
-		const row = rowById(db, target);
-		if (row === undefined)
-			throw new MemlensError("Data", "A local target does not exist.");
-		if (row.scope !== scope)
-			throw new MemlensError(
-				"CrossScopeSupersede",
-				"A supersede target belongs to another scope.",
-			);
-		return row;
-	});
-}
-// #endregion FUNC_targetsOf
 
 // #region FUNC_insertNoteRow
 /** @purpose Write one note row at its slot, and give its stored shape. */
@@ -209,27 +187,6 @@ function insertNoteRow(
 	return requireRow(tx.db, data.id);
 }
 // #endregion FUNC_insertNoteRow
-
-// #region FUNC_hideSuperseded
-/** @purpose Hide each supersede target and keep its link to the new note. */
-function hideSuperseded(
-	tx: Tx,
-	id: Ulid,
-	now: string,
-	targets: readonly RawNote[],
-): void {
-	for (const target of targets) {
-		ftsSet(tx.db, target.n, ftsRowOf(target), null);
-		tx.db
-			.prepare(
-				"UPDATE notes SET state = 'hidden', superseded_by = ?, v = ?, modified_at = ? WHERE id = ?",
-			)
-			.run(id, tx.version, now, target.id);
-		deleteCovering(tx.db, target.scope, target.pos);
-		tx.journal("supersede", target.id, target.scope);
-	}
-}
-// #endregion FUNC_hideSuperseded
 
 // #region FUNC_noteCheckedTx
 /**
