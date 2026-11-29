@@ -213,6 +213,8 @@ export class Memlens extends Service {
 
 	/** The preset scope of `presetError`, so a valid registration of that scope clears the text. */
 	private presetErrorScope: RegistrationScope | null = null;
+
+	/** The delay of the next attempt, in milliseconds. A success and an explicit retry reset it. */
 	private retryWait = RETRY_FIRST_MS;
 	private retryTimer: ReturnType<typeof setTimeout> | null = null;
 	private unwatch: (() => void) | null = null;
@@ -353,49 +355,47 @@ export class Memlens extends Service {
 		this.openError = null;
 		this.retryWait = RETRY_FIRST_MS;
 		debug("Store open", { event: "open", path: this.path, recovered });
-		for (const listener of this.storeListeners) {
-			try {
-				listener();
-			} catch (error) {
-				debug("Store listener failed", {
-					event: "listener-error",
-					error: String(error),
-				});
-			}
-		}
+		this.notifyStore();
 	}
 	// #endregion METHOD_open
 
 	// #region METHOD_fail
 	/**
 	 * @purpose Record one failed attempt and arm the next one.
-	 * @invariants A lost lock starts at five seconds, because a brief lock must not look broken.
-	 *   Each later attempt waits longer, to the limit. Each other failure starts at one second.
-	 * @invariants The wait never declines, so no attempt runs in a busy loop.
 	 * @param error - The caught failure of the attempt.
 	 */
 	private fail(error: unknown): void {
 		this.openError = error instanceof Error ? error.message : String(error);
 		const contention = locked(error);
-		// The wait holds its growth across failures. A success and an explicit retry reset it.
-		this.retryWait = contention
-			? Math.max(this.retryWait, RETRY_LOCK_MS)
-			: Math.min(this.retryWait, RETRY_LIMIT_MS);
-		this.arm(this.retryWait);
+		const wait = this.nextWait(contention);
+		this.arm(wait);
 		debug("Store open failed", {
 			event: "open-error",
 			path: this.path,
 			contention,
-			waitMs: this.retryWait,
+			waitMs: wait,
 			error: this.openError,
 		});
 	}
 	// #endregion METHOD_fail
 
+	/**
+	 * Give the delay of the next attempt, and store the grown delay of the later attempt.
+	 * A lost lock starts at five seconds, because a brief lock must not look broken. The stored
+	 * delay never declines, so no attempt runs in a busy loop.
+	 */
+	private nextWait(contention: boolean): number {
+		const wait = contention
+			? Math.max(this.retryWait, RETRY_LOCK_MS)
+			: Math.min(this.retryWait, RETRY_LIMIT_MS);
+		this.retryWait = Math.min(wait * 2, RETRY_LIMIT_MS);
+		return wait;
+	}
+
 	// #region METHOD_arm
 	/**
 	 * @purpose Arm the one retry timer.
-	 * @invariants One timer waits at any time, and each arm doubles the wait to the limit.
+	 * @invariants One timer waits at any time.
 	 * @invariants The timer holds no process open, so a host that exits stops with no wait.
 	 * @param wait - The delay in milliseconds.
 	 */
@@ -408,7 +408,6 @@ export class Memlens extends Service {
 		}, wait);
 		timer.unref?.();
 		this.retryTimer = timer;
-		this.retryWait = Math.min(wait * 2, RETRY_LIMIT_MS);
 		debug("Store retry armed", { event: "retry", waitMs: wait });
 	}
 	// #endregion METHOD_arm
@@ -490,16 +489,7 @@ export class Memlens extends Service {
 			this.retryWait = RETRY_FIRST_MS;
 			this.open(read);
 		} else {
-			for (const listener of this.storeListeners) {
-				try {
-					listener();
-				} catch (error) {
-					debug("Store listener failed", {
-						event: "listener-error",
-						error: String(error),
-					});
-				}
-			}
+			this.notifyStore();
 		}
 		debug("Base reloaded", { event: "reload", moved, error: read.error });
 	}
@@ -534,6 +524,20 @@ export class Memlens extends Service {
 
 	private notify(): void {
 		for (const listener of this.listeners) listener();
+	}
+
+	/** Run each store listener while the handle is set. One failed listener stops no other. */
+	private notifyStore(): void {
+		for (const listener of this.storeListeners) {
+			try {
+				listener();
+			} catch (error) {
+				debug("Store listener failed", {
+					event: "listener-error",
+					error: String(error),
+				});
+			}
+		}
 	}
 
 	// #region METHOD_onPresetChange
@@ -578,7 +582,6 @@ export class Memlens extends Service {
 			});
 			preset = {};
 		}
-		resolveConfig(this.base, this.patch, preset);
 		return this.ctx.effect(() => {
 			if (this.presets.has(scope)) {
 				throw new MemlensError(
@@ -630,6 +633,29 @@ export class Memlens extends Service {
 	}
 	// #endregion METHOD_profiles
 
+	/**
+	 * Build the shared memory inputs of one surface. The configuration resolves at each read,
+	 * so a changed layer reaches the surface with no restart.
+	 */
+	private memoryOf(
+		readConfig: () => ResolvedConfig,
+		scope: ScopeKey,
+	): AgentMemory {
+		const host = this;
+		return {
+			get store() {
+				return host.store;
+			},
+			get storeState() {
+				return host.storeState();
+			},
+			get config() {
+				return readConfig();
+			},
+			scope,
+		};
+	}
+
 	// #region METHOD_forProfile
 	/**
 	 * @purpose Resolve the shared memory inputs of one named profile, so the console reads and
@@ -647,20 +673,14 @@ export class Memlens extends Service {
 		const scope = activeScope(this.base.scope_default, {
 			workspace: null,
 		}).key;
-		const host = this;
-		return {
-			get store() {
-				return host.store;
-			},
-			get storeState() {
-				return host.storeState();
-			},
-			config: withSessionScope(
-				resolveConfig(this.base, this.patch, { profile: name }),
-				scope,
-			),
+		return this.memoryOf(
+			() =>
+				withSessionScope(
+					resolveConfig(this.base, this.patch, { profile: name }),
+					scope,
+				),
 			scope,
-		};
+		);
 	}
 	// #endregion METHOD_forProfile
 
@@ -689,19 +709,10 @@ export class Memlens extends Service {
 			workspace,
 			workspaceName,
 		);
-		const host = this;
-		const memory: AgentMemory = {
-			get store() {
-				return host.store;
-			},
-			get storeState() {
-				return host.storeState();
-			},
-			get config() {
-				return withSessionScope(host.configFor(agent), scope);
-			},
+		const memory = this.memoryOf(
+			() => withSessionScope(this.configFor(agent), scope),
 			scope,
-		};
+		);
 		this.memories.set(agent, memory);
 		const dispose = agent.ctx.effect(
 			() => () => {
