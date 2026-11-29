@@ -21,7 +21,6 @@ import { debuglog } from "node:util";
 import {
 	type BuildRead,
 	buildInput,
-	candidates,
 	captureRound,
 	insertNode,
 	publishJoin,
@@ -158,15 +157,11 @@ export async function compactionPass(
 		calls: 0,
 		failures: [] as ("no_answer" | "not_shorter" | "invalid_batch")[],
 	};
-	const captured = new Map<BuildInput, BuildRead>();
-	const inputs: BuildInput[] = [];
-	for (const range of candidates(store, scope)) {
-		const current = buildInput(store, scope, range);
-		if (!current) continue;
-		captured.set(current.input, current.read);
-		inputs.push(current.input);
-		if (inputs.length >= batch) break;
-	}
+	const entries = readRound(store, scope).slice(0, batch);
+	const captured = new Map<BuildInput, BuildRead>(
+		entries.map((entry) => [entry.input, entry.read]),
+	);
+	const inputs = entries.map((entry) => entry.input);
 	const counted: MergeModel = async (system, task) => {
 		result.calls += 1;
 		return model(system, task);
