@@ -2,14 +2,18 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Build clean summaries for dirty tree ranges, so the view holds text without waiting.
- * @scope The retry pacing, the model call limit, one compaction pass, and the mechanical rounds.
- *  NOT: the line text, the prompts, the triggers, the timers, and the model service.
+ * @scope The retry pacing, the model call limit, one compaction pass, the mechanical rounds, and the
+ * job that a human or an agent answers without a model.
+ *  NOT: the line text, the prompts, the triggers, the timers, the model service, and the
+ *  transports of one host.
  * @invariants The host owns the trigger, the timer, the loop, and the model service.
  * @invariants Failed attempts wait 10, 60, then 300 seconds. The waits and in-flight work are local
  * state, and a restart clears them: candidates always derive from the current tree.
  * @invariants A partial, malformed, or rejected batch answer keeps its good lines and retries each
  * unresolved range in a batch half the size, down to one range. A range that still fails stays dirty.
- * @keywords compaction, merge, batch, retry, rate, pass, node
+ * @invariants A job publishes each copy and each fitting join with no model call. The answer of a
+ * job names one range of the job, and the store checks the input of that range under the write lock.
+ * @keywords compaction, merge, batch, retry, rate, pass, node, job, answer
  * #endregion moduleContract
  */
 
@@ -23,14 +27,17 @@ import {
 	publishJoin,
 	publishNode,
 	type RoundEntry,
+	readRound,
 } from "../store/build.js";
 import type { Store } from "../store/store.js";
 import { joinText, loadView } from "../store/view.js";
+import { MemlensError } from "../types/errors.js";
 import type { ScopeKey } from "../types/primitives.js";
 import type { BuildInput } from "../types/tree.js";
 import { DEFAULT_COMPACTION_BATCH } from "./config-types.js";
 import {
 	address,
+	answerLine,
 	batchTask,
 	copyBuild,
 	finalizeLine,
@@ -46,6 +53,9 @@ const debug = debuglog("memlens:compaction");
 
 /** The local waits between failed compaction attempts, in seconds. A restart clears them. */
 export const RETRY_WAITS: readonly number[] = [10, 60, 300];
+
+/** The greatest count of merge inputs of one job. */
+export const DEFAULT_JOB_INPUTS = 50;
 
 /** The counts of one compaction pass. */
 export interface PassResult {
@@ -339,3 +349,206 @@ export function publishRound(
 	return result.value;
 }
 // #endregion FUNC_publishRound
+
+/** The job of one compaction run: the merge inputs that remain and the publication counts. */
+export interface CompactionJob {
+	/** The merge inputs of the job, in candidate order. */
+	readonly inputs: readonly BuildInput[];
+
+	/** The task text, with one block for each input. Empty when no input waits. */
+	readonly job: string;
+
+	/** The copy and join inputs that the first round held. */
+	readonly found: number;
+
+	/** The nodes that the rounds published. */
+	readonly published: number;
+
+	/** The joins that the store accepted. This count is part of the published count. */
+	readonly joined: number;
+}
+
+/** The options of one job preparation. */
+export interface JobOptions {
+	/** Count the inputs and publish nothing. */
+	readonly dryRun?: boolean;
+
+	/** The greatest count of merge inputs of the job. The default is fifty. */
+	readonly max?: number;
+
+	/** The scope keys of a catalog job, so each child line names its scope. */
+	readonly scopeKeys?: readonly ScopeKey[];
+}
+
+// #region FUNC_prepareJob
+/**
+ * @purpose Publish the copies and joins of one tree and give the merge inputs that remain, so each
+ * host starts one job with one rule set.
+ * @invariants One round loads the view once. The rounds repeat until a round publishes nothing, so
+ * one run completes each join chain. The merge inputs come from the last round. A dry run reads one
+ * round and publishes nothing. The job text strips the input block tags, so a human reads the id.
+ */
+export function prepareJob(
+	store: Store,
+	scope: ScopeKey,
+	options: JobOptions = {},
+): CompactionJob {
+	let found = 0;
+	let published = 0;
+	let joined = 0;
+	let pending: readonly RoundEntry[] = [];
+	if (options.dryRun === true) {
+		pending = readRound(store, scope);
+		found = pending.length;
+	} else {
+		for (let round = 1; ; round += 1) {
+			const result = publishRound(store, scope);
+			if (round === 1) found = result.pending.length;
+			published += result.published;
+			joined += result.joined;
+			pending = result.pending;
+			if (!result.published) break;
+		}
+	}
+	const inputs = pending
+		.filter(({ read }) => !read.fits)
+		.map(({ input }) => input)
+		.slice(0, options.max ?? DEFAULT_JOB_INPUTS);
+	debug("Job prepared", {
+		scope,
+		found,
+		merges: inputs.length,
+		published,
+		joined,
+		dryRun: options.dryRun === true,
+	});
+	return {
+		inputs,
+		job: inputs.length
+			? batchTask(NODE_TARGET, inputs, options.scopeKeys).replace(
+					/<input id="(#[^"]+)">/g,
+					"$1",
+				)
+			: "",
+		found,
+		published,
+		joined,
+	};
+}
+// #endregion FUNC_prepareJob
+
+/** One parsed answer line of a job: the range, its address, and the answer text. */
+export interface Answer {
+	readonly addr: string;
+	readonly range: { readonly start: number; readonly level: number };
+	readonly text: string;
+}
+
+// #region FUNC_parseAnswerText
+/**
+ * @purpose Turn the answer lines of one job into aligned ranges, so each host reads one form.
+ * @invariants Each line needs the form "#a-b: text", and the range must be aligned at its level.
+ * A blank line is skipped. A duplicate address and an answer with no line give a Data error.
+ */
+export function parseAnswerText(text: string): readonly Answer[] {
+	const answers: Answer[] = [];
+	const seen = new Set<string>();
+	for (const raw of text.split("\n")) {
+		const line = raw.trim();
+		if (!line) continue;
+		const match = /^#(\d+)-(\d+): ?(.*)$/.exec(line);
+		if (!match?.[1] || !match[2] || match[3] === undefined)
+			throw new MemlensError(
+				"Data",
+				`The answer line "${line}" needs the form "#a-b: text".`,
+			);
+		const start = Number(match[1]);
+		const end = Number(match[2]);
+		const size = end - start + 1;
+		const level = Math.log2(size);
+		if (!Number.isInteger(level) || level < 1 || start % size !== 0)
+			throw new MemlensError(
+				"Data",
+				`The answer address #${match[1]}-${match[2]} is not one aligned range.`,
+			);
+		const addr = `#${match[1]}-${match[2]}`;
+		if (seen.has(addr))
+			throw new MemlensError(
+				"Data",
+				`The input holds two answers for ${addr}.`,
+			);
+		seen.add(addr);
+		answers.push({ addr, range: { start, level }, text: match[3] });
+	}
+	if (!answers.length)
+		throw new MemlensError("Data", "The answer holds no line.");
+	return answers;
+}
+// #endregion FUNC_parseAnswerText
+
+/** Render one build input with sorted keys, so an input check ignores the field order. */
+function canonical(value: unknown): string {
+	return JSON.stringify(value, (_key, item) =>
+		item !== null && typeof item === "object" && !Array.isArray(item)
+			? Object.fromEntries(
+					Object.keys(item)
+						.sort()
+						.map((key) => [key, (item as Record<string, unknown>)[key]]),
+				)
+			: item,
+	);
+}
+
+// #region FUNC_applyAnswers
+/**
+ * @purpose Turn the answers of one job into built nodes through one rule set for each host.
+ * @invariants The store checks the exact input under the write lock. A changed input, and an input
+ * outside `copied` when the caller gives it, counts as rejected with its address. An empty answer
+ * gives a Data error. A dry run counts the nodes and writes nothing.
+ */
+export function applyAnswers(
+	store: Store,
+	scope: ScopeKey,
+	answers: readonly Answer[],
+	copied: readonly BuildInput[] | null = null,
+	dryRun = false,
+): { readonly built: number; readonly rejected: readonly string[] } {
+	let built = 0;
+	const rejected: string[] = [];
+	for (const answer of answers) {
+		const current = buildInput(store, scope, answer.range);
+		if (
+			current === null ||
+			(copied !== null &&
+				!copied.some((value) => canonical(value) === canonical(current.input)))
+		) {
+			rejected.push(answer.addr);
+			continue;
+		}
+		const { input, read } = current;
+		const line = answerLine(input, answer.text);
+		if (!line.ok)
+			throw new MemlensError("Data", `The answer for ${answer.addr} is empty.`);
+		if (dryRun) {
+			built += 1;
+			continue;
+		}
+		const result = publishNode(
+			store,
+			scope,
+			input.range.level,
+			input.range.start,
+			line.summary,
+			read,
+		);
+		if (result.ok) built += 1;
+		else rejected.push(answer.addr);
+	}
+	debug("Answers applied", {
+		built,
+		rejected: rejected.length,
+		dryRun,
+	});
+	return { built, rejected };
+}
+// #endregion FUNC_applyAnswers

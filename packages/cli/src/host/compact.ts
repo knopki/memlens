@@ -7,7 +7,7 @@
  *   memory from the console.
  * @scope
  *  - The actions compact and compact-answer.
- *  - NOT: the merge rules of the library and the read routes.
+ *  - NOT: the merge rules of the library, the job preparation, and the read routes.
  * @usecases
  *  - Job: user => presses compact => gets the merge inputs of one scope
  * @dependencies USES API: @memlens/core
@@ -15,16 +15,21 @@
  * #endregion moduleContract
  */
 
-import type { BuildInput, ScopeKey } from "@memlens/core";
-import { type Fields, MemlensError, text } from "@memlens/core";
-import { applyAnswers, parseAnswers, prepareCompact } from "../compact.js";
+import type { BuildInput, Fields, ScopeKey } from "@memlens/core";
+import {
+	applyAnswers,
+	MemlensError,
+	parseAnswerText,
+	prepareJob,
+	text,
+} from "@memlens/core";
 import type { Runtime } from "../runtime.js";
 
 // #region FUNC_compactAction
 /**
  * Give one job, or write one answer.
  *
- * @purpose Use the same compaction rules as the command, so both hosts build one tree.
+ * @purpose Use the compaction rules of the core, so each host builds one tree.
  * @invariants The answer applies only to a copy input of its job. A stale input counts as
  *   rejected.
  */
@@ -34,9 +39,7 @@ export async function compactAction(
 	fields: Fields,
 ): Promise<unknown> {
 	if (fields.action === "compact") {
-		const job = await prepareCompact(runtime, scope, {
-			scopeKeys: runtime.scopes,
-		});
+		const job = prepareJob(runtime.store, scope, { scopeKeys: runtime.scopes });
 		return {
 			inputs: job.inputs,
 			job: job.job,
@@ -44,14 +47,14 @@ export async function compactAction(
 			joins: job.joined,
 		};
 	}
-	const answers = parseAnswers(text(fields, "answers"));
+	const answers = parseAnswerText(text(fields, "answers"));
 	const copied = Array.isArray(fields.inputs)
 		? (fields.inputs as readonly BuildInput[])
 		: null;
 	if (!copied)
 		throw new MemlensError("Usage", "The answer needs copied inputs.");
-	const { built, rejected } = await applyAnswers(
-		runtime,
+	const { built, rejected } = applyAnswers(
+		runtime.store,
 		scope,
 		answers,
 		copied,

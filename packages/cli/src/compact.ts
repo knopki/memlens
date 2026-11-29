@@ -6,8 +6,9 @@
  * @purpose Start the tree build from the terminal and write one answer file, so the memory
  *   compacts without the harness and without a model call.
  * @scope
- *  - The command compact, the copy and join publication, the answer parse, and the answer apply.
- *  - NOT: the merge text rules of the library and the store transactions.
+ *  - The command compact, the flags, the answer file, and the output text.
+ *  - NOT: the copy and join publication, the answer parse, and the answer apply. The core owns
+ *    them, and the console hosts share them.
  * @usecases
  *  - Job: user => runs compact => gets the merge inputs of the dirty ranges
  *  - Answer: user => gives one answer file => gets the built nodes
@@ -17,18 +18,13 @@
  */
 
 import { debuglog } from "node:util";
-import type { BuildInput, ScopeKey } from "@memlens/core";
+import type { Answer, ScopeKey } from "@memlens/core";
 import {
-	answerLine,
-	batchTask,
-	buildInput,
+	applyAnswers,
 	MemlensError,
-	NODE_TARGET,
 	normalizeScopeKey,
-	publishNode,
-	publishRound,
-	type RoundEntry,
-	readRound,
+	parseAnswerText,
+	prepareJob,
 } from "@memlens/core";
 import type { Command } from "commander";
 import {
@@ -76,22 +72,6 @@ export function commands(run: Run): Command[] {
 	];
 }
 // #endregion FUNC_commands
-
-/** The result of one prepared compaction job. */
-interface CompactJob {
-	/** The merge inputs of the job, in candidate order. */
-	readonly inputs: readonly BuildInput[];
-
-	/** The merge task text, with one block for each input. Empty when no input waits. */
-	readonly job: string;
-
-	/** The copy and join inputs that the projection held before the publication. */
-	readonly found: number;
-	readonly published: number;
-
-	/** The joins that the store accepted. This count is part of the published count. */
-	readonly joined: number;
-}
 
 function compactScope(input: CompactInput, io: CommandIo): ScopeKey {
 	const base = loadCliBaseConfig(io.env);
@@ -141,62 +121,6 @@ export async function compactCommand(
 }
 // #endregion FUNC_compactCommand
 
-// #region FUNC_prepareCompact
-/**
- * Publish the copies and joins of one tree and give the merge inputs that remain.
- *
- * @purpose Let a terminal user and a console user start one job with one rule set.
- * @invariants Publish each copy input and each fitting join with no model call. A dry run writes
- *   nothing. One round loads the view once. The merge inputs come from the projection after the
- *   last round. The rounds repeat until a round publishes nothing, so one run completes each
- *   join chain.
- */
-export async function prepareCompact(
-	runtime: Runtime,
-	scope: ScopeKey,
-	options: {
-		readonly dryRun?: boolean;
-		readonly max?: number;
-		readonly scopeKeys?: readonly ScopeKey[];
-	} = {},
-): Promise<CompactJob> {
-	let found = 0;
-	let published = 0;
-	let joined = 0;
-	let pending: readonly RoundEntry[] = [];
-	if (options.dryRun === true) {
-		pending = readRound(runtime.store, scope);
-		found = pending.length;
-	} else {
-		for (let round = 1; ; round += 1) {
-			const result = publishRound(runtime.store, scope);
-			if (round === 1) found = result.pending.length;
-			published += result.published;
-			joined += result.joined;
-			pending = result.pending;
-			if (!result.published) break;
-		}
-	}
-	const inputs = pending
-		.filter(({ read }) => !read.fits)
-		.map(({ input }) => input)
-		.slice(0, options.max ?? 50);
-	return {
-		inputs,
-		job: inputs.length
-			? unwrapIds(batchTask(NODE_TARGET, inputs, options.scopeKeys))
-			: "",
-		found,
-		published,
-		joined,
-	};
-}
-// #endregion FUNC_prepareCompact
-
-function unwrapIds(text: string): string {
-	return text.replace(/<input id="(#[^"]+)">/g, "$1");
-}
-
 // #region FUNC_compactJob
 /**
  * Print the job of the merge inputs.
@@ -204,7 +128,7 @@ function unwrapIds(text: string): string {
  * @purpose Give a human or an agent the exact merge tasks of the dirty ranges, so the answers
  *   need no model.
  * @invariants The command publishes no copy with --dry-run. The job lists at most --max merge
- *   inputs.
+ * inputs.
  */
 async function compactJob(
 	input: CompactInput,
@@ -214,7 +138,7 @@ async function compactJob(
 	const runtime = await compactRuntime(io, input.store, scope);
 	try {
 		const dryRun = input.dryRun === true;
-		const job = await prepareCompact(runtime, scope, {
+		const job = prepareJob(runtime.store, scope, {
 			dryRun,
 			max: input.max,
 		});
@@ -239,77 +163,6 @@ async function compactJob(
 }
 // #endregion FUNC_compactJob
 
-// #region FUNC_canonical
-/** @purpose Render one build input with sorted keys, so an input check ignores the field order. */
-function canonical(value: unknown): string {
-	return JSON.stringify(value, (_key, item) =>
-		item !== null && typeof item === "object" && !Array.isArray(item)
-			? Object.fromEntries(
-					Object.keys(item)
-						.sort()
-						.map((key) => [key, (item as Record<string, unknown>)[key]]),
-				)
-			: item,
-	);
-}
-// #endregion FUNC_canonical
-
-// #region FUNC_applyAnswers
-/**
- * Write or plan one answer for each range as node rows.
- *
- * @purpose Turn the answers of a job into built nodes through one rule set for both hosts.
- * @invariants An empty answer gives a Data error. The store checks the exact input under the write
- *   lock, and a changed input counts as rejected with its address.
- */
-export async function applyAnswers(
-	runtime: Runtime,
-	scope: ScopeKey,
-	answers: readonly Answer[],
-	copied: readonly BuildInput[] | null = null,
-	dryRun = false,
-): Promise<{ readonly built: number; readonly rejected: readonly string[] }> {
-	let built = 0;
-	const rejected: string[] = [];
-	for (const answer of answers) {
-		const current = buildInput(runtime.store, scope, answer.range);
-		if (
-			current === null ||
-			(copied !== null &&
-				!copied.some((value) => canonical(value) === canonical(current.input)))
-		) {
-			rejected.push(answer.addr);
-			continue;
-		}
-		const { input, read } = current;
-		const line = answerLine(input, answer.text);
-		if (!line.ok)
-			throw new MemlensError("Data", `The answer for ${answer.addr} is empty.`);
-		if (dryRun) {
-			built += 1;
-			continue;
-		}
-		const result = publishNode(
-			runtime.store,
-			scope,
-			input.range.level,
-			input.range.start,
-			line.summary,
-			read,
-		);
-		if (result.ok) built += 1;
-		else rejected.push(answer.addr);
-	}
-	debug("Answers applied", {
-		event: "answer",
-		built,
-		rejected: rejected.length,
-		dryRun,
-	});
-	return { built, rejected };
-}
-// #endregion FUNC_applyAnswers
-
 // #region FUNC_compactAnswer
 /**
  * Apply one answer file as node rows.
@@ -328,8 +181,8 @@ async function compactAnswer(
 	try {
 		const answers = parseAnswerFile(answerPath);
 		const dryRun = input.dryRun === true;
-		const { built, rejected } = await applyAnswers(
-			runtime,
+		const { built, rejected } = applyAnswers(
+			runtime.store,
 			scope,
 			answers,
 			null,
@@ -346,61 +199,12 @@ async function compactAnswer(
 }
 // #endregion FUNC_compactAnswer
 
-/** One parsed answer line: the range, its address, and the answer text. */
-export interface Answer {
-	readonly addr: string;
-	readonly range: { readonly start: number; readonly level: number };
-	readonly text: string;
-}
-
-// #region FUNC_parseAnswers
-/**
- * @purpose Turn answer lines into aligned ranges for both hosts.
- * @invariants Each line needs the form "#a-b: text", and the range must be aligned at its level.
- *   A duplicate address gives an error.
- */
-export function parseAnswers(text: string): readonly Answer[] {
-	const answers: Answer[] = [];
-	const seen = new Set<string>();
-	for (const raw of text.split("\n")) {
-		const line = raw.trim();
-		if (!line) continue;
-		const match = /^#(\d+)-(\d+): ?(.*)$/.exec(line);
-		if (!match?.[1] || !match[2] || match[3] === undefined)
-			throw new MemlensError(
-				"Data",
-				`The answer line "${line}" needs the form "#a-b: text".`,
-			);
-		const start = Number(match[1]);
-		const end = Number(match[2]);
-		const size = end - start + 1;
-		const level = Math.log2(size);
-		if (!Number.isInteger(level) || level < 1 || start % size !== 0)
-			throw new MemlensError(
-				"Data",
-				`The answer address #${match[1]}-${match[2]} is not one aligned range.`,
-			);
-		const addr = `#${match[1]}-${match[2]}`;
-		if (seen.has(addr))
-			throw new MemlensError(
-				"Data",
-				`The input holds two answers for ${addr}.`,
-			);
-		seen.add(addr);
-		answers.push({ addr, range: { start, level }, text: match[3] });
-	}
-	if (!answers.length)
-		throw new MemlensError("Data", "The answer holds no line.");
-	return answers;
-}
-// #endregion FUNC_parseAnswers
-
 // #region FUNC_parseAnswerFile
 /** Read one answer file and check the form of each line. */
 function parseAnswerFile(path: string): readonly Answer[] {
 	const text = readInputText(path);
 	try {
-		return parseAnswers(text);
+		return parseAnswerText(text);
 	} catch (error) {
 		throw error instanceof MemlensError
 			? new MemlensError("Data", `The file ${path}: ${error.message}`)

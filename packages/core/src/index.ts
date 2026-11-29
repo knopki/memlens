@@ -31,7 +31,14 @@ export {
 export { parseAddress } from "./domain/address.js";
 export { renderAddress } from "./domain/address-form.js";
 export {
+	type Answer,
+	applyAnswers,
+	type CompactionJob,
 	compactionPass,
+	DEFAULT_JOB_INPUTS,
+	type JobOptions,
+	parseAnswerText,
+	prepareJob,
 	publishRound,
 	RateWindow,
 	retryDelay,
