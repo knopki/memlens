@@ -3,10 +3,10 @@
  * @modulecontract
  * @purpose Answer each memory read from the rows of one store, so no read scans the log.
  * @scope Note targets and supersede links, due reviews and their count, live counts and live marks,
- *   scope notes, the directions data, and the journal rows.
+ *   scope notes, the last slot of a scope, the directions data, and the journal rows.
  * @invariants The note reads give a row in any state. A hidden row is evidence, not content loss.
  * @invariants Each read uses one statement on the store handle. No read opens a long transaction.
- * @keywords read, note, due, review, count, scope, directions, journal, rest
+ * @keywords read, note, due, review, count, scope, directions, journal, last, rest
  * #endregion moduleContract
  */
 
@@ -252,6 +252,22 @@ export function scopeNotes(store: Store, scope: ScopeKey): readonly Note[] {
 	return rows.map(noteFromRow);
 }
 // #endregion FUNC_scopeNotes
+
+// #region FUNC_lastSlot
+/**
+ * @purpose Give the greatest slot in use of a scope, so a caller sees when a write moved rows.
+ * @invariants A scope with no row gives 0.
+ */
+export function lastSlot(store: Store, scope: ScopeKey): number {
+	const row = store
+		.handle()
+		.prepare("SELECT COALESCE(MAX(pos), 0) AS last FROM notes WHERE scope = ?")
+		.get(scope);
+	const last = Number(row?.last ?? 0);
+	debug("Last slot", { event: "last_slot", scope, last });
+	return last;
+}
+// #endregion FUNC_lastSlot
 
 // #region FUNC_directionsData
 /**

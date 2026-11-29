@@ -14,6 +14,7 @@
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { defineTool, type ToolDefinition } from "@deepseek-ai/dsh-tools";
 import {
+	lastSlot,
 	MemlensError,
 	NOTE_KINDS,
 	normalizeScopeKey,
@@ -109,12 +110,7 @@ function noteAnswer(
 		};
 	}
 	const pos = saved.value.pos;
-	const last = Number(
-		memory.store
-			.handle()
-			.prepare("SELECT MAX(pos) AS last FROM notes WHERE scope = ?")
-			.get(scope)?.last,
-	);
+	const last = lastSlot(memory.store, scope);
 	debug("Note saved", { event: "note", scope, pos });
 	const answer: MemoryNoteOutput = {
 		addr: renderAddress(scope, pos, null),
