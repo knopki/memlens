@@ -551,6 +551,61 @@ describe("merge channels", () => {
 });
 // #endregion FUNC_test_channels
 
+// #region FUNC_test_dryrun
+/**
+ * @purpose Prove that one dry run replays the same plan as the real import, and writes nothing.
+ * @invariants The dry run leaves the export text, the clock, and the journal of the store unchanged.
+ */
+describe("dry run", () => {
+	it("reports the counts of the real import and writes nothing", () => {
+		const local = makeStore();
+		const remote = makeStore();
+		addNote(local.handle(), {
+			id: "n1",
+			ts: "2026-01-01T00:00:00.000Z",
+			body: "local body",
+			v: version(1),
+		});
+		addNote(local.handle(), {
+			id: "n2",
+			ts: "2026-01-01T00:00:00.000Z",
+			body: "local body",
+			v: version(1),
+		});
+		addNote(remote.handle(), {
+			id: "n1",
+			ts: "2026-01-01T00:00:00.000Z",
+			body: "incoming body",
+			v: version(3),
+		});
+		addNote(remote.handle(), {
+			id: "n3",
+			ts: "2026-01-02T00:00:00.000Z",
+			body: "incoming body",
+			v: version(4),
+		});
+		setClock(remote, version(4));
+		const file = exportLines(remote);
+		const before = exportLines(local);
+		const clock = local.meta("clock");
+		const facts = local
+			.handle()
+			.prepare("SELECT count(*) AS c FROM journal")
+			.get();
+		const dry = importLines(local, file, { dryRun: true });
+		assert.deepEqual(exportLines(local), before);
+		assert.equal(local.meta("clock"), clock);
+		const after = local
+			.handle()
+			.prepare("SELECT count(*) AS c FROM journal")
+			.get();
+		assert.equal(after?.c, facts?.c);
+		const real = importLines(local, file);
+		assert.deepEqual(dry, real);
+	});
+});
+// #endregion FUNC_test_dryrun
+
 // #region FUNC_test_convergence
 /**
  * @purpose Prove that two stores reach one note state after a full exchange.

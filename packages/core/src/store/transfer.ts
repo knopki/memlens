@@ -4,6 +4,7 @@
  * @purpose Move the complete note state between two stores and join the copies without a lost update.
  * @scope The portable line list, the import plan, and the one-transaction write of the planned rows.
  *  NOT: the transfer text and the field parsers, and the merge channels.
+ * @invariants A dry run replays the same plan phase in one read, and writes nothing.
  * @invariants The import writes one publish transaction, so a failure leaves no partial copy.
  * @invariants The plan phase reads each local row before the first note write, so no merge sees
  *  another write of this import.
@@ -22,7 +23,7 @@ import type { ScopeKey } from "../types/primitives.js";
 import { deleteCovering, deleteRange } from "./nodes.js";
 import { noteFromRow } from "./rows.js";
 import { ScopeSlots, type SlotShift } from "./slot-model.js";
-import type { Store, Tx } from "./store.js";
+import type { Store } from "./store.js";
 import {
 	FORMAT,
 	type LocalRow,
@@ -66,6 +67,17 @@ export interface ImportResult {
 
 	/** True when a cleared flag latched during this import. */
 	readonly clearedApplied: boolean;
+}
+
+/** The reads and the journal writer of one plan phase. */
+interface PlanPhase {
+	readonly db: DatabaseSync;
+	journal(
+		op: string,
+		target: string | null,
+		scope: string | null,
+		reason?: string,
+	): void;
 }
 
 /** The statements of one import publish. */
@@ -126,6 +138,9 @@ interface Plan {
 	/** The lowest slot that one change touched, per scope. */
 	readonly minChanged: Map<ScopeKey, number>;
 
+	/** Each note whose proposals must go with this publish. */
+	readonly unproposed: Set<string>;
+
 	/** The counts of the import. */
 	readonly result: MutableResult;
 }
@@ -178,7 +193,7 @@ export function exportLines(
  * @purpose Join one transfer file into the note rows of a store with the five merge channels.
  * @invariants The call validates the complete file before the first write.
  * @invariants The option as must hold one valid scope key, or the call writes nothing.
- * @invariants A dry run reads the local rows per id and writes nothing.
+ * @invariants A dry run replays the plan phase in one read, and writes nothing.
  * @invariants A real run writes one publish.
  * @requires The store is open and trusts the file creator.
  * @ensures A repeated import of one file reports no applied and no merged row.
@@ -202,12 +217,13 @@ export function importLines(
 		rows: file.rows.length,
 		dryRun,
 	});
+	const ordered = orderRows(file.rows);
 	if (dryRun) {
-		const counted = countDecisions(store, file.rows);
+		const counted = planImport(store, ordered);
 		debug("Import complete", { event: "import_done", dryRun: true });
 		return counted;
 	}
-	const result = applyRows(store, file.rows, clock);
+	const result = applyRows(store, ordered, clock);
 	debug("Import complete", {
 		event: "import_done",
 		applied: result.applied,
@@ -220,48 +236,30 @@ export function importLines(
 }
 // #endregion FUNC_importLines
 
-// #region FUNC_countDecisions
-/**
- * @purpose Read each local row per id and report the counts of a real import, with no write.
- * @invariants The call runs in one deferred read transaction.
- */
-function countDecisions(
-	store: Store,
-	rows: readonly ParsedRow[],
-): ImportResult {
-	const result = store.read((db) => {
-		const select = db.prepare("SELECT * FROM notes WHERE id = ?");
-		let applied = 0;
-		let merged = 0;
-		let keptLocal = 0;
-		let lost = 0;
-		let clearedApplied = false;
-		for (const { row, tombstone } of rows) {
-			const local = localFrom(select.get(row.id));
-			if (local === null) {
-				applied += 1;
-				if (tombstone) clearedApplied = true;
-				continue;
-			}
-			const decision = mergeRow(local, row);
-			if (decision.merged.cleared && !local.cleared) clearedApplied = true;
-			if (!decision.changed) continue;
-			merged += 1;
-			if (decision.contentKept) keptLocal += 1;
-			if (decision.contentLost) lost += 1;
-			if (decision.reviewKept) keptLocal += 1;
-			if (decision.reviewLost) lost += 1;
-		}
-		return { applied, merged, keptLocal, lost, clearedApplied };
+/** Sort the rows of one import by key, so the slot replay gives each final slot. */
+function orderRows(rows: readonly ParsedRow[]): ParsedRow[] {
+	return [...rows].sort((left, right) => {
+		const a = left.row;
+		const b = right.row;
+		if (a.ts !== b.ts) return a.ts < b.ts ? -1 : 1;
+		return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 	});
-	debug("Dry run complete", {
-		event: "dry_run",
-		applied: result.applied,
-		merged: result.merged,
-	});
-	return result;
 }
-// #endregion FUNC_countDecisions
+
+// #region FUNC_planImport
+/**
+ * @purpose Replay one import in one read, and report the counts of a real import with no write.
+ * @invariants The call runs in one deferred read transaction.
+ * @invariants Each journal entry of the replay goes to a sink, so the call writes nothing.
+ */
+function planImport(store: Store, ordered: readonly ParsedRow[]): ImportResult {
+	return store.read(
+		(db) =>
+			planRows({ db, journal: () => undefined }, statementsOf(db), ordered)
+				.result,
+	);
+}
+// #endregion FUNC_planImport
 
 // #region FUNC_applyRows
 /**
@@ -272,15 +270,9 @@ function countDecisions(
  */
 function applyRows(
 	store: Store,
-	rows: readonly ParsedRow[],
+	ordered: readonly ParsedRow[],
 	clock: string,
 ): ImportResult {
-	const ordered = [...rows].sort((left, right) => {
-		const a = left.row;
-		const b = right.row;
-		if (a.ts !== b.ts) return a.ts < b.ts ? -1 : 1;
-		return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-	});
 	return store.publish((tx) => {
 		const sql = statementsOf(tx.db);
 		if (clock !== "") setClock(tx.db, clock);
@@ -294,6 +286,8 @@ function applyRows(
 // #region FUNC_planRows
 /**
  * @purpose Replay each row of one import against the slot models, and queue each note write.
+ * @invariants The phase writes no note and no proposal. Each journal entry goes to the journal
+ *  writer of the phase, so a read phase writes nothing.
  * @invariants The phase reads each local row before the first note write, so no merge sees another
  *  write of this import.
  * @invariants An absent row takes its key rank in the model of its scope.
@@ -304,7 +298,7 @@ function applyRows(
  * @invariants A new key that passes another note takes the rank of that key in the model of its scope.
  */
 function planRows(
-	tx: Tx,
+	phase: PlanPhase,
 	sql: Statements,
 	ordered: readonly ParsedRow[],
 ): Plan {
@@ -314,6 +308,7 @@ function planRows(
 		merges: [],
 		shifts: [],
 		vacate: new Set(),
+		unproposed: new Set(),
 		minChanged: new Map(),
 		result: {
 			applied: 0,
@@ -327,25 +322,27 @@ function planRows(
 		const local = localFrom(sql.select.get(row.id));
 		if (local === null) {
 			plan.result.applied += 1;
-			const pos = planInsert(tx.db, plan, row.scope, row.ts, row.id);
+			const pos = planInsert(phase.db, plan, row.scope, row.ts, row.id);
 			plan.inserts.push({ row, pos });
 			if (row.cleared) plan.result.clearedApplied = true;
-			if (tombstone) deleteProposals(sql, row.id);
+			if (tombstone) plan.unproposed.add(row.id);
 			continue;
 		}
 		const decision = mergeRow(local, row);
 		if (decision.merged.cleared) {
 			if (!local.cleared) plan.result.clearedApplied = true;
-			deleteProposals(sql, row.id);
+			plan.unproposed.add(row.id);
 		}
 		if (!decision.changed) continue;
 		const merged = decision.merged;
 		let vacated: number | null = null;
 		if (merged.scope !== local.scope) {
-			vacated = modelOf(tx.db, plan.models, local.scope).remove(local.id).pos;
-			planInsert(tx.db, plan, merged.scope, merged.ts, merged.id);
+			vacated = modelOf(phase.db, plan.models, local.scope).remove(
+				local.id,
+			).pos;
+			planInsert(phase.db, plan, merged.scope, merged.ts, merged.id);
 		} else if (merged.ts !== local.ts) {
-			const move = modelOf(tx.db, plan.models, local.scope).rekey(
+			const move = modelOf(phase.db, plan.models, local.scope).rekey(
 				local.id,
 				merged.ts,
 			);
@@ -356,7 +353,7 @@ function planRows(
 		}
 		plan.merges.push({ local, merged, pos: local.pos, vacated });
 		plan.result.merged += 1;
-		countChannels(tx, row, decision, plan.result);
+		countChannels(phase, row, decision, plan.result);
 	}
 	resolvePositions(plan);
 	debug("Plan complete", {
@@ -437,6 +434,7 @@ function resolvePositions(plan: Plan): void {
 // #region FUNC_applyPlan
 /**
  * @purpose Write the planned rows in one pass.
+ * @invariants A tombstone insert and a cleared merge remove the proposals of the note.
  * @invariants The vacate statements free each changed slot first, so no pair of slots clashes.
  * @invariants One range delete per touched scope covers each slot that an insert or a shift changed.
  * @invariants A changed row syncs the index row, and a moved row deletes the nodes over its vacated
@@ -444,6 +442,7 @@ function resolvePositions(plan: Plan): void {
  * @invariants Only a live row without cleared content enters the index.
  */
 function applyPlan(db: DatabaseSync, sql: Statements, plan: Plan): void {
+	for (const id of plan.unproposed) deleteProposals(sql, id);
 	for (const id of plan.vacate) sql.vacate.run(id);
 	for (const merge of plan.merges) {
 		const { local, merged } = merge;
@@ -527,7 +526,7 @@ function applyPlan(db: DatabaseSync, sql: Statements, plan: Plan): void {
 // #region FUNC_countChannels
 /** @purpose Count the two merge channels of one changed row, and journal each loss. */
 function countChannels(
-	tx: Tx,
+	phase: PlanPhase,
 	incoming: Row,
 	decision: Decision,
 	result: { keptLocal: number; lost: number },
@@ -535,12 +534,12 @@ function countChannels(
 	if (decision.contentKept) result.keptLocal += 1;
 	if (decision.contentLost) {
 		result.lost += 1;
-		tx.journal("merge_lost", incoming.id, decision.merged.scope, "content");
+		phase.journal("merge_lost", incoming.id, decision.merged.scope, "content");
 	}
 	if (decision.reviewKept) result.keptLocal += 1;
 	if (decision.reviewLost) {
 		result.lost += 1;
-		tx.journal("merge_lost", incoming.id, decision.merged.scope, "review");
+		phase.journal("merge_lost", incoming.id, decision.merged.scope, "review");
 	}
 }
 // #endregion FUNC_countChannels
