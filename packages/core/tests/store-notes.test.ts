@@ -229,6 +229,37 @@ describe("supersede", () => {
 				error.code === "CrossScopeSupersede",
 		);
 	});
+
+	it("refuses a cleared target and writes no note", () => {
+		const { store } = fresh();
+		const cleared = idOf(note(store, { ...BASE, body: "A cleared fact." }));
+		redact(store, cleared, "Operator request.");
+		const before = row(store, cleared);
+		const rev = store.rev();
+		assert.throws(
+			() =>
+				note(store, {
+					...BASE,
+					body: "The replacing fact.",
+					supersedes: [cleared],
+				}),
+			{
+				code: "Data",
+				message: "A cleared note cannot change.",
+			},
+		);
+		assert.equal(
+			count(
+				store,
+				"SELECT count(*) AS c FROM notes WHERE body = ?",
+				"The replacing fact.",
+			),
+			0,
+		);
+		assert.deepEqual(row(store, cleared), before);
+		assert.equal(store.rev(), rev);
+		assert.deepEqual(check(store), []);
+	});
 });
 // #endregion FUNC_test_supersede
 
