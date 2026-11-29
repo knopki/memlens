@@ -45,7 +45,6 @@ import {
 	type ConsoleMethod,
 	type ConsoleResults,
 	consoleDescriptors,
-	consoleSchemaFactories,
 } from "./remote-contract.js";
 import { type ConsoleRequest, requestScope } from "./scope.js";
 import { statusAnswer, trackSnapshots } from "./status.js";
@@ -63,13 +62,15 @@ const EMPTY_MODEL = { services: [], events: [], objects: [] } as const;
  * @purpose Build the host registration of the one console method table.
  * @invariants The invocation list is the descriptor list of the client contribution, so the two
  *   faces cannot drift.
+ * @invariants The plugin contributes no schema factory, because each descriptor codec holds its
+ *   schema.
  * @returns The contribution that the Typert registry accepts.
  */
 function hostContribution(): TypertContribution {
 	return {
 		package: CONSOLE_PACKAGE,
 		face: "host",
-		schemas: consoleSchemaFactories(),
+		schemas: [],
 		model: EMPTY_MODEL,
 		invocations: consoleDescriptors(),
 	};

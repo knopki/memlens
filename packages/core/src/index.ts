@@ -78,6 +78,7 @@ export {
 } from "./domain/console.js";
 export {
 	allowedScope,
+	type ConsoleActionAnswer,
 	type ConsoleChildren,
 	type ConsoleEntry,
 	type ConsoleHost,

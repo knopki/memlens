@@ -39,7 +39,6 @@ import {
 	consoleContribution,
 	consoleDescriptors,
 	consoleResultSchemas,
-	consoleSchemaFactories,
 	consoleSchemas,
 } from "../src/console/remote-contract.js";
 import { type ConsoleRequest, requestScope } from "../src/console/scope.js";
@@ -284,18 +283,6 @@ describe("console Remote descriptors", () => {
 			identity(consoleDescriptors()),
 		);
 	});
-
-	it("gives one schema factory for each input and each result", () => {
-		const names = consoleSchemaFactories().map((factory) => factory.name);
-		expect(names).toEqual(
-			CONSOLE_METHODS.flatMap((method) => [
-				`console.${method}.input`,
-				`console.${method}.result`,
-			]),
-		);
-		for (const factory of consoleSchemaFactories())
-			expect(typeof factory.create().parse).toBe("function");
-	});
 });
 
 describe("console Remote registration", () => {
@@ -306,7 +293,7 @@ describe("console Remote registration", () => {
 		const dispose = root.typert.register({
 			package: CONSOLE_PACKAGE,
 			face: "host",
-			schemas: consoleSchemaFactories(),
+			schemas: [],
 			model: { services: [], events: [], objects: [] },
 			invocations: consoleDescriptors(),
 		});
@@ -318,9 +305,6 @@ describe("console Remote registration", () => {
 		expect(codec.create().parse({ session: "s" })).toStrictEqual({
 			session: "s",
 		});
-		expect(
-			root.typert.get(`${CONSOLE_PACKAGE}#console.view.input`),
-		).toBeDefined();
 		await dispose();
 		expect(root.typert.local.get("memlens/view")).toBeUndefined();
 		await root.fiber.dispose();
