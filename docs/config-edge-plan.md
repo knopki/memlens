@@ -1,9 +1,9 @@
 # Core restructure plan: the config edge
 
-Status: draft, written for the owner on 2026-11-29. The owner selected the zod error wording
-(option B) on the same day. The implementation starts on his word. No production code changed. The
-LikeC4 model in `docs/arch` already shows the target state, per the rule to update the model during
-planning.
+Status: implemented on 2026-11-29, on the branch `dsh-a96d99ba-79f7`. The owner selected the zod
+error wording (option B) and agreed to the work. The LikeC4 model in `docs/arch` shows the target
+state. One deviation from the draft series: the expect helpers died in the second commit, because
+reproducing their texts inside the readers served no commit that survives.
 
 ## Goal
 
@@ -37,8 +37,8 @@ The domain keeps two files:
 The dependency rule: `domain/` imports no file of `config/`. The edge imports the types and the pure
 rules of the domain.
 
-`src/domain/config-read.ts` moves to `src/config/read.ts` in the first commit and dies in the third
-commit, when the schemas replace its readers.
+`src/domain/config-read.ts` moved to `src/config/read.ts` in the first commit and died in the
+second commit, when the schemas replaced its readers.
 
 ## Public API check
 
@@ -101,15 +101,15 @@ the lint, the document check, and the change check.
      same trick that commit 5c47106 used for the wire schemas. Use `strictObject` for the key
      whitelists, `.int().min(1)` for the counts, and refinement for the scope keys, the `{repo}`
      placeholder, and the `{n}` part of the nudge texts.
-   - Rewire the readers of `src/config/read.ts` to run the schemas behind the same `expect*` API,
-     with the same error texts.
+   - Replace the readers: each loader parses one layer value, and the schemas embed the error
+     texts of the old readers through error maps. `src/config/read.ts` dies in this commit.
    - Proof of no behavior change: `tests/config.test.ts` stays unchanged and green.
-3. `refactor: remove the expect helpers and route the config errors`
-   - Delete `src/config/read.ts`. The loaders call the schemas.
-   - Add `src/config/errors.ts`: one wrapper adds the issue path to the zod wording and raises
+3. `refactor: route the config errors through the schemas`
+   - Drop the error maps, so the zod wording takes over, per the decision of the owner.
+   - `src/config/errors.ts` prefixes the dotted issue path. The loaders always raise
      `MemlensError`, because the CLI maps its codes to exit codes.
-   - Update the error assertions of `tests/config.test.ts` and the plugin config tests in the same
-     commit, because the texts change.
+   - Update the error assertions of the tests in the same commit, and add one test that asserts
+     the code Data of each loader.
 4. `docs: describe the config edge`
    - Update the core section of `docs/architecture.md` to name the boundary and the pure domain.
    - `docs/configuration.md` needs no change: the keys, the defaults, and the user behavior stay

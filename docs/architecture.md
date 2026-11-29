@@ -23,6 +23,19 @@ A **slot** is the position of a note in its scope, and a hidden or deleted note 
 tree. The **context text** is the rendered `<memory>` section of the agent prompt. The glossary
 holds the terms.
 
+## The core
+
+The `@memlens/core` library holds one engine and three boundaries. The domain owns the pure rules:
+the scope grammar, the address form, the profile rules, and the console answers. The domain reads
+no file and parses no format.
+
+One config module owns the configuration boundary. Its zod schemas validate the three layers
+against their types, so a type drift fails the build. The module merges the layers into one
+resolved configuration and gives the platform directories.
+
+The store owns the SQL of the rows. Each frontend imports the engine through the public barrel of
+the library, and the barrel keeps its names.
+
 ## Storage
 
 One database file `memlens.db` holds the tables `notes`, `nodes`, `proposals`, `meta`, and
