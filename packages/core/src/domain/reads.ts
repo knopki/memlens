@@ -13,7 +13,7 @@
  */
 
 import { debuglog } from "node:util";
-import { liveCounts, scopeNotes } from "../store/reads.js";
+import { liveCounts, liveMarks, scopeNotes } from "../store/reads.js";
 import type { Store } from "../store/store.js";
 import type { Note } from "../store/types.js";
 import {
@@ -325,30 +325,17 @@ export function scopeLines(
 	source: ReadSource,
 	scopes: readonly ScopeKey[] | null,
 ): readonly ScopeLine[] {
-	const counts = liveCounts(source);
-	const visible = scopes ?? [...counts.keys()];
+	const marks = liveMarks(source);
+	const visible = scopes ?? [...marks.keys()];
 	const lines = visible.flatMap((scope) => {
-		const notes = scopeNotes(source, scope).filter(
-			(row) => row.state === "live",
-		);
-		if (notes.length === 0) return [];
-		const latest = latestOf(notes.map((row) => row.modified_at));
-		return [
-			{
-				key: scope,
-				notes: counts.get(scope) ?? notes.length,
-				lastSeen: dayOf(latest),
-			},
-		];
+		const mark = marks.get(scope);
+		if (!mark) return [];
+		return [{ key: scope, notes: mark.count, lastSeen: dayOf(mark.latest) }];
 	});
 	debug("Scopes listed", { event: "scopes", count: lines.length });
 	return lines;
 }
 // #endregion FUNC_scopeLines
-
-function latestOf(values: readonly string[]): string {
-	return [...values].sort().at(-1) ?? "";
-}
 
 function period(notes: readonly { readonly ts: string }[]): {
 	from: string;
