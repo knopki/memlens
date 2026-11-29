@@ -36,8 +36,7 @@ import type {
 } from "@memlens/core";
 import {
 	expandTilde,
-	globMatches,
-	isCatalogKey,
+	listed,
 	liveCounts,
 	loadBaseConfig,
 	nativeDirs,
@@ -141,13 +140,9 @@ export function resolveForProfile(
 // #region FUNC_profileLists
 /**
  * @purpose Tell a listed scope from a scope that needs a proposal.
- * @invariants A listed glob matches the scope. A catalog key is never listed.
  */
 export function profileLists(runtime: Runtime, scope: ScopeKey): boolean {
-	return (
-		!isCatalogKey(scope) &&
-		runtime.config.profile.scopes.some((glob) => globMatches(glob, scope))
-	);
+	return listed(runtime.config.profile.scopes, scope);
 }
 // #endregion FUNC_profileLists
 

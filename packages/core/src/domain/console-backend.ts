@@ -47,7 +47,7 @@ import { NOTE_KINDS } from "../types/primitives.js";
 import type { BuildInput, SliceLine } from "../types/tree.js";
 import { parseAddress } from "./address.js";
 import { applyAnswers, parseAnswerText, prepareJob } from "./compaction.js";
-import { globMatches } from "./config.js";
+import { listed } from "./config.js";
 import type { ResolvedConfig } from "./config-types.js";
 import type { ConsoleModel } from "./console.js";
 import {
@@ -63,7 +63,7 @@ import {
 	openNote,
 	openRange,
 } from "./reads.js";
-import { isCatalogKey, validateScopeKey } from "./scope.js";
+import { validateScopeKey } from "./scope.js";
 import { resolveTarget } from "./target.js";
 import { addDaysAtTime, nowIso, parseNoteTime } from "./time.js";
 import { alignedRangeOf } from "./tree.js";
@@ -131,10 +131,7 @@ export function allowedScope(host: ConsoleHost, raw: string): ScopeKey {
 	if (!validateScopeKey(raw))
 		throw new MemlensError("Usage", "The scope key is invalid.");
 	const key = raw as ScopeKey;
-	if (
-		isCatalogKey(key) ||
-		!host.config.profile.scopes.some((glob) => globMatches(glob, raw))
-	)
+	if (!listed(host.config.profile.scopes, key))
 		throw new MemlensError("NotAllowed", "The scope is outside this profile.");
 	return key;
 }

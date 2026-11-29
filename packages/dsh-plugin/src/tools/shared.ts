@@ -14,8 +14,7 @@ import { debuglog } from "node:util";
 import type { ContentBlock } from "@deepseek-ai/dsh-llm";
 import {
 	addDaysAtTime,
-	globMatches,
-	isCatalogKey,
+	listed,
 	liveCounts,
 	MAX_ADD_DAYS,
 	MemlensError,
@@ -208,13 +207,9 @@ export function renderEcho(row: NoteEcho): string {
 // #region FUNC_listedInProfile
 /**
  * @purpose Report whether the globs of the profile show one scope key.
- * @invariants A catalog key stays hidden, and each glob matches the whole key.
  */
 export function listedInProfile(memory: AgentMemory, scope: ScopeKey): boolean {
-	return (
-		!isCatalogKey(scope) &&
-		memory.config.profile.scopes.some((glob) => globMatches(glob, scope))
-	);
+	return listed(memory.config.profile.scopes, scope);
 }
 // #endregion FUNC_listedInProfile
 

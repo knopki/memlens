@@ -5,7 +5,7 @@
  * and one preset see the same resolved values.
  * @scope
  *  - The public load of the base, patch, and preset layers, the deep merge, the store path order,
- *    the native directories of the platform, and the glob match.
+ *    the native directories of the platform, the glob match, and the listing of one scope key.
  *  - NOT: reading files or the environment, and the rules of the active scope.
  * @invariants
  *  - A later layer wins over an earlier layer: the base, then the patch, then the preset.
@@ -30,6 +30,7 @@ import { posix, win32 } from "node:path";
 import { debuglog } from "node:util";
 import { parse as parseToml } from "smol-toml";
 import { MemlensError } from "../types/errors.js";
+import type { ScopeKey } from "../types/primitives.js";
 import {
 	defaultProfile,
 	expectKeys,
@@ -57,6 +58,7 @@ import type {
 	ResolvedConfig,
 	StoreConfig,
 } from "./config-types.js";
+import { isCatalogKey } from "./scope.js";
 
 const debug = debuglog("memlens:config");
 
@@ -440,6 +442,19 @@ export function globMatches(glob: Glob, value: string): boolean {
 	return re.test(value);
 }
 // #endregion FUNC_globMatches
+
+// #region FUNC_listed
+/**
+ * @purpose Tell whether the globs of one profile list one scope key.
+ * @param globs - The scope globs of the profile.
+ * @param key - The scope key to test.
+ * @returns True when one glob matches the key, and the key is no catalog key.
+ * @invariant A catalog key is never listed, so no profile glob exposes an internal record.
+ */
+export function listed(globs: readonly Glob[], key: ScopeKey): boolean {
+	return !isCatalogKey(key) && globs.some((glob) => globMatches(glob, key));
+}
+// #endregion FUNC_listed
 
 function escapeRegExp(text: string): string {
 	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
