@@ -452,16 +452,45 @@ describe("reads", () => {
 			body: "five",
 			review_at: "2026-01-15T00:00:00.000Z",
 		});
-		const due = dueReviews(store, NOW);
+		const due = dueReviews(store, null, NOW);
 		assert.deepEqual(
 			due.map((note) => note.id),
 			["d5", "d1"],
 		);
-		const capped = dueReviews(store, NOW, 1);
+		const capped = dueReviews(store, null, NOW, null, 1);
 		assert.deepEqual(
 			capped.map((note) => note.id),
 			["d5"],
 		);
+	});
+
+	it("narrows the due rows by scopes and kind", () => {
+		const store = newStore();
+		addNote(store, {
+			id: "k1",
+			pos: 0,
+			body: "one",
+			review_at: T1,
+			kind: "fact",
+		});
+		addNote(store, {
+			id: "k2",
+			pos: 1,
+			scope: "p:y",
+			body: "two",
+			review_at: T1,
+			kind: "task",
+		});
+		assert.deepEqual(
+			dueReviews(store, null, NOW, "fact").map((note) => note.id),
+			["k1"],
+		);
+		assert.deepEqual(
+			dueReviews(store, ["p:y" as ScopeKey], NOW).map((note) => note.id),
+			["k2"],
+		);
+		assert.deepEqual(dueReviews(store, ["p:y" as ScopeKey], NOW, "fact"), []);
+		assert.deepEqual(dueReviews(store, [], NOW), []);
 	});
 
 	it("counts the due live rows of the given scopes", () => {
@@ -499,7 +528,7 @@ describe("reads", () => {
 		assert.equal(countDueReviews(store, [], NOW), 0);
 		assert.equal(
 			countDueReviews(store, null, NOW),
-			dueReviews(store, NOW).length,
+			dueReviews(store, null, NOW).length,
 		);
 	});
 

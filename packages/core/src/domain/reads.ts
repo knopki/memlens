@@ -13,7 +13,7 @@
  */
 
 import { debuglog } from "node:util";
-import { liveCounts, liveMarks, scopeNotes } from "../store/reads.js";
+import { dueReviews, liveMarks } from "../store/reads.js";
 import type { Store } from "../store/store.js";
 import type { Note } from "../store/types.js";
 import {
@@ -287,22 +287,24 @@ export interface DueRecord {
 /**
  * @purpose List the due records of the supplied scopes, so a review answers without a log scan.
  * @invariants A record is due when its review time is now or earlier. A null scope list takes each scope
- * of the source, in scope order.
- * A record with no review value is never due. A null kind keeps each kind.
+ * of the source. A record with no review value is never due. A null kind keeps each kind.
  * Order by the review value, then the scope, then the position.
  */
 export function dueRecords(
-	source: ReadSource | View,
+	source: ReadSource,
 	scopes: readonly ScopeKey[] | null,
 	now: IsoTime,
 	kind: NoteKind | null = null,
 ): readonly DueRecord[] {
-	const due = reviewList(
-		source,
-		scopes,
-		(row) => row.review_at !== null && row.review_at <= now,
-		kind,
-	);
+	const due = dueReviews(source, scopes, now, kind).map((note) => ({
+		addr: renderAddress(note.scope, note.pos, null),
+		scope: note.scope,
+		pos: note.pos,
+		ts: note.ts,
+		kind: note.kind,
+		body: note.body,
+		review_at: note.review_at,
+	}));
 	debug("Review listed", { event: "due", count: due.length, kind });
 	return due;
 }
@@ -365,51 +367,6 @@ function line(
 		chars: text.length,
 	};
 }
-
-// #region FUNC_reviewList
-/** @purpose Collect the live notes of the scopes that pass the kind test and the review test. */
-function reviewList(
-	source: ReadSource | View,
-	scopes: readonly ScopeKey[] | null,
-	keep: (row: Note) => boolean,
-	kind: NoteKind | null,
-): DueRecord[] {
-	const visible =
-		scopes ??
-		("notes" in source ? [source.scope] : [...liveCounts(source).keys()]);
-	const list: DueRecord[] = [];
-	for (const scope of visible) {
-		const rows =
-			"notes" in source
-				? source.scope === scope
-					? source.notes
-					: []
-				: scopeNotes(source, scope);
-		for (const row of rows)
-			if (
-				row.state === "live" &&
-				(kind === null || row.kind === kind) &&
-				keep(row)
-			)
-				list.push({
-					addr: renderAddress(scope, row.pos, null),
-					scope,
-					pos: row.pos,
-					ts: row.ts,
-					kind: row.kind,
-					body: row.body,
-					review_at: row.review_at,
-				});
-	}
-	list.sort(
-		(a, b) =>
-			(a.review_at ?? "").localeCompare(b.review_at ?? "") ||
-			a.scope.localeCompare(b.scope) ||
-			a.pos - b.pos,
-	);
-	return list;
-}
-// #endregion FUNC_reviewList
 
 // #region FUNC_loadRangeView
 /**

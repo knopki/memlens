@@ -11,7 +11,7 @@
  */
 
 import { debuglog } from "node:util";
-import type { IsoTime, ScopeKey, Ulid } from "../types/primitives.js";
+import type { IsoTime, NoteKind, ScopeKey, Ulid } from "../types/primitives.js";
 import { NOTE_COLUMNS, noteFromRow } from "./rows.js";
 import type { Store } from "./store.js";
 import type { Note } from "./types.js";
@@ -114,30 +114,46 @@ export function supersedesOf(store: Store, id: Ulid): readonly Ulid[] {
 /** The row test of a due review, so the list and the count cannot drift apart. */
 const DUE_WHERE = "state = 'live' AND review_at IS NOT NULL AND review_at <= ?";
 
+/** The scope test of a review read, or an empty string for each scope of the store. */
+const scopeNarrow = (scopes: readonly ScopeKey[] | null): string =>
+	scopes === null ? "" : ` AND scope IN (${scopes.map(() => "?").join(", ")})`;
+
 // #region FUNC_dueReviews
 /**
  * @purpose List the live notes whose review time has come, so a review needs no scan.
- * @invariants A note with no review time is never due. The order is the review time, then scope, then slot.
- * @returns The due notes, at most the given limit.
+ * @invariants A note with no review time is never due. A review time equal to the given time is due.
+ * A null scope list takes each scope of the store. An empty list gives no note.
+ * A null kind keeps each kind. The order is the review time, then scope, then slot.
+ * @returns The due notes, at most the given limit. A negative limit gives each due note.
  */
 export function dueReviews(
 	store: Store,
+	scopes: readonly ScopeKey[] | null,
 	now: IsoTime,
-	limit = 50,
+	kind: NoteKind | null = null,
+	limit = -1,
 ): readonly Note[] {
-	const cap = Math.max(0, limit);
+	if (scopes !== null && scopes.length === 0) return [];
 	const rows = store
 		.handle()
 		.prepare(
-			`SELECT ${NOTE_COLUMNS} FROM notes WHERE ${DUE_WHERE}
+			`SELECT ${NOTE_COLUMNS} FROM notes
+			WHERE ${DUE_WHERE}${kind === null ? "" : " AND kind = ?"}${scopeNarrow(scopes)}
 			ORDER BY review_at, scope, pos
 			LIMIT ?`,
 		)
-		.all(now, cap);
+		.all(
+			now,
+			...(kind === null ? [] : [kind]),
+			...(scopes ?? []),
+			Math.max(-1, limit),
+		);
 	debug("Due reviews", {
 		event: "due_reviews",
+		scopes: scopes?.length ?? "all",
+		kind,
 		count: rows.length,
-		limit: cap,
+		limit,
 	});
 	return rows.map(noteFromRow);
 }
@@ -156,13 +172,11 @@ export function countDueReviews(
 	now: IsoTime,
 ): number {
 	if (scopes !== null && scopes.length === 0) return 0;
-	const narrow =
-		scopes === null
-			? ""
-			: ` AND scope IN (${scopes.map(() => "?").join(", ")})`;
 	const row = store
 		.handle()
-		.prepare(`SELECT COUNT(*) AS total FROM notes WHERE ${DUE_WHERE}${narrow}`)
+		.prepare(
+			`SELECT COUNT(*) AS total FROM notes WHERE ${DUE_WHERE}${scopeNarrow(scopes)}`,
+		)
 		.get(now, ...(scopes ?? []));
 	const total = Number(row?.total ?? 0);
 	debug("Due reviews counted", {
