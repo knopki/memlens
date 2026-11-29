@@ -2,8 +2,8 @@
  * #region moduleContract
  * @purpose Give a host the surface of the console, so a host holds no file path into the console.
  * @scope The message tables, the route names, the console model and its factories, the first
- *   state, the browser storage, the screen registry, the status line, the failure block, and the
- *   note dialog. NOT: the shells, the transport, the styles, and the screens.
+ *   state, the browser storage, the screen registry, the status line, the failure block, the
+ *   note dialog, and the console hook. NOT: the shells, the transport, the styles, and the screens.
  * @invariants The file names each module that a host uses. A host takes no other module.
  * @invariants The modules of this package import each other by a relative path, so the package holds
  *   no import of itself.
@@ -15,6 +15,7 @@ export { Failure } from "./components/failure.js";
 export { NoteDialog } from "./components/note-dialog.js";
 export { StatusLine } from "./components/primitives.js";
 export { SCREEN_COMPONENTS } from "./components/screens/index.js";
+export { useConsole } from "./components/use-console.js";
 export {
 	fill,
 	LANGS,

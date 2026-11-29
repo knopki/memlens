@@ -21,7 +21,7 @@
  */
 
 import type { JSX } from "react";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { Failure } from "../components/failure.js";
 import { NoteDialog } from "../components/note-dialog.js";
 import {
@@ -33,6 +33,7 @@ import {
 	StatusLine,
 } from "../components/primitives.js";
 import { SCREEN_COMPONENTS } from "../components/screens/index.js";
+import { useConsole } from "../components/use-console.js";
 import { LANG_NAMES, LANGS, type Table } from "../i18n.js";
 import type { ConsoleApi } from "../model/console.js";
 import { readRoute, SCREENS } from "../route.js";
@@ -70,11 +71,7 @@ export interface AppProps {
  *   focus, or a modifier is held. A held modifier leaves the key to the browser.
  */
 export function App({ api }: AppProps): JSX.Element {
-	const state = useSyncExternalStore(
-		api.subscribe,
-		() => api.state,
-		() => api.state,
-	);
+	const state = useConsole(api);
 	const { lang, theme } = state;
 
 	useEffect(() => {

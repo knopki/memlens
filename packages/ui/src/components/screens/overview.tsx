@@ -10,9 +10,9 @@
  */
 
 import type { JSX } from "react";
-import { useSyncExternalStore } from "react";
 import { Button, Panel } from "../primitives.js";
 import type { ScreenProps } from "../screen-props.js";
+import { useConsole } from "../use-console.js";
 
 // #region COMPONENT_Overview
 /**
@@ -22,11 +22,7 @@ import type { ScreenProps } from "../screen-props.js";
  *   and no inner scroll.
  */
 export function Overview({ api }: ScreenProps): JSX.Element | null {
-	const state = useSyncExternalStore(
-		api.subscribe,
-		() => api.state,
-		() => api.state,
-	);
+	const state = useConsole(api);
 	const model = state.model;
 	if (!model) return null;
 	return (
