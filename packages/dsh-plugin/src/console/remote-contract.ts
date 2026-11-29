@@ -4,10 +4,11 @@
  *   input and result, and one descriptor list, so the host dispatch and the client mount cannot
  *   drift.
  * @scope
- *  - The method names, the wire input objects, the result shapes, the schema factories, and the
- *    invocation descriptors.
+ *  - The method names, the wire input objects, the result shapes, and the invocation descriptors.
  *  - NOT: the service class, the registration, the client port, and the console operations.
  * @invariants Each input object is strict, so its codec rejects an unknown field.
+ * @invariants Each result schema satisfies the core type of its answer, so a drift fails the build
+ *   and no browser tab.
  * @invariants Both faces read the same descriptors, so the descriptor ids and the wire names are
  *   equal.
  * @invariants The wire carries a text field as text, so the console operations keep their rules.
@@ -27,8 +28,25 @@ import type {
 	TypertCodec,
 	TypertRemoteContribution,
 } from "@deepseek-ai/dsh-typert-protocol";
+import type {
+	BuildChild,
+	BuildInput,
+	ConsoleActionAnswer,
+	ConsoleChildren,
+	ConsoleEntry,
+	ConsoleHostFacts,
+	ConsoleModel,
+	ConsoleViewAnswer,
+	DueRecord,
+	IndexHit,
+	Proposal,
+	Range,
+	ScopeKey,
+	SliceLine,
+} from "@memlens/core";
 import { CONSOLE_SCREENS, NOTE_KINDS } from "@memlens/core/view";
 import { z } from "zod";
+import type { StatusAnswer } from "./status.js";
 
 /** The npm package that owns the console methods. */
 export const CONSOLE_PACKAGE = "@memlens/dsh-plugin";
@@ -42,6 +60,16 @@ export const CONSOLE_NAMESPACE = "memlens";
 /** The name of the one wire parameter of each method. */
 const INPUT = "input";
 
+/**
+ * The wire view of one core type: an optional field may also carry an explicit undefined, because
+ * the output of one optional schema field says `| undefined`.
+ */
+type Wire<T> = T extends readonly unknown[]
+	? { [K in keyof T]: Wire<T[K]> }
+	: T extends object
+		? { [K in keyof T]: Wire<T[K]> | undefined }
+		: T;
+
 /** The note kinds of the store. */
 const noteKind = z.enum(NOTE_KINDS);
 
@@ -52,13 +80,13 @@ const anyKind = z.union([noteKind, z.literal("")]);
 const screen = z.enum(CONSOLE_SCREENS);
 
 /** A scope key. The console operations check the key against the profile of the request. */
-const scopeKey = z.string();
+const scopeKey = z.string<ScopeKey>();
 
 /** One range of positions of a store tree. */
 const range = z.strictObject({
 	start: z.number(),
 	level: z.number(),
-});
+}) satisfies z.ZodType<Range>;
 
 /** The values of one non-empty child of a build input. */
 const buildChild = z.discriminatedUnion("kind", [
@@ -79,13 +107,13 @@ const buildChild = z.discriminatedUnion("kind", [
 		ts_to: z.string(),
 		pos: z.number().optional(),
 	}),
-]);
+]) satisfies z.ZodType<Wire<BuildChild>>;
 
 /** One build input of a compaction job. A null child is an empty half. */
 const buildInput = z.strictObject({
 	range,
 	children: z.tuple([buildChild.nullable(), buildChild.nullable()]),
-});
+}) satisfies z.ZodType<Wire<BuildInput>>;
 
 // #region TYPE_ConsoleMethod
 /** @purpose Name each console method that the host answers and the client calls. */
@@ -205,7 +233,7 @@ const proposal = z.strictObject({
 	created_at: z.string(),
 	expires_at: z.string(),
 	status: z.enum(["open", "accepted", "dismissed", "expired"]),
-});
+}) satisfies z.ZodType<Proposal>;
 
 /** One note of the review list. */
 const dueRecord = z.strictObject({
@@ -216,7 +244,7 @@ const dueRecord = z.strictObject({
 	kind: noteKind,
 	body: z.string(),
 	review_at: z.string().nullable(),
-});
+}) satisfies z.ZodType<DueRecord>;
 
 /** One line of a slice. */
 const sliceLine = z.discriminatedUnion("kind", [
@@ -241,7 +269,7 @@ const sliceLine = z.discriminatedUnion("kind", [
 		to: z.string(),
 		text: z.string(),
 	}),
-]);
+]) satisfies z.ZodType<SliceLine>;
 
 /** One catalog line. The catalog adds the picked range to the top line, even to a record line. */
 const catalogLine = z.discriminatedUnion("kind", [
@@ -267,7 +295,7 @@ const catalogLine = z.discriminatedUnion("kind", [
 		to: z.string(),
 		text: z.string(),
 	}),
-]);
+]) satisfies z.ZodType<SliceLine>;
 
 /** One scope panel of the console. It holds the counts of the scope and no line of it. */
 const scopePanel = z.strictObject({
@@ -276,14 +304,14 @@ const scopePanel = z.strictObject({
 	live: z.number(),
 	hidden: z.number(),
 	deleted: z.number(),
-});
+}) satisfies z.ZodType<ConsoleModel["scopes"][number]>;
 
 /** The counts of the whole store for the maintenance screen. */
 const totals = z.strictObject({
 	records: z.number(),
 	nodes: z.number(),
 	candidates: z.number(),
-});
+}) satisfies z.ZodType<NonNullable<ConsoleModel["totals"]>>;
 
 /** The counts of one level of the store tree for the maintenance screen. */
 const levelRow = z.strictObject({
@@ -291,7 +319,7 @@ const levelRow = z.strictObject({
 	nodes: z.number(),
 	dirty: z.number(),
 	candidates: z.number(),
-});
+}) satisfies z.ZodType<NonNullable<ConsoleModel["levels"]>[number]>;
 
 /** The fields that each console screen shares, so no host adds its own model. */
 const modelFields = {
@@ -318,10 +346,30 @@ const screenFields = {
 	reviewTotal: z.number().optional(),
 	reviewNext: z.array(dueRecord).optional(),
 	reviewNextTotal: z.number().optional(),
-	candidates: z.array(z.strictObject({ scope: z.string(), range })).optional(),
+	candidates: z
+		.array(
+			z.strictObject({ scope: z.string(), range }) satisfies z.ZodType<
+				NonNullable<ConsoleModel["candidates"]>[number]
+			>,
+		)
+		.optional(),
 	totals: totals.optional(),
 	levels: z.array(levelRow).optional(),
 } as const;
+
+/** The wire answer of the two compact actions. Core types the compaction answer as unknown. */
+type CompactAnswer =
+	| {
+			readonly inputs: readonly BuildInput[];
+			readonly job: string;
+			readonly copies: number;
+			readonly joins: number;
+	  }
+	| {
+			readonly built: number;
+			readonly rejected: number;
+			readonly rejectedRanges: readonly string[];
+	  };
 
 /** The answer of one action. */
 const actionResult = z.union([
@@ -340,7 +388,7 @@ const actionResult = z.union([
 		rejected: z.number(),
 		rejectedRanges: z.array(z.string()),
 	}),
-]);
+]) satisfies z.ZodType<Wire<ConsoleActionAnswer | CompactAnswer>>;
 
 const results = {
 	view: z.strictObject({
@@ -352,7 +400,7 @@ const results = {
 		path: z.string(),
 		backend: z.string(),
 		allowDelete: z.boolean(),
-	}),
+	}) satisfies z.ZodType<Wire<ConsoleViewAnswer & ConsoleHostFacts>>,
 	search: z.array(
 		z.strictObject({
 			addr: z.string(),
@@ -365,7 +413,7 @@ const results = {
 			longformChars: z.number(),
 			review_at: z.string().nullable(),
 		}),
-	),
+	) satisfies z.ZodType<readonly IndexHit[]>,
 	open: z.discriminatedUnion("kind", [
 		z.strictObject({
 			kind: z.literal("entry"),
@@ -403,8 +451,8 @@ const results = {
 			),
 			text: z.string(),
 		}),
-	]),
-	catalog: z.array(catalogLine),
+	]) satisfies z.ZodType<Wire<ConsoleEntry | ConsoleChildren>>,
+	catalog: z.array(catalogLine) satisfies z.ZodType<readonly SliceLine[]>,
 	status: z.strictObject({
 		session: z.string().optional(),
 		scope: scopeKey,
@@ -415,12 +463,10 @@ const results = {
 				materializedAt: z.string().nullable(),
 			})
 			.optional(),
-		store: z
-			.strictObject({
-				ready: z.boolean(),
-				error: z.string().nullable(),
-			})
-			.optional(),
+		store: z.strictObject({
+			ready: z.boolean(),
+			error: z.string().nullable(),
+		}),
 		compaction: z
 			.strictObject({
 				attempts: z.number(),
@@ -442,7 +488,7 @@ const results = {
 				),
 			})
 			.optional(),
-	}),
+	}) satisfies z.ZodType<Wire<StatusAnswer>>,
 	action: actionResult,
 } as const;
 // #endregion FUNC_results
@@ -551,20 +597,3 @@ export function consoleContribution(): TypertRemoteContribution {
 	return { package: CONSOLE_PACKAGE, descriptors: consoleDescriptors() };
 }
 // #endregion FUNC_consoleContribution
-
-// #region FUNC_consoleSchemaFactories
-/**
- * @purpose Give the host registration the schema factories of the console, so the registry holds
- *   the one set of strict schemas.
- * @invariants Each factory materializes its schema only when a reader calls `create`.
- */
-export function consoleSchemaFactories(): readonly {
-	readonly name: string;
-	readonly create: () => z.ZodType;
-}[] {
-	return CONSOLE_METHODS.flatMap((method) => [
-		{ name: `console.${method}.input`, create: () => inputs[method] },
-		{ name: `console.${method}.result`, create: () => results[method] },
-	]);
-}
-// #endregion FUNC_consoleSchemaFactories
