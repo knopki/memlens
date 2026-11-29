@@ -61,7 +61,7 @@ for ASD-STE100 rule 1.8. The project approves each technical noun in this table.
 | kind                 | The class of a note: `decision`, `preference`, `fact`, `gotcha`, `task`, or `note`.                                                                                          |
 | `live`               | The state of a record after a write with no proposal.                                                                                                                        |
 | `deleted`            | The state after redaction, including evidence from a sanitized note or amendment.                                                                                            |
-| ts                   | The content date of a note. An amend never changes it.                                                                                                                       |
+| ts                   | The content date of a note. An amend can change it, and the note keeps its slot while no other note lies between the two dates.                                               |
 | record               | One note as a reader sees it: the row with its content, its state, and its times.                                                                                            |
 | `record state`       | The lifecycle value of a note row, in the order `live`, `hidden`, `deleted`.                                                                                                 |
 | hidden               | The state of a record after a `hide` op. The content stays.                                                                                                               |
