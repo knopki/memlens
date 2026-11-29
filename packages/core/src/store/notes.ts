@@ -84,24 +84,12 @@ export interface AmendInput {
  * @returns The new note, or the duplicate reason.
  */
 export function note(store: Store, input: NoteInput): WriteResult<Note> {
-	const scope = checkedScope(input.scope);
-	const split = splitForWrite(input.body, input.longform ?? null);
-	const reviewAt = input.review_at ?? null;
-	const supersedes = input.supersedes ?? [];
-	return store.publish((tx): WriteResult<Note> => {
-		if (supersedes.length > 0) return { ok: true, value: noteTx(tx, input) };
-		const duplicate = findDuplicate(
-			tx.db,
-			scope,
-			split.body,
-			input.kind,
-			split.longform,
-			reviewAt,
-		);
-		if (duplicate === undefined) return { ok: true, value: noteTx(tx, input) };
-		debug("Note duplicate", { event: "duplicate", scope, kind: input.kind });
-		return { ok: false, reason: "duplicate", value: noteFromRow(duplicate) };
-	}).value;
+	return store.publish(
+		(tx): WriteResult<Note> =>
+			(input.supersedes?.length ?? 0) > 0
+				? { ok: true, value: noteTx(tx, input) }
+				: noteCheckedTx(tx, input),
+	).value;
 }
 // #endregion FUNC_note
 
@@ -204,8 +192,14 @@ export function noteCheckedTx(tx: Tx, input: NoteInput): WriteResult<Note> {
 		split.longform,
 		input.review_at ?? null,
 	);
-	if (duplicate)
+	if (duplicate) {
+		debug("Note duplicate", {
+			event: "duplicate",
+			scope,
+			kind: input.kind,
+		});
 		return { ok: false, reason: "duplicate", value: noteFromRow(duplicate) };
+	}
 	return { ok: true, value: noteTx(tx, input) };
 }
 // #endregion FUNC_noteCheckedTx
