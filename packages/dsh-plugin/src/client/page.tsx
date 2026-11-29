@@ -23,9 +23,11 @@
 import type { Table, Translate } from "@memlens/ui";
 import {
 	DEFAULT_ROUTE,
+	Failure,
 	NoteDialog,
 	SCREEN_COMPONENTS,
 	SCREENS,
+	StatusLine,
 } from "@memlens/ui";
 import type { JSX } from "react";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -87,18 +89,7 @@ export function MemoryPage({ t, title }: MemoryPageProps): JSX.Element {
 		? state.scope
 		: (scopes[0]?.key ?? "");
 	const failure = state.loadError ? (
-		<div className="failure">
-			<p>{state.loadError}</p>
-			<button
-				type="button"
-				className="btn"
-				onClick={() => {
-					void api.call.reload();
-				}}
-			>
-				{t("retry")}
-			</button>
-		</div>
+		<Failure api={api} text={state.loadError} />
 	) : null;
 	return (
 		<div className="ml-console ml-page">
@@ -165,9 +156,10 @@ export function MemoryPage({ t, title }: MemoryPageProps): JSX.Element {
 			</nav>
 			<div className="ml-body">
 				{unavailable ? (
-					<div className="status error" role="status" aria-live="polite">
-						{`${t("store")}: ${state.runtime?.store?.error ?? ""}`}
-					</div>
+					<StatusLine
+						text={`${t("store")}: ${state.runtime?.store?.error ?? ""}`}
+						error={true}
+					/>
 				) : null}
 				{failure ??
 					(model && model.screen !== state.screen ? (
@@ -176,13 +168,7 @@ export function MemoryPage({ t, title }: MemoryPageProps): JSX.Element {
 						<Screen api={api} />
 					))}
 			</div>
-			<div
-				className={state.status.error ? "status error" : "status"}
-				role="status"
-				aria-live="polite"
-			>
-				{state.status.text}
-			</div>
+			<StatusLine text={state.status.text} error={state.status.error} />
 			<NoteDialog api={api} />
 		</div>
 	);

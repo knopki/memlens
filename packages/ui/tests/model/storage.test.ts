@@ -9,7 +9,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createLocalStorage } from "../../src/standalone/storage.js";
+import { createLocalStorage } from "../../src/model/storage.js";
 
 /** One storage object that throws on each call, as a blocked browser storage does. */
 const BLOCKED = {

@@ -19,7 +19,7 @@
  */
 
 import type { Translate } from "@memlens/ui";
-import { DEFAULT_ROUTE } from "@memlens/ui";
+import { DEFAULT_ROUTE, Failure, StatusLine } from "@memlens/ui";
 import type { JSX } from "react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createSessionConsole, RETRY_MS, retryNeeded } from "./console.js";
@@ -87,18 +87,7 @@ function SessionState({ sessionId, t, title }: MemoryViewProps): JSX.Element {
 	const profile = model?.profile || state.profile;
 	const scopes = model?.scopes ?? [];
 	const failure = state.loadError ? (
-		<div className="failure">
-			<p>{state.loadError}</p>
-			<button
-				type="button"
-				className="btn"
-				onClick={() => {
-					void api.call.reload();
-				}}
-			>
-				{t("retry")}
-			</button>
-		</div>
+		<Failure api={api} text={state.loadError} />
 	) : null;
 	return (
 		<div className="ml-console ml-session">
@@ -148,19 +137,14 @@ function SessionState({ sessionId, t, title }: MemoryViewProps): JSX.Element {
 					<pre className="ml-slice">{model.text ?? ""}</pre>
 				</>
 			) : unavailable ? (
-				<div className="status error" role="status" aria-live="polite">
-					{`${t("store")}: ${state.runtime?.store?.error ?? ""}`}
-				</div>
+				<StatusLine
+					text={`${t("store")}: ${state.runtime?.store?.error ?? ""}`}
+					error={true}
+				/>
 			) : (
 				(failure ?? <p className="ml-muted">{t("loading")}</p>)
 			)}
-			<div
-				className={state.status.error ? "status error" : "status"}
-				role="status"
-				aria-live="polite"
-			>
-				{state.status.text}
-			</div>
+			<StatusLine text={state.status.text} error={state.status.error} />
 		</div>
 	);
 }

@@ -20,6 +20,7 @@ import type {
 	ConsoleState,
 	Translate,
 } from "../../src/model/console.js";
+import { INITIAL_STATE } from "../../src/model/state.js";
 import type { Selection, View } from "../../src/types.js";
 
 /** One note line of the frontier. */
@@ -111,28 +112,12 @@ function viewOf(patch: Partial<View> = {}): View {
 function stateOf(patch: Partial<ConsoleState> = {}): ConsoleState {
 	const screen = patch.screen ?? "overview";
 	return {
+		...INITIAL_STATE,
 		model: viewOf({ screen }),
 		profile: "default",
 		scope: "project:alpha",
 		screen,
-		lang: "en",
-		theme: "system",
-		busy: false,
 		generation: 1,
-		selection: undefined,
-		hits: [],
-		query: "",
-		kinds: [],
-		since: "",
-		until: "",
-		due: false,
-		limit: "10",
-		searchScope: null,
-		reviewKind: "",
-		job: undefined,
-		jobError: "",
-		status: { text: "", error: false },
-		dialog: null,
 		...patch,
 	};
 }

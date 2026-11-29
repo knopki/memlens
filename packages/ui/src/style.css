@@ -118,7 +118,7 @@ a {
 	outline: 2px solid var(--accent);
 	outline-offset: 1px;
 }
-#status {
+.status {
 	position: fixed;
 	left: 50%;
 	bottom: 44px;
@@ -135,16 +135,16 @@ a {
 	transform: translateX(-50%);
 	transition: opacity 120ms;
 }
-#status:not(:empty) {
+.status:not(:empty) {
 	padding: 7px 12px;
 	border-color: var(--line2);
 	box-shadow: 0 10px 26px rgb(0 0 0 / 0.18);
 	opacity: 1;
 }
-#status.error {
+.status.error {
 	color: var(--red);
 }
-#status.error:not(:empty) {
+.status.error:not(:empty) {
 	border-color: var(--red);
 }
 .ml-console .shell {

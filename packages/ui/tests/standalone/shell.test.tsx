@@ -18,6 +18,7 @@ import type {
 	ConsoleState,
 	Translate,
 } from "../../src/model/console.js";
+import { INITIAL_STATE } from "../../src/model/state.js";
 import { App } from "../../src/standalone/app.js";
 import type { View } from "../../src/types.js";
 
@@ -74,28 +75,12 @@ function viewOf(patch: Partial<View> = {}): View {
 function stateOf(patch: Partial<ConsoleState> = {}): ConsoleState {
 	const screen = patch.screen ?? "overview";
 	return {
+		...INITIAL_STATE,
 		model: viewOf({ screen }),
 		profile: "default",
 		scope: "project:alpha",
 		screen,
-		lang: "en",
-		theme: "system",
-		busy: false,
 		generation: 1,
-		selection: undefined,
-		hits: [],
-		query: "",
-		kinds: [],
-		since: "",
-		until: "",
-		due: false,
-		limit: "10",
-		searchScope: null,
-		reviewKind: "",
-		job: undefined,
-		jobError: "",
-		status: { text: "", error: false },
-		dialog: null,
 		...patch,
 	};
 }
@@ -165,7 +150,7 @@ describe("standalone shell", () => {
 		);
 
 		expect(markup).toContain(
-			'<div id="status" role="status" aria-live="polite" class="">Loading…</div>',
+			'<div class="status" role="status" aria-live="polite">Loading…</div>',
 		);
 		expect(markup).not.toContain("<dialog");
 	});
@@ -208,7 +193,7 @@ describe("standalone shell", () => {
 		);
 
 		expect(markup).toBe(
-			'<div id="status" role="status" aria-live="polite" class="">Loading…</div>',
+			'<div class="status" role="status" aria-live="polite">Loading…</div>',
 		);
 	});
 });
