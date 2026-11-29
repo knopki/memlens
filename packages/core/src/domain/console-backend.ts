@@ -268,11 +268,9 @@ function applyNote(
 	fields: Fields,
 ): ConsoleActionAnswer {
 	const kind = noteKind(text(fields, "kind") || "note");
-	const supersedes = text(fields, "supersedes")
-		.split(",")
-		.map((item) => item.trim())
-		.filter(Boolean)
-		.map((target) => targetRecord(host, scope, target).id);
+	const supersedes = listField(fields, "supersedes").map(
+		(target) => targetRecord(host, scope, target).id,
+	);
 	const refs =
 		fields.refs === undefined ? undefined : lineField(fields, "refs");
 	const reviewAt = isoField(fields, "review_at");
@@ -465,11 +463,9 @@ function amendRecord(host: ConsoleHost, record: Note, fields: Fields): void {
 		fields.refs === undefined ? undefined : lineField(fields, "refs");
 	const reviewAt = isoField(fields, "review_at");
 	const destScope = allowedScope(host, destination);
-	const targets = text(fields, "supersedes")
-		.split(",")
-		.map((item) => item.trim())
-		.filter(Boolean)
-		.map((target) => targetRecord(host, destScope, target).id);
+	const targets = listField(fields, "supersedes").map(
+		(target) => targetRecord(host, destScope, target).id,
+	);
 	host.store.publish((tx) => {
 		if (targets.length > 0) linkSupersedesTx(tx, record.id, targets);
 		amendTx(tx, {
