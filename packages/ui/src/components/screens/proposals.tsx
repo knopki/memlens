@@ -15,10 +15,10 @@
 
 import type { Proposal } from "@memlens/core";
 import type { JSX } from "react";
-import { useSyncExternalStore } from "react";
 import type { ConsoleApi, Translate } from "../../model/console.js";
 import { Button, Panel, Table } from "../primitives.js";
 import type { ScreenProps } from "../screen-props.js";
+import { useConsole } from "../use-console.js";
 
 // #region COMPONENT_Decision
 /**
@@ -74,11 +74,7 @@ function sessionOf(t: Translate, item: Proposal): string {
  *   states its count.
  */
 export function Proposals({ api }: ScreenProps): JSX.Element | null {
-	const state = useSyncExternalStore(
-		api.subscribe,
-		() => api.state,
-		() => api.state,
-	);
+	const state = useConsole(api);
 	const model = state.model;
 	if (!model) return null;
 	const t = api.t;

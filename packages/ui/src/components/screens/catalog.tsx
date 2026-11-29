@@ -15,12 +15,12 @@
 import type { Range, ScopeKey, SliceLine } from "@memlens/core";
 import { dateSpan } from "@memlens/core/view";
 import type { JSX } from "react";
-import { useSyncExternalStore } from "react";
 import { lineText, readRange, renderRange } from "../../format.js";
 import type { ConsoleApi } from "../../model/console.js";
 import { ChildrenPanel, Legend } from "../line-views.js";
 import { Button, Panel } from "../primitives.js";
 import type { ScreenProps } from "../screen-props.js";
+import { useConsole } from "../use-console.js";
 
 // #region COMPONENT_CatalogLine
 /**
@@ -91,11 +91,7 @@ function catalogName(scopes: readonly ScopeKey[], range: Range): string {
  * the two halves of the open range. It holds the hint text when no range is open.
  */
 export function Catalog({ api }: ScreenProps): JSX.Element | null {
-	const state = useSyncExternalStore(
-		api.subscribe,
-		() => api.state,
-		() => api.state,
-	);
+	const state = useConsole(api);
 	const model = state.model;
 	if (!model) return null;
 	const scopes = model.catalogScopes ?? [];

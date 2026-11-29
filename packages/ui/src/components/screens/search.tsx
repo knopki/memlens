@@ -14,17 +14,13 @@
 
 import type { IndexHit, NoteKind } from "@memlens/core";
 import { dayOf, NOTE_KINDS } from "@memlens/core/view";
-import {
-	type JSX,
-	type ReactNode,
-	useState,
-	useSyncExternalStore,
-} from "react";
+import { type JSX, type ReactNode, useState } from "react";
 import { kindName } from "../../format.js";
 import type { ConsoleApi, ConsoleState } from "../../model/console.js";
 import { Inspector } from "../inspector.js";
 import { Button, FilterBar, Panel, Select, TextInput } from "../primitives.js";
 import type { ScreenProps } from "../screen-props.js";
+import { useConsole } from "../use-console.js";
 
 // #region FUNC_formKey
 /** @purpose Give the key that starts the filter form of the search again. */
@@ -40,11 +36,7 @@ function formKey(state: ConsoleState): string {
  * A submit loads no view, so the form keeps the focus.
  */
 export function Search({ api }: ScreenProps): JSX.Element {
-	const state = useSyncExternalStore(
-		api.subscribe,
-		() => api.state,
-		() => api.state,
-	);
+	const state = useConsole(api);
 	return <SearchScreen key={formKey(state)} api={api} />;
 }
 // #endregion COMPONENT_Search

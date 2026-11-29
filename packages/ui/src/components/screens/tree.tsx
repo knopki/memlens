@@ -14,13 +14,14 @@
 
 import type { OpenLine, SliceLine } from "@memlens/core";
 import { dateSpan } from "@memlens/core/view";
-import { type JSX, useSyncExternalStore } from "react";
+import type { JSX } from "react";
 import { lineAddress, lineText } from "../../format.js";
 import type { ConsoleApi } from "../../model/console.js";
 import { Inspector } from "../inspector.js";
 import { ChildrenPanel, Legend } from "../line-views.js";
 import { Button, Panel } from "../primitives.js";
 import type { ScreenProps } from "../screen-props.js";
+import { useConsole } from "../use-console.js";
 
 // #region COMPONENT_FrontierLine
 /**
@@ -98,11 +99,7 @@ function ChildLine({ api, line }: ChildLineProps): JSX.Element {
  * open children, so the screen reads no record row and no node row.
  */
 export function TreeView({ api }: ScreenProps): JSX.Element | null {
-	const state = useSyncExternalStore(
-		api.subscribe,
-		() => api.state,
-		() => api.state,
-	);
+	const state = useConsole(api);
 	const model = state.model;
 	if (!model) return null;
 	const lines = model.frontier ?? [];

@@ -28,9 +28,10 @@ import {
 	SCREEN_COMPONENTS,
 	SCREENS,
 	StatusLine,
+	useConsole,
 } from "@memlens/ui";
 import type { JSX } from "react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { createProfileConsole, RETRY_MS, retryNeeded } from "./console.js";
 import { CONSOLE_CSS } from "./styles.js";
 
@@ -60,11 +61,7 @@ export type MemoryPageProps = {
  */
 export function MemoryPage({ t, title }: MemoryPageProps): JSX.Element {
 	const [api] = useState(() => createProfileConsole(t));
-	const state = useSyncExternalStore(
-		api.subscribe,
-		() => api.state,
-		() => api.state,
-	);
+	const state = useConsole(api);
 	const unavailable = state.runtime?.store?.ready === false;
 	const retry = retryNeeded(state);
 	useEffect(() => {
