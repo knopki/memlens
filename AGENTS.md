@@ -86,7 +86,8 @@ Set that draft as a pre-release before you publish it.
 
 ## Environment
 
-- After a clone, run `mise install`, then `pnpm install`, then `prek install`.
+- After a clone or worktree creation, run `mise install`, then `pnpm install`, then `prek install`.
+  After dependency changes, run `pnpm install` before verification.
 - mise holds the tools that npm does not distribute: node, pnpm, python, and prek. Every other tool
   is a dev dependency. The TypeScript 7 binary is `tsc`.
 - `pnpm run verify` runs the build and all checks. The scripts are in the manifest of the root and
