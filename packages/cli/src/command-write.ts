@@ -25,11 +25,10 @@ import { debuglog } from "node:util";
 import type { DueRecord, Note, NoteKind, ScopeKey } from "@memlens/core";
 import {
 	addDaysAtTime,
-	amend,
+	amendWithSupersedes,
 	dayOf,
 	dueRecords,
 	hide,
-	linkSupersedes,
 	MemlensError,
 	move,
 	normalizeScopeKey,
@@ -445,17 +444,19 @@ export async function amendCommand(
 		const supersedes = (input.supersedes ?? []).map(
 			(address) => resolveRowTarget(runtime, address, target).record.id,
 		);
-		amend(runtime.store, {
-			id: record.id,
-			scope: target,
-			...(input.body === undefined ? {} : { body: input.body }),
-			...(input.longform === undefined
-				? {}
-				: { longform: readBodyFile(input.longform) }),
-			...(input.kind === undefined ? {} : { kind: input.kind }),
-		});
-		if (supersedes.length > 0)
-			linkSupersedes(runtime.store, record.id, supersedes);
+		amendWithSupersedes(
+			runtime.store,
+			{
+				id: record.id,
+				scope: target,
+				...(input.body === undefined ? {} : { body: input.body }),
+				...(input.longform === undefined
+					? {}
+					: { longform: readBodyFile(input.longform) }),
+				...(input.kind === undefined ? {} : { kind: input.kind }),
+			},
+			supersedes,
+		);
 		debug("Record amended", {
 			event: "amend",
 			scope,

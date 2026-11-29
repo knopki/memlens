@@ -162,8 +162,8 @@ export {
 
 export {
 	amend,
+	amendWithSupersedes,
 	hide,
-	linkSupersedes,
 	move,
 	note,
 	noteTx,

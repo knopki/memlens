@@ -253,21 +253,6 @@ export function noteCheckedTx(tx: Tx, input: NoteInput): WriteResult<Note> {
 }
 // #endregion FUNC_noteCheckedTx
 
-// #region FUNC_linkSupersedes
-/**
- * @purpose Stamp the supersede latch on targets of one source, as one publication.
- * @invariants Each target hides, takes the source id as its first link, and leaves the index and its covering nodes.
- * @invariants A target of another scope or a cleared target refuses the write. An already linked target stays untouched.
- */
-export function linkSupersedes(
-	store: Store,
-	id: string,
-	targets: readonly string[],
-): void {
-	store.publish((tx) => linkSupersedesTx(tx, id, targets));
-}
-// #endregion FUNC_linkSupersedes
-
 // #region FUNC_linkSupersedesTx
 /**
  * @purpose Link the supersede targets of one source within the caller transaction.
@@ -384,6 +369,26 @@ export function amendTx(tx: Tx, input: AmendInput): Note {
 	return requireNote(tx.db, old.id);
 }
 // #endregion FUNC_amendTx
+
+// #region FUNC_amendWithSupersedes
+/**
+ * @purpose Amend one note and hide its supersede targets as one publication, so a refused target
+ *   leaves the note unchanged.
+ * @invariants The note changes before its targets link, so a note that moves takes targets of the
+ *   destination scope.
+ */
+export function amendWithSupersedes(
+	store: Store,
+	input: AmendInput,
+	targets: readonly string[],
+): Note {
+	return store.publish((tx) => {
+		const changed = amendTx(tx, input);
+		if (targets.length > 0) linkSupersedesTx(tx, input.id, targets);
+		return changed;
+	}).value;
+}
+// #endregion FUNC_amendWithSupersedes
 
 // #region FUNC_move
 /**
