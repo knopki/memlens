@@ -35,8 +35,9 @@ views {
   view core of memlens.core {
     title 'Core components'
     description '
-      The engine of the memory. The domain holds the rules,
-      the store holds the rows, the tree builds the summaries.
+      The engine of the memory. The domain holds the rules. The config
+      load validates and merges the three layers. The store holds the
+      rows. The tree builds the summaries.
     '
     include
       *,

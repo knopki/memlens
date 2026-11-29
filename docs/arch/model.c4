@@ -29,8 +29,19 @@ model {
 
       domain = component 'Domain' {
         description '
-          The scope grammar, the address form, the config merge of three layers,
-          the memory context, and the console answers.
+          The rules without file reads and format parses. The scope grammar,
+          the address form, the profile glob rules, the store path pick,
+          and the console answers.
+        '
+      }
+
+      config = component 'Config load' {
+        technology 'smol-toml, zod'
+        description '
+          Reads the three configuration layers. Zod schemas validate the
+          base TOML text, the patch row, and the preset row against the layer
+          types. The merge of the layers writes one resolved configuration.
+          The platform directories and the tilde expansion live here.
         '
       }
 
@@ -226,6 +237,9 @@ model {
   memlens.cli -> memlens.core.scope 'resolves the directory scope'
   memlens.plugin -> memlens.core.scope 'resolves the session scope'
   memlens.core.scope -> memlens.core.domain 'applies the scope rules'
+
+  memlens.cli -> memlens.core.config 'loads the base file and resolves the layers'
+  memlens.plugin -> memlens.core.config 'loads the base file and resolves the layers'
 
   memlens.core.store -> memlens.db 'one transaction per write'
   memlens.core.search -> memlens.db 'holds the FTS5 tables'
