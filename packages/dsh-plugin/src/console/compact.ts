@@ -58,6 +58,10 @@ export function compactAction(request: ConsoleRequest): unknown {
 		answers,
 		copied,
 	);
-	return { built, rejected: rejected.length, rejectedRanges: rejected };
+	return {
+		built,
+		rejected: rejected.length,
+		rejectedRanges: rejected.map((item) => item.addr),
+	};
 }
 // #endregion FUNC_compactAction

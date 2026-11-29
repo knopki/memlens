@@ -514,13 +514,21 @@ function builtRange(
 }
 // #endregion FUNC_builtRange
 
+/** One rejected answer of a job: its address, and why the store refused it. */
+export interface AnswerReject {
+	readonly addr: string;
+
+	/** "built" names a range that already holds a valid node. "stale" names every other cause. */
+	readonly reason: "built" | "stale";
+}
+
 // #region FUNC_applyAnswers
 /**
  * @purpose Turn the answers of one job into built nodes through one rule set for each host.
  * @invariants The store checks the exact input under the write lock. A changed input, an input
  * outside `copied` when the caller gives it, and a range that already holds a valid node count
- * as rejected with its address. An empty answer gives a Data error. A dry run counts the nodes
- * and writes nothing.
+ * as rejected with its address and its reason. An empty answer gives a Data error. A dry run
+ * counts the nodes and writes nothing.
  */
 export function applyAnswers(
 	store: Store,
@@ -528,18 +536,21 @@ export function applyAnswers(
 	answers: readonly Answer[],
 	copied: readonly BuildInput[] | null = null,
 	dryRun = false,
-): { readonly built: number; readonly rejected: readonly string[] } {
+): { readonly built: number; readonly rejected: readonly AnswerReject[] } {
 	let built = 0;
-	const rejected: string[] = [];
+	const rejected: AnswerReject[] = [];
 	for (const answer of answers) {
 		const current = buildInput(store, scope, answer.range);
 		if (
 			current === null ||
-			builtRange(store, scope, answer.range) ||
 			(copied !== null &&
 				!copied.some((value) => canonical(value) === canonical(current.input)))
 		) {
-			rejected.push(answer.addr);
+			rejected.push({ addr: answer.addr, reason: "stale" });
+			continue;
+		}
+		if (builtRange(store, scope, answer.range)) {
+			rejected.push({ addr: answer.addr, reason: "built" });
 			continue;
 		}
 		const { input, read } = current;
@@ -559,7 +570,7 @@ export function applyAnswers(
 			read,
 		);
 		if (result.ok) built += 1;
-		else rejected.push(answer.addr);
+		else rejected.push({ addr: answer.addr, reason: "stale" });
 	}
 	debug("Answers applied", {
 		built,

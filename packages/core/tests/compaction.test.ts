@@ -770,15 +770,15 @@ describe("job", () => {
 			built: 1,
 			rejected: [],
 		});
-		// A repeated answer for the built range is stale, whatever text it holds.
+		// A repeated answer for the built range names the built reason, whatever text it holds.
 		const again = parseAnswerText("#0-1: REWRITTEN");
 		expect(applyAnswers(store, "p:x", again, null)).toEqual({
 			built: 0,
-			rejected: ["#0-1"],
+			rejected: [{ addr: "#0-1", reason: "built" }],
 		});
 		expect(applyAnswers(store, "p:x", again, job.inputs)).toEqual({
 			built: 0,
-			rejected: ["#0-1"],
+			rejected: [{ addr: "#0-1", reason: "built" }],
 		});
 	});
 	it("rejects an answer whose input changed after the job", () => {
@@ -794,7 +794,7 @@ describe("job", () => {
 		const answers = parseAnswerText("#0-1: first\n#2-3: second");
 		expect(applyAnswers(store, "p:x", answers, job.inputs)).toEqual({
 			built: 1,
-			rejected: ["#0-1"],
+			rejected: [{ addr: "#0-1", reason: "stale" }],
 		});
 	});
 	it("rejects an answer outside the copied inputs and counts a dry run", () => {
@@ -807,7 +807,7 @@ describe("job", () => {
 		const answers = parseAnswerText("#0-1: short summary");
 		expect(applyAnswers(store, "p:x", answers, [], true)).toEqual({
 			built: 0,
-			rejected: ["#0-1"],
+			rejected: [{ addr: "#0-1", reason: "stale" }],
 		});
 		expect(applyAnswers(store, "p:x", answers, job.inputs, true)).toEqual({
 			built: 1,
