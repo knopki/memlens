@@ -1042,7 +1042,11 @@ describe("selective SQL", () => {
 			[],
 		);
 		const slots = watch.calls
-			.filter((call) => /SELECT pos FROM notes WHERE scope = \?/.test(call.sql))
+			.filter((call) =>
+				/SELECT pos, state, ts, v_content FROM notes WHERE scope = \?/.test(
+					call.sql,
+				),
+			)
 			.map((call) => call.args[0]);
 		expect(slots.sort()).toEqual(["project:a", "project:b"]);
 	});

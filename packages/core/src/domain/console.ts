@@ -12,14 +12,21 @@
 import { debuglog } from "node:util";
 import {
 	CONSOLE_LIST_LIMIT,
-	ConsoleReader,
 	reviewRows,
 	type ScopeCount,
 	scopeCounts,
 } from "../store/console.js";
 import { type DirectionLine, directionsData } from "../store/reads.js";
 import type { Store } from "../store/store.js";
-import { textOfLine } from "../store/view.js";
+import {
+	lineCountOf,
+	loadView,
+	maintenanceOf,
+	sliceOf,
+	textOfLine,
+	topLineOf,
+	type View,
+} from "../store/view.js";
 import { MemlensError } from "../types/errors.js";
 import type { ConsoleScreen, NoteKind, ScopeKey } from "../types/primitives.js";
 import type { Range, SliceLine } from "../types/tree.js";
@@ -126,23 +133,23 @@ export async function readConsole(
 			scopes,
 			revision: store.rev(),
 		};
-		const readers = new Map<ScopeKey, ConsoleReader>();
-		const reader = (key: ScopeKey): ConsoleReader => {
-			let value = readers.get(key);
+		const views = new Map<ScopeKey, View>();
+		const view = (key: ScopeKey): View => {
+			let value = views.get(key);
 			if (!value) {
-				value = new ConsoleReader(store.handle(), key);
-				readers.set(key, value);
+				value = loadView(store.handle(), key);
+				views.set(key, value);
 			}
 			return value;
 		};
 		let data: Partial<ConsoleModel> = {};
 		if (screen === "overview" || screen === "session") {
-			const frontier = reader(scope).slice(config.budget.here);
+			const frontier = sliceOf(view(scope), config.budget.here);
 			const directions = consoleDirections(
 				store,
 				config,
 				scopes.map((row) => row.key),
-				reader,
+				view,
 			);
 			data = {
 				text: renderContext({
@@ -168,25 +175,25 @@ export async function readConsole(
 				},
 			};
 		} else if (screen === "tree") {
-			data = { frontier: reader(scope).slice(config.budget.here) };
+			data = { frontier: sliceOf(view(scope), config.budget.here) };
 		} else if (screen === "catalog") {
 			const catalog = readCatalog(
 				store,
 				config,
 				scopes.map((row) => row.key),
-				reader,
+				view,
 			);
 			data = { catalog: catalog.lines, catalogScopes: catalog.scopes };
 		} else if (screen === "review") {
 			data = readReview(store, scope, now ?? nowIso(), kind);
 		} else if (screen === "maintenance") {
-			data = maintenance(store, config, scope, scopes, reader);
+			data = maintenance(store, config, scope, scopes, view);
 		}
 		debug("Console screen read", {
 			screen,
 			scope,
 			scopes: scopes.length,
-			readers: readers.size,
+			views: views.size,
 		});
 		return { ...model, ...data };
 	});
@@ -199,11 +206,11 @@ function consoleDirections(
 	store: Store,
 	config: ResolvedConfig,
 	scopes: readonly ScopeKey[],
-	reader: (key: ScopeKey) => ConsoleReader,
+	view: (key: ScopeKey) => View,
 ) {
 	const data = directionsData(store, scopes, config.budget.directions);
 	const lines: readonly DirectionLine[] = data.lines.map((line) => {
-		const top = reader(line.scope).top();
+		const top = topLineOf(view(line.scope));
 		return { ...line, summary: top ? textOfLine(top) : null };
 	});
 	return { lines, rest: data.rest };
@@ -216,14 +223,14 @@ function readCatalog(
 	store: Store,
 	config: ResolvedConfig,
 	keys: readonly ScopeKey[],
-	reader: (key: ScopeKey) => ConsoleReader,
+	view: (key: ScopeKey) => View,
 	start = 0,
 	count = Infinity,
 ) {
 	const data = directionsData(store, keys, config.budget.directions);
 	const shown = data.lines.slice(start, start + count);
 	const lines: SliceLine[] = shown.map((line, offset) => {
-		const top = reader(line.scope).top();
+		const top = topLineOf(view(line.scope));
 		const range = { start: start + offset, level: 0 };
 		return top
 			? { ...top, range }
@@ -254,7 +261,7 @@ export function readConsoleCatalog(
 			store,
 			config,
 			scopes,
-			(key) => new ConsoleReader(store.handle(), key),
+			(key) => loadView(store.handle(), key),
 			start,
 			2 ** level,
 		).lines;
@@ -296,7 +303,7 @@ function maintenance(
 	config: ResolvedConfig,
 	selected: ScopeKey,
 	scopes: readonly ScopeCount[],
-	reader: (key: ScopeKey) => ConsoleReader,
+	view: (key: ScopeKey) => View,
 ): Partial<ConsoleModel> {
 	const candidates: NonNullable<ConsoleModel["candidates"]>[number][] = [];
 	let candidateTotal = 0;
@@ -306,7 +313,7 @@ function maintenance(
 	>();
 	let nodes = 0;
 	for (const scope of scopes) {
-		const stats = reader(scope.key).maintenance();
+		const stats = maintenanceOf(view(scope.key));
 		nodes += stats.nodes;
 		for (const row of stats.levels) {
 			const total = levels.get(row.level) ?? {
@@ -346,7 +353,7 @@ function maintenance(
 		levels: [...levels.values()].sort((a, b) => a.level - b.level),
 		budgets: {
 			here: {
-				used: reader(selected).lineCount(config.budget.here),
+				used: lineCountOf(view(selected), config.budget.here),
 				limit: config.budget.here,
 			},
 			directions: { used: directionCount, limit: config.budget.directions },

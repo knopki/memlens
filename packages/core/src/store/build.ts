@@ -15,12 +15,13 @@ import type { BuildChild, BuildInput, Range } from "../types/tree.js";
 import type { Store } from "./store.js";
 import {
 	candidatesOf,
-	indexOf,
 	joinText,
+	leafKeyOf,
 	loadView,
 	nodeAt,
 	nodeValid,
 	notesInRange,
+	totalOf,
 	type View,
 } from "./view.js";
 
@@ -66,7 +67,7 @@ function half(view: View, level: number, start: number): Half {
 		const note = live[0];
 		if (!note) return null;
 		return {
-			key: `${note.v_content}|${note.state}`,
+			key: leafKeyOf(note.v_content, note.state),
 			text: note.body,
 			preview: note.longform ?? "",
 		};
@@ -273,11 +274,12 @@ export function publishJoin(
 
 // #region FUNC_sortedCandidates
 /** @purpose List the covered ranges without valid cache rows, older coverage first. */
-function sortedCandidates(index: ReturnType<typeof indexOf>): readonly Range[] {
-	return candidatesOf(index).sort(
+function sortedCandidates(view: View): readonly Range[] {
+	const total = totalOf(view);
+	return candidatesOf(view).sort(
 		(a, b) =>
-			due(index.total, { start: b.start, level: b.level - 1 }) -
-				due(index.total, { start: a.start, level: a.level - 1 }) ||
+			due(total, { start: b.start, level: b.level - 1 }) -
+				due(total, { start: a.start, level: a.level - 1 }) ||
 			a.level - b.level ||
 			a.start - b.start,
 	);
@@ -288,7 +290,7 @@ function sortedCandidates(index: ReturnType<typeof indexOf>): readonly Range[] {
 /** @purpose List covered ranges without valid cache rows, with older coverage first. */
 export function candidates(store: Store, scope: ScopeKey): readonly Range[] {
 	return store.read((db) => {
-		const result = sortedCandidates(indexOf(loadView(db, scope)));
+		const result = sortedCandidates(loadView(db, scope));
 		debug("Candidates listed", { scope, count: result.length });
 		return result;
 	});
@@ -306,7 +308,7 @@ export interface RoundEntry {
 /** @purpose Capture each ready range of one view, in candidate order, with the input of each read. */
 export function captureRound(view: View): RoundEntry[] {
 	const entries: RoundEntry[] = [];
-	for (const range of sortedCandidates(indexOf(view))) {
+	for (const range of sortedCandidates(view)) {
 		const read = snapshot(view, range.level, range.start);
 		if (!read) continue;
 		entries.push({ range, read, input: inputOf(read, range) });

@@ -51,6 +51,20 @@ export function topRangeOf(total: Pos): Range | null {
 }
 // #endregion FUNC_topRangeOf
 
+// #region FUNC_alignedRangeOf
+/**
+ * @purpose Give the node range that one slot span selects, or null when the span matches no node geometry.
+ * @invariants The level is max(1, ceil(log2(span))). A span of `2^level` slots that starts at a multiple
+ * of its width gives one aligned range. Each other span gives null.
+ */
+export function alignedRangeOf(start: Pos, end: Pos): Range | null {
+	const span = end - start + 1;
+	const level = Math.max(1, Math.ceil(Math.log2(span)));
+	const width = 2 ** level;
+	return span === width && start % width === 0 ? { start, level } : null;
+}
+// #endregion FUNC_alignedRangeOf
+
 type FoldBlock = {
 	range: Range;
 	live: boolean;

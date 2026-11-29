@@ -25,7 +25,6 @@ import {
 	dueReviews,
 	liveCounts,
 	newestScope,
-	nodesOf,
 	scopeNotes,
 } from "../src/store/reads.js";
 import {
@@ -35,6 +34,7 @@ import {
 	search,
 } from "../src/store/search.js";
 import { Store } from "../src/store/store.js";
+import { loadView } from "../src/store/view.js";
 import type { ScopeKey } from "../src/types/primitives.js";
 
 vi.hoisted(() => {
@@ -540,7 +540,10 @@ describe("reads", () => {
 		addNode(store, "p:x", 2, 0, "c");
 		addNode(store, "p:x", 1, 0, "a");
 		assert.deepEqual(
-			nodesOf(store, "p:x" as ScopeKey).map((node) => [node.level, node.start]),
+			loadView(store.handle(), "p:x" as ScopeKey).nodes.map((node) => [
+				node.level,
+				node.start,
+			]),
 			[
 				[1, 0],
 				[1, 2],

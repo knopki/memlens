@@ -2,19 +2,19 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Answer each memory read from the rows of one store, so no read scans the log.
- * @scope Note targets and supersede links, due reviews and their count, live counts, scope notes, nodes,
+ * @scope Note targets and supersede links, due reviews and their count, live counts, scope notes,
  *   the directions data, and the journal rows.
  * @invariants The note reads give a row in any state. A hidden row is evidence, not content loss.
  * @invariants Each read uses one statement on the store handle. No read opens a long transaction.
- * @keywords read, note, node, due, review, count, scope, directions, journal, rest
+ * @keywords read, note, due, review, count, scope, directions, journal, rest
  * #endregion moduleContract
  */
 
 import { debuglog } from "node:util";
 import type { IsoTime, ScopeKey, Ulid } from "../types/primitives.js";
-import { NOTE_COLUMNS, nodeFromRow, noteFromRow } from "./rows.js";
+import { NOTE_COLUMNS, noteFromRow } from "./rows.js";
 import type { Store } from "./store.js";
-import type { Node, Note } from "./types.js";
+import type { Note } from "./types.js";
 
 const debug = debuglog("memlens:reads");
 
@@ -214,28 +214,6 @@ export function scopeNotes(store: Store, scope: ScopeKey): readonly Note[] {
 	return rows.map(noteFromRow);
 }
 // #endregion FUNC_scopeNotes
-
-// #region FUNC_nodesOf
-/**
- * @purpose Give each node row of one scope, so the slice renders from the cache.
- * @invariants The order is the level, then the start slot. Each row is a cache entry.
- * @returns The node rows of the scope.
- */
-export function nodesOf(store: Store, scope: ScopeKey): readonly Node[] {
-	const rows = store
-		.handle()
-		.prepare(
-			"SELECT scope, level, start, summary, ts_from, ts_to, built_v, a_key, b_key FROM nodes WHERE scope = ? ORDER BY level, start",
-		)
-		.all(scope);
-	debug("Scope nodes", {
-		event: "scope_nodes",
-		scope,
-		count: rows.length,
-	});
-	return rows.map(nodeFromRow);
-}
-// #endregion FUNC_nodesOf
 
 // #region FUNC_directionsData
 /**

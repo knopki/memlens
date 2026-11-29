@@ -12,12 +12,7 @@ import { readConsole } from "../src/domain/console.js";
 import { candidates, publishJoin, readBuild } from "../src/store/build.js";
 import { amend, note } from "../src/store/notes.js";
 import { Store } from "../src/store/store.js";
-import {
-	candidatesOf,
-	indexOf,
-	loadView,
-	nodeRowsOf,
-} from "../src/store/view.js";
+import { candidatesOf, loadView, maintenanceOf } from "../src/store/view.js";
 
 it("keeps changed ranges dirty and valid nodes out of candidates across readers", async () => {
 	const dir = mkdtempSync(join(tmpdir(), "memlens-candidates-"));
@@ -47,9 +42,17 @@ it("keeps changed ranges dirty and valid nodes out of candidates across readers"
 				expect(publishJoin(store, scope, level, start, read).ok).toBe(true);
 			}
 		}
-		const before = indexOf(loadView(store.handle(), scope));
+		const before = loadView(store.handle(), scope);
 		expect(candidatesOf(before)).toEqual([]);
-		expect(nodeRowsOf(before).every((row) => row.clean)).toBe(true);
+		expect(maintenanceOf(before)).toEqual({
+			nodes: 7,
+			levels: [
+				{ level: 1, nodes: 4, dirty: 0, candidates: 0 },
+				{ level: 2, nodes: 2, dirty: 0, candidates: 0 },
+				{ level: 3, nodes: 1, dirty: 0, candidates: 0 },
+			],
+			candidates: [],
+		});
 		const clean = await readConsole(
 			store,
 			config,
@@ -77,11 +80,9 @@ it("keeps changed ranges dirty and valid nodes out of candidates across readers"
 			{ level: 2, start: 0 },
 			{ level: 3, start: 0 },
 		];
-		const index = indexOf(loadView(store.handle(), scope));
+		const view = loadView(store.handle(), scope);
 		expect(
-			candidatesOf(index).sort(
-				(a, b) => a.level - b.level || a.start - b.start,
-			),
+			candidatesOf(view).sort((a, b) => a.level - b.level || a.start - b.start),
 		).toEqual(dirty);
 		const model = await readConsole(
 			store,
