@@ -31,7 +31,7 @@ export interface Note {
 	readonly refs: readonly string[];
 	readonly superseded_by: Ulid | null;
 
-	/** The content date. It never changes. */
+	/** The content date. An amend can change it, and the note keeps its slot while no other note lies between the two dates. */
 	readonly ts: string;
 	readonly created_at: string;
 	readonly modified_at: string;
