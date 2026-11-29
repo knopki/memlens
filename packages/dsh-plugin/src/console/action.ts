@@ -3,29 +3,24 @@
  * @purpose Route one console action of the tab to the shared backend, so a user curates the store
  *   from the harness GUI.
  * @scope
- *  - The dispatch of the compaction action.
- *  - NOT: the edit rules, the read routes, the transport, and the compaction job code.
- * @invariants The plugin host permits a delete through the harness Remote service. A delete still
- *   needs confirmation.
+ *  - The delete permission of the plugin host, granted through the harness Remote service.
+ *  - NOT: the edit rules, the action dispatch, the reads, the transport, and the compaction job
+ *    code.
+ * @invariants A delete still needs confirmation.
  * @dependencies USES API: @memlens/core
- * @keywords console, action, route, compact
+ * @keywords console, action, route, delete, compact
  * #endregion moduleContract
  */
 
-import { consoleAction, text } from "@memlens/core";
-import { compactAction } from "./compact.js";
+import { consoleActionRoute } from "@memlens/core";
 import { type ConsoleRequest, hostOf } from "./scope.js";
 
 // #region FUNC_actionRoute
-/**
- * @purpose Send each action to one handler, so the route holds no edit rule.
- * @invariants A delete of one record or of one scope needs confirmation.
- */
-export async function actionRoute(request: ConsoleRequest): Promise<unknown> {
+/** @purpose Send one console action to the shared route, so the plugin holds no action rule. */
+export function actionRoute(request: ConsoleRequest): unknown {
 	const { memory, scope, fields } = request;
-	const action = text(fields, "action");
-	if (action === "compact" || action === "compact-answer")
-		return compactAction(request);
-	return consoleAction(hostOf(memory), fields, scope);
+	return consoleActionRoute(hostOf(memory), fields, scope, {
+		allowDelete: true,
+	});
 }
 // #endregion FUNC_actionRoute

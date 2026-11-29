@@ -21,6 +21,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { debuglog } from "node:util";
 import {
 	type ConsoleHost,
+	consoleHost,
 	type Fields,
 	MemlensError,
 	type ScopeKey,
@@ -49,11 +50,7 @@ export type Handler = (
 // #region FUNC_hostOf
 /** @purpose Give the backend context of one runtime, so one adapter holds no host rule. */
 export function hostOf(runtime: Runtime): ConsoleHost {
-	return {
-		store: runtime.store,
-		config: runtime.config,
-		scopes: runtime.scopes,
-	};
+	return consoleHost(runtime.store, runtime.config, runtime.scopes);
 }
 // #endregion FUNC_hostOf
 

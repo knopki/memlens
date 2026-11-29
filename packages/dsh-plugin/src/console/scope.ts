@@ -21,6 +21,7 @@ import {
 	allowedScope,
 	type ConsoleHost,
 	concreteScopeKey,
+	consoleHost,
 	type Fields,
 	newestScope,
 	type ScopeKey,
@@ -51,11 +52,7 @@ export interface ConsoleRequest {
 // #region FUNC_hostOf
 /** @purpose Give the backend context of one memory, so one adapter holds no host rule. */
 export function hostOf(memory: AgentMemory): ConsoleHost {
-	return {
-		store: memory.store,
-		config: memory.config,
-		scopes: visibleScopeList(memory),
-	};
+	return consoleHost(memory.store, memory.config, visibleScopeList(memory));
 }
 // #endregion FUNC_hostOf
 

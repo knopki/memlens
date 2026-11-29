@@ -18,11 +18,10 @@
 import {
 	type ConsoleChildren,
 	type ConsoleEntry,
-	type ConsoleViewAnswer,
 	consoleCatalog,
 	consoleOpen,
 	consoleSearch,
-	consoleView,
+	consoleViewAnswer,
 	type Fields,
 	type IndexHit,
 	type SliceLine,
@@ -31,21 +30,15 @@ import { type ConsoleRequest, hostOf } from "./scope.js";
 
 // #region FUNC_viewAnswer
 /** @purpose Give the console model of one scope and one screen with the host facts of the plugin. */
-export async function viewAnswer(request: ConsoleRequest): Promise<
-	ConsoleViewAnswer & {
-		readonly profiles: string[];
-		readonly path: string;
-		readonly allowDelete: boolean;
-	}
-> {
+export function viewAnswer(
+	request: ConsoleRequest,
+): ReturnType<typeof consoleViewAnswer> {
 	const { memory, scope, fields, profiles } = request;
-	const model = await consoleView(hostOf(memory), fields, scope);
-	return {
-		...model,
-		profiles: [...profiles],
+	return consoleViewAnswer(hostOf(memory), fields, scope, {
+		profiles,
 		path: memory.config.store.path,
 		allowDelete: true,
-	};
+	});
 }
 // #endregion FUNC_viewAnswer
 
