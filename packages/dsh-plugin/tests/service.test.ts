@@ -448,6 +448,23 @@ describe("Memlens configuration that no read can take", () => {
 		root.memlens.reloadBase();
 		expect(root.memlens.storeState()).toEqual({ ready: true, error: null });
 	});
+
+	it("reads the profile configuration of one surface at each read", async () => {
+		const directory = mkdtempSync(join(tmpdir(), "memlens-plugin-profile-"));
+		directories.push(directory);
+		const { root, configPath } = await startHost(
+			directory,
+			`${BASE_TOML}[profile.default.budget]\nhere = 5\n`,
+		);
+		const memory = root.memlens.forProfile("default");
+		expect(memory.config.budget.here).toBe(5);
+		writeFileSync(
+			configPath,
+			`${BASE_TOML}[profile.default.budget]\nhere = 9\n`,
+		);
+		root.memlens.reloadBase();
+		expect(memory.config.budget.here).toBe(9);
+	});
 });
 
 /** A minimal base file with the hooks that the tests replace. */
