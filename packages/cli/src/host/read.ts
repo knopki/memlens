@@ -18,11 +18,10 @@
 import {
 	type ConsoleChildren,
 	type ConsoleEntry,
-	type ConsoleViewAnswer,
 	consoleCatalog,
 	consoleOpen,
 	consoleSearch,
-	consoleView,
+	consoleViewAnswer,
 	type Fields,
 	type IndexHit,
 	profileNames,
@@ -34,25 +33,17 @@ import { type Handler, type HostOptions, hostOf } from "./http.js";
 
 // #region FUNC_viewAnswer
 /** @purpose Give the console model of one scope with the host facts of the CLI. */
-async function viewAnswer(
+function viewAnswer(
 	runtime: Runtime,
 	fields: Fields,
 	scope: ScopeKey,
 	options: HostOptions,
-): Promise<
-	ConsoleViewAnswer & {
-		readonly profiles: string[];
-		readonly path: string;
-		readonly allowDelete: boolean;
-	}
-> {
-	const model = await consoleView(hostOf(runtime), fields, scope);
-	return {
-		...model,
+): ReturnType<typeof consoleViewAnswer> {
+	return consoleViewAnswer(hostOf(runtime), fields, scope, {
 		profiles: profileNames(runtime.base, runtime.base.defaultProfile),
 		path: runtime.path,
 		allowDelete: options.allowDelete === true,
-	};
+	});
 }
 // #endregion FUNC_viewAnswer
 

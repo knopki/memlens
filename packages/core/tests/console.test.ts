@@ -25,8 +25,10 @@ import {
 	type ConsoleEntry,
 	type ConsoleHost,
 	consoleAction,
+	consoleActionRoute,
 	consoleOpen,
 	consoleSearch,
+	consoleViewAnswer,
 } from "../src/domain/console-backend.js";
 import { hereLines } from "../src/domain/context.js";
 import { CONSOLE_LIST_LIMIT } from "../src/store/console.js";
@@ -1005,6 +1007,70 @@ describe("note actions", () => {
 		expect(row.ts).toBe("2026-11-01T09:30:00.000Z");
 		expect(row.refs).toEqual(["doc:one"]);
 		expect(row.review_at).toBe("2027-11-27T09:00:00.000Z");
+	});
+});
+
+describe("action route", () => {
+	it("refuses a delete without the delete permission of the host", () => {
+		const store = newStore();
+		const host = actionHost(store);
+		addNote(store, { pos: 0, body: "kept" });
+		for (const action of ["delete", "scope-delete"]) {
+			expect(() =>
+				consoleActionRoute(
+					host,
+					{ action, target: "project:a#0", confirm: true },
+					"project:a",
+					{ allowDelete: false },
+				),
+			).toThrow(/delete permission/);
+		}
+		const states = store.handle().prepare("SELECT state FROM notes").all() as {
+			readonly state: string;
+		}[];
+		expect(states).toEqual([{ state: "live" }]);
+	});
+
+	it("applies a delete with the permission and a confirmation", () => {
+		const store = newStore();
+		const host = actionHost(store);
+		addNote(store, { pos: 0, body: "gone" });
+		expect(
+			consoleActionRoute(
+				host,
+				{ action: "delete", target: "project:a#0", confirm: true },
+				"project:a",
+				{ allowDelete: true },
+			),
+		).toEqual({ ok: true });
+		const states = store.handle().prepare("SELECT state FROM notes").all() as {
+			readonly state: string;
+		}[];
+		expect(states).toEqual([{ state: "deleted" }]);
+	});
+
+	it("routes the compaction action to one job", () => {
+		const store = newStore();
+		const host = actionHost(store);
+		expect(
+			consoleActionRoute(host, { action: "compact" }, "project:a", {
+				allowDelete: false,
+			}),
+		).toEqual({ inputs: [], job: "", copies: 0, joins: 0 });
+	});
+
+	it("answers the view with the host facts", async () => {
+		const store = newStore();
+		const host = actionHost(store);
+		const answer = await consoleViewAnswer(host, {}, "project:a", {
+			profiles: ["default"],
+			path: "/mem/store",
+			allowDelete: true,
+		});
+		expect(answer.backend).toBe("sqlite");
+		expect(answer.profiles).toEqual(["default"]);
+		expect(answer.path).toBe("/mem/store");
+		expect(answer.allowDelete).toBe(true);
 	});
 });
 

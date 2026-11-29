@@ -4,19 +4,20 @@
  * @purpose Apply each console edit and answer each console read, so both console hosts run one rule
  *   set.
  * @scope
- *  - The action dispatch, the edit handlers, the screen answers, the field text rule, and
- *    the scope check.
- *  - NOT: the transports, the scope resolution of one host, the host facts of the view answer, and
- *    the compaction job code.
- * @invariants A delete of one record or of one scope needs confirmation. An unknown action gives a
- *   Usage error.
+ *  - The action routes, the edit handlers, the compaction action, the view answer with the host
+ *    facts, the field text rule, and the scope check.
+ *  - NOT: the transports, the scope resolution of one host, the source of the host facts, and
+ *    the compaction job preparation.
+ * @invariants A delete of one record or of one scope needs the delete permission of the host and
+ *   confirmation. An unknown action gives a Usage error.
  * @invariants The one-transaction proposal approval applies an ordinary operation and closes the
  *   proposal together.
- * @invariants A read answer holds no host fact. The host adds the profile names, the store path,
- *   and its delete permission.
+ * @invariants The view answer carries the host facts of one host. Each other read answer holds no
+ *   host fact.
  * @usecases
  *  - Amend: user => gives one target and a body => gets the changed note
- * @keywords console, backend, action, note, proposal, amend, forget, delete, view, search, open
+ * @keywords console, backend, action, route, compact, note, proposal, amend, forget, delete, view,
+ *   search, open
  * #endregion moduleContract
  */
 
@@ -43,8 +44,9 @@ import { lineOf, loadView, textOfLine } from "../store/view.js";
 import { MemlensError } from "../types/errors.js";
 import type { NoteKind, ScopeKey } from "../types/primitives.js";
 import { NOTE_KINDS } from "../types/primitives.js";
-import type { SliceLine } from "../types/tree.js";
+import type { BuildInput, SliceLine } from "../types/tree.js";
 import { parseAddress } from "./address.js";
+import { applyAnswers, parseAnswerText, prepareJob } from "./compaction.js";
 import { globMatches } from "./config.js";
 import type { ResolvedConfig } from "./config-types.js";
 import type { ConsoleModel } from "./console.js";
@@ -77,6 +79,17 @@ export interface ConsoleHost {
 	readonly scopes: readonly ScopeKey[];
 }
 // #endregion INTERFACE_ConsoleHost
+
+// #region FUNC_consoleHost
+/** @purpose Give one console host from its parts, so both hosts build the same backend context. */
+export function consoleHost(
+	store: Store,
+	config: ResolvedConfig,
+	scopes: readonly ScopeKey[],
+): ConsoleHost {
+	return { store, config, scopes };
+}
+// #endregion FUNC_consoleHost
 
 /** One request field map of a console transport. */
 export type Fields = Record<string, unknown>;
@@ -186,6 +199,69 @@ export function consoleAction(
 	return applyRecordAction(host, scope, fields, action);
 }
 // #endregion FUNC_consoleAction
+
+// #region FUNC_consoleCompact
+/**
+ * @purpose Give one compaction job, or write one answer, so each host compacts in one way.
+ * @invariants The answer applies only to a copy input of its job. A stale input counts as
+ *   rejected.
+ */
+export function consoleCompact(
+	host: ConsoleHost,
+	scope: ScopeKey,
+	fields: Fields,
+): unknown {
+	if (fields.action === "compact") {
+		const job = prepareJob(host.store, scope, { scopeKeys: host.scopes });
+		return {
+			inputs: job.inputs,
+			job: job.job,
+			copies: job.published - job.joined,
+			joins: job.joined,
+		};
+	}
+	const answers = parseAnswerText(text(fields, "answers"));
+	const copied = Array.isArray(fields.inputs)
+		? (fields.inputs as readonly BuildInput[])
+		: null;
+	if (!copied)
+		throw new MemlensError("Usage", "The answer needs copied inputs.");
+	const { built, rejected } = applyAnswers(host.store, scope, answers, copied);
+	return {
+		built,
+		rejected: rejected.length,
+		rejectedRanges: rejected.map((item) => item.addr),
+	};
+}
+// #endregion FUNC_consoleCompact
+
+// #region FUNC_consoleActionRoute
+/**
+ * @purpose Route one console action of any host, so the compact dispatch and the delete permission
+ *   live in one place.
+ * @invariants A delete of one record or of one scope needs the delete permission of the host and
+ *   confirmation.
+ */
+export function consoleActionRoute(
+	host: ConsoleHost,
+	fields: Fields,
+	scope: ScopeKey,
+	options: { readonly allowDelete: boolean },
+): unknown {
+	const action = text(fields, "action");
+	if (action === "compact" || action === "compact-answer")
+		return consoleCompact(host, scope, fields);
+	if (
+		(action === "delete" || action === "scope-delete") &&
+		!options.allowDelete
+	)
+		throw new MemlensError(
+			"NotAllowed",
+			"Delete needs the delete permission and a confirmation.",
+		);
+	return consoleAction(host, fields, scope);
+}
+// #endregion FUNC_consoleActionRoute
 
 // #region FUNC_applyNote
 /** @purpose Save one note of the console, so a human writes through the store rules. */
@@ -450,6 +526,35 @@ export async function consoleView(
 	};
 }
 // #endregion FUNC_consoleView
+
+// #region INTERFACE_ConsoleHostFacts
+/** @purpose Give the view answer the facts of one host: the profile names, the store path, and the
+ *   delete permission. */
+export interface ConsoleHostFacts {
+	readonly profiles: readonly string[];
+	readonly path: string;
+	readonly allowDelete: boolean;
+}
+// #endregion INTERFACE_ConsoleHostFacts
+
+// #region FUNC_consoleViewAnswer
+/** @purpose Give the console model of one scope with the facts of one host, so each host assembles
+ *   the view answer in one place. */
+export async function consoleViewAnswer(
+	host: ConsoleHost,
+	fields: Fields,
+	scope: ScopeKey,
+	facts: ConsoleHostFacts,
+): Promise<ConsoleViewAnswer & ConsoleHostFacts> {
+	const model = await consoleView(host, fields, scope);
+	return {
+		...model,
+		profiles: [...facts.profiles],
+		path: facts.path,
+		allowDelete: facts.allowDelete,
+	};
+}
+// #endregion FUNC_consoleViewAnswer
 
 // #region FUNC_lineField
 /** @purpose Give each value of one line-separated list field, so a value can hold a comma. */
