@@ -23,6 +23,7 @@ import {
 	countDueReviews,
 	directionsData,
 	dueReviews,
+	lastSlot,
 	liveCounts,
 	newestScope,
 	scopeNotes,
@@ -532,6 +533,16 @@ describe("reads", () => {
 			scopeNotes(store, "p:x" as ScopeKey).map((note) => note.id),
 			["n0", "n1", "n2"],
 		);
+	});
+
+	it("gives the greatest slot in use of one scope", () => {
+		const store = newStore();
+		assert.equal(lastSlot(store, "p:x" as ScopeKey), 0);
+		addNote(store, { id: "n2", pos: 2, state: "hidden", body: "two" });
+		addNote(store, { id: "n0", pos: 0, body: "zero" });
+		addNote(store, { id: "n1", pos: 0, scope: "p:y", body: "other" });
+		assert.equal(lastSlot(store, "p:x" as ScopeKey), 2);
+		assert.equal(lastSlot(store, "p:y" as ScopeKey), 0);
 	});
 
 	it("lists the nodes of one scope by level and start", () => {

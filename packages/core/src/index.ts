@@ -202,6 +202,7 @@ export {
 	dueReviews,
 	type JournalRow,
 	journalRows,
+	lastSlot,
 	liveCounts,
 	newestScope,
 	scopeNotes,
