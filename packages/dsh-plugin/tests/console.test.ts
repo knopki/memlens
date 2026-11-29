@@ -657,7 +657,7 @@ describe("console reads", () => {
 		expect(badOffset.code).toBe("gateway/bad-request");
 	});
 
-	it("answers catalog with one level and the budget alias", async () => {
+	it("answers catalog with one level", async () => {
 		const testCase = composition();
 		insert(testCase, "alpha beta", 1);
 		insert(testCase, "gamma delta", 2);
@@ -668,12 +668,6 @@ describe("console reads", () => {
 			level: "1",
 		});
 		expect(Array.isArray(lines)).toBe(true);
-		const alias = await call(testCase, "catalog", {
-			session: testCase.agent.id,
-			start: "0",
-			budget: "1",
-		});
-		expect(alias).toEqual(lines);
 		const bad = await failure(
 			call(testCase, "catalog", {
 				session: testCase.agent.id,

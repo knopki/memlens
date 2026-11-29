@@ -2,8 +2,8 @@
  * #region moduleContract
  * @purpose Define the contract of the host-neutral console layer, so two shells share one model
  * with no DOM, no transport, and no address.
- * @scope The page state, the store port, the storage, the API, the actions, the dialog, and the
- * host runtime state. NOT: the behaviour, the transport, the markup, and the styles.
+ * @scope The page state, the store port, the storage, the API, the screen props, the actions, the
+ * dialog, and the host runtime state. NOT: the behaviour, the transport, the markup, and the styles.
  * @invariants This module holds types and interfaces only. It holds no implementation.
  * @keywords console, model, contract, state, port, action, dialog, runtime
  * #endregion moduleContract
@@ -361,3 +361,13 @@ export interface ConsoleApi {
 	readonly call: ConsoleActions;
 }
 // #endregion INTERFACE_ConsoleApi
+
+// #region TYPE_ScreenProps
+/**
+ * @purpose Hold the one input of a console screen.
+ * @invariants The screen holds no state of its own that the API does not own.
+ */
+export type ScreenProps = {
+	readonly api: ConsoleApi;
+};
+// #endregion TYPE_ScreenProps

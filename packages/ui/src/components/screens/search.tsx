@@ -16,10 +16,14 @@ import type { IndexHit, NoteKind } from "@memlens/core";
 import { dayOf, NOTE_KINDS } from "@memlens/core/view";
 import { type JSX, type ReactNode, useState } from "react";
 import { kindName } from "../../format.js";
-import type { ConsoleApi, ConsoleState } from "../../model/console.js";
+import type {
+	ConsoleApi,
+	ConsoleState,
+	ScreenProps,
+} from "../../model/console.js";
+import { LIMIT_MAX } from "../../route.js";
 import { Inspector } from "../inspector.js";
 import { Button, FilterBar, Panel, Select, TextInput } from "../primitives.js";
-import type { ScreenProps } from "../screen-props.js";
 import { useConsole } from "../use-console.js";
 
 // #region FUNC_formKey
@@ -184,7 +188,7 @@ function SearchScreen({ api }: ScreenProps): JSX.Element {
 								value={limit}
 								onChange={setLimit}
 								min="1"
-								max="50"
+								max={String(LIMIT_MAX)}
 								ariaLabel={t("limit")}
 							/>
 						),

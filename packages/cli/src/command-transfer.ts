@@ -33,12 +33,12 @@ import {
 	command,
 	DRY_RUN,
 	oneOf,
-	openCommandRuntime,
 	type Run,
 	readInputText,
 	reply,
 	SCOPE,
 	STORE,
+	withRuntime,
 } from "./commands.js";
 import { encodeScopeFilename, renderScopeMarkdown } from "./export-md.js";
 
@@ -98,8 +98,7 @@ export async function exportCommand(
 		input.scope === undefined
 			? null
 			: (normalizeScopeKey(input.scope) as ScopeKey);
-	const runtime = await openCommandRuntime(io, input.store);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
 		mkdirSync(input.out, { recursive: true });
 		const written: string[] = [];
 		if (input.format === "jsonl") {
@@ -123,9 +122,7 @@ export async function exportCommand(
 			files: written.length,
 		});
 		return written.map((line) => `wrote ${line}`).join("\n");
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_exportCommand
 
@@ -151,8 +148,7 @@ export async function importCommand(
 	if (as !== null && !validateScopeKey(as))
 		throw new MemlensError("Data", "The scope key is not valid.");
 	const incoming = readLines(input.in);
-	const runtime = await openCommandRuntime(io, input.store);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
 		const dryRun = input.dryRun === true;
 		const result = importLines(runtime.store, [...incoming], {
 			dryRun,
@@ -163,9 +159,7 @@ export async function importCommand(
 		return dryRun
 			? `would import ${changed} notes`
 			: `imported ${changed} notes`;
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_importCommand
 

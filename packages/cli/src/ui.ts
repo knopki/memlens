@@ -35,6 +35,7 @@ import {
 	type Run,
 	reply,
 	STORE,
+	withRuntime,
 } from "./commands.js";
 import { actionRoute } from "./host/action.js";
 import {
@@ -49,7 +50,6 @@ import {
 } from "./host/http.js";
 import { READ_ROUTES } from "./host/read.js";
 import { resolveScope } from "./host/scope.js";
-import { openRuntime } from "./runtime.js";
 
 const debug = debuglog("memlens:ui");
 
@@ -189,30 +189,28 @@ async function route(
 		const fields = action
 			? await readBody(request)
 			: Object.fromEntries(url.searchParams);
-		const runtime = await openRuntime({
-			storeFlag: options.storeFlag,
-			profile: text(fields, "profile") || null,
-			env: options.env ?? process.env,
-		});
-		try {
-			const scope = resolveScope(runtime, fields, options);
-			const handler: Handler | undefined =
-				url.pathname === "/api/action"
-					? actionRoute
-					: READ_ROUTES[url.pathname];
-			if (handler === undefined) {
-				send(response, 404, { error: "No such route." });
-				return;
-			}
-			send(response, 200, await handler(runtime, fields, scope, options));
-			debug("Request done", {
-				event: "response",
-				path: url.pathname,
-				status: 200,
-			});
-		} finally {
-			await runtime.close();
-		}
+		await withRuntime(
+			{ env: options.env ?? process.env },
+			options.storeFlag ?? undefined,
+			async (runtime) => {
+				const scope = resolveScope(runtime, fields, options);
+				const handler: Handler | undefined =
+					url.pathname === "/api/action"
+						? actionRoute
+						: READ_ROUTES[url.pathname];
+				if (handler === undefined) {
+					send(response, 404, { error: "No such route." });
+					return;
+				}
+				send(response, 200, await handler(runtime, fields, scope, options));
+				debug("Request done", {
+					event: "response",
+					path: url.pathname,
+					status: 200,
+				});
+			},
+			text(fields, "profile") || undefined,
+		);
 	} finally {
 		if (action) state.actions--;
 	}

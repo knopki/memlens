@@ -10,11 +10,12 @@
  *    reader, and the answer printer.
  *  - NOT: the semantics of one command, the dispatch, and the exit code mapping.
  * @invariants
- *  - Each command closes the runtime that it opens.
+ *  - Each command body runs inside withRuntime, which closes the runtime, including on a failure.
  *  - A command rejects a positional value outside its signature.
  *  - A short flag has one meaning in each command.
  * @usecases
- *  - Open: command => gives its io => gets one runtime and closes it
+ *  - Open: command => gives its io and its store flag => withRuntime opens the runtime, runs the
+ *    body, and closes the runtime
  * @dependencies USES API: @memlens/core, commander
  * @keywords command, io, flag, scope, runtime, answer, json, input file
  * #endregion moduleContract
@@ -274,13 +275,34 @@ export function print(value: unknown): string {
 }
 // #endregion FUNC_print
 
+// #region FUNC_withRuntime
+/**
+ * @purpose Run one command body on one opened runtime, so each command closes the runtime that
+ *   it opens, including on a failure.
+ * @invariants The body takes the opened runtime and gives the answer of the command.
+ */
+export async function withRuntime<T>(
+	io: Pick<CommandIo, "env">,
+	store: string | undefined,
+	body: (runtime: Runtime) => Promise<T>,
+	profile?: string,
+): Promise<T> {
+	const runtime = await openCommandRuntime(io, store, profile);
+	try {
+		return await body(runtime);
+	} finally {
+		await runtime.close();
+	}
+}
+// #endregion FUNC_withRuntime
+
 // #region FUNC_openCommandRuntime
 /**
  * @purpose Open the runtime of one command, so each command reads the store path in one place.
  * @invariants A profile that the base file does not name uses the default profile values.
  */
-export async function openCommandRuntime(
-	io: CommandIo,
+async function openCommandRuntime(
+	io: Pick<CommandIo, "env">,
 	store: string | undefined,
 	profile?: string,
 ): Promise<Runtime> {

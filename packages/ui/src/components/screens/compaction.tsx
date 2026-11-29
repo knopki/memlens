@@ -14,8 +14,8 @@
 import type { JSX } from "react";
 import { useState } from "react";
 import { renderRange } from "../../format.js";
+import type { ScreenProps } from "../../model/console.js";
 import { Button, Field, Panel, TextArea } from "../primitives.js";
-import type { ScreenProps } from "../screen-props.js";
 
 // #region COMPONENT_CompactionPanel
 /**

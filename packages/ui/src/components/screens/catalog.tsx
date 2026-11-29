@@ -16,10 +16,9 @@ import type { Range, ScopeKey, SliceLine } from "@memlens/core";
 import { dateSpan } from "@memlens/core/view";
 import type { JSX } from "react";
 import { lineText, readRange, renderRange } from "../../format.js";
-import type { ConsoleApi } from "../../model/console.js";
+import type { ConsoleApi, ScreenProps } from "../../model/console.js";
 import { ChildrenPanel, Legend } from "../line-views.js";
 import { Button, Panel } from "../primitives.js";
-import type { ScreenProps } from "../screen-props.js";
 import { useConsole } from "../use-console.js";
 
 // #region COMPONENT_CatalogLine

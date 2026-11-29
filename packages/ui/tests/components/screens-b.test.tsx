@@ -25,6 +25,7 @@ import type {
 	Translate,
 } from "../../src/model/console.js";
 import { INITIAL_STATE } from "../../src/model/state.js";
+import { LIMIT_MAX } from "../../src/route.js";
 import type { View } from "../../src/types.js";
 
 /** One hit of the search. */
@@ -229,6 +230,7 @@ describe("search screen", () => {
 			/<input type="checkbox" aria-label="due for review"/,
 		);
 		expect(markup).toMatch(/<input type="number" aria-label="limit"/);
+		expect(markup).toContain(`min="1" max="${LIMIT_MAX}"`);
 		expect(markup).toContain('<option value="project:alpha" selected="">');
 		expect(markup).toContain(">Find</button>");
 		expect(markup).toContain('<span class="t">1 matches</span>');

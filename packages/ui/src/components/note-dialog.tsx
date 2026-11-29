@@ -23,6 +23,7 @@ import type {
 	ConsoleApi,
 	DialogPayload,
 	DialogState,
+	ScreenProps,
 } from "../model/console.js";
 import {
 	Button,
@@ -33,7 +34,6 @@ import {
 	TextArea,
 	TextInput,
 } from "./primitives.js";
-import type { ScreenProps } from "./screen-props.js";
 
 // #region COMPONENT_NoteDialog
 /**

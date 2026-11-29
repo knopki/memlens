@@ -16,11 +16,10 @@ import type { OpenLine, SliceLine } from "@memlens/core";
 import { dateSpan } from "@memlens/core/view";
 import type { JSX } from "react";
 import { lineAddress, lineText } from "../../format.js";
-import type { ConsoleApi } from "../../model/console.js";
+import type { ConsoleApi, ScreenProps } from "../../model/console.js";
 import { Inspector } from "../inspector.js";
 import { ChildrenPanel, Legend } from "../line-views.js";
 import { Button, Panel } from "../primitives.js";
-import type { ScreenProps } from "../screen-props.js";
 import { useConsole } from "../use-console.js";
 
 // #region COMPONENT_FrontierLine

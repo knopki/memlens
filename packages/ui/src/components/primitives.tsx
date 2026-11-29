@@ -2,7 +2,7 @@
  * #region moduleContract
  * @purpose Give both console shells one set of unstyled React controls that emit the class names of
  * the standalone stylesheet.
- * @scope The button, the text input, the text area, the select, the checkbox, the field, the filter
+ * @scope The button, the text input, the text area, the select, the field, the filter
  * bar, the panel, the key-value block, the table, the meter, the dialog, the status line, and the
  * chip. NOT: the transport, the address, the state, and the stylesheet.
  * @invariants A primitive writes its text into a text node and never into markup.
@@ -232,41 +232,6 @@ export function Select({
 	);
 }
 // #endregion COMPONENT_Select
-
-// #region COMPONENT_Checkbox
-/**
- * @purpose Give one checkbox with its label.
- * @invariants The label text arrives through props.
- */
-export interface CheckboxProps {
-	readonly label: string;
-	readonly checked: boolean;
-	readonly onChange: (checked: boolean) => void;
-	readonly id?: string;
-	readonly disabled?: boolean;
-}
-
-export function Checkbox({
-	label,
-	checked,
-	onChange,
-	id,
-	disabled = false,
-}: CheckboxProps): JSX.Element {
-	return (
-		<label>
-			<input
-				type="checkbox"
-				id={id}
-				checked={checked}
-				onChange={(event) => onChange(event.target.checked)}
-				disabled={disabled}
-			/>
-			{label}
-		</label>
-	);
-}
-// #endregion COMPONENT_Checkbox
 
 // #region COMPONENT_Field
 /**

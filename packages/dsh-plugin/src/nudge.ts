@@ -12,7 +12,6 @@
  * #endregion moduleContract
  */
 
-import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { MessageId } from "@deepseek-ai/dsh-llm";
 import type {} from "@deepseek-ai/dsh-session";
@@ -140,6 +139,3 @@ export function registerMemoryNudge(
 	};
 }
 // #endregion FUNC_registerMemoryNudge
-
-/** The host context type that carries the nudge registration. */
-export type NudgeContext = Context;

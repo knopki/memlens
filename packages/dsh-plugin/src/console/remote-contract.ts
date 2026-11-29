@@ -177,7 +177,6 @@ const inputs = {
 		scope: z.string().optional(),
 		start: z.string(),
 		level: z.string().optional(),
-		budget: z.string().optional(),
 	}),
 	status: z.strictObject({
 		session: z.string().optional(),

@@ -11,8 +11,8 @@
  */
 
 import type { ComponentType } from "react";
+import type { ScreenProps } from "../../model/console.js";
 import type { Screen } from "../../route.js";
-import type { ScreenProps } from "../screen-props.js";
 import { Catalog } from "./catalog.js";
 import { Maintenance } from "./maintenance.js";
 import { Overview } from "./overview.js";

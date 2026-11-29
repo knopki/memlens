@@ -46,7 +46,6 @@ import {
 	JSON_FLAG,
 	KINDS,
 	limit,
-	openCommandRuntime,
 	print,
 	type Run,
 	reply,
@@ -54,6 +53,7 @@ import {
 	SCOPES,
 	STORE,
 	scopeList,
+	withRuntime,
 } from "./commands.js";
 import {
 	cliActiveScope,
@@ -136,8 +136,7 @@ export async function findCommand(
 	io: CommandIo,
 ): Promise<string> {
 	const scopes = scopeList(input.scope ?? []);
-	const runtime = await openCommandRuntime(io, input.store);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
 		const kinds = input.kind ?? [];
 		const hits = search(
 			runtime.store,
@@ -154,9 +153,7 @@ export async function findCommand(
 		);
 		debug("Find answered", { event: "find", hits: hits.length });
 		return input.json ? print(hits) : hits.map(renderHit).join("\n");
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_findCommand
 
@@ -183,8 +180,7 @@ export async function openCommand(
 	},
 	io: CommandIo,
 ): Promise<string> {
-	const runtime = await openCommandRuntime(io, input.store);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
 		const address = parseAddress(input.target);
 		if (address === null)
 			throw new MemlensError(
@@ -210,9 +206,7 @@ export async function openCommand(
 					);
 		debug("Open answered", { event: "open", scope: answer.scope });
 		return input.json ? print(answer.value) : answer.text;
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_openCommand
 
@@ -274,8 +268,7 @@ export async function scopesCommand(
 	input: { json?: boolean; store?: string },
 	io: CommandIo,
 ): Promise<string> {
-	const runtime = await openCommandRuntime(io, input.store);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
 		const lines = scopeLines(runtime.store, runtime.scopes);
 		debug("Scopes listed", { event: "scopes", count: lines.length });
 		return input.json
@@ -283,9 +276,7 @@ export async function scopesCommand(
 			: lines
 					.map((line) => `${line.key}  ${line.notes}  ${line.lastSeen}`)
 					.join("\n");
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_scopesCommand
 
@@ -378,28 +369,30 @@ export async function sliceCommand(
 	const active = normalizeScopeKey(
 		input.scope ?? cliActiveScope(base, io.cwd),
 	) as ScopeKey;
-	const runtime = await openCommandRuntime(io, input.store, profile);
-	try {
-		const view = await readConsole(
-			runtime.store,
-			config,
-			active,
-			undefined,
-			null,
-			"session",
-		);
-		const text = view.text ?? "";
-		debug("Slice rendered", {
-			event: "slice",
-			profile,
-			scope: active,
-			chars: text.length,
-		});
-		return input.json
-			? print({ profile, scope: active, chars: text.length, text })
-			: text;
-	} finally {
-		await runtime.close();
-	}
+	return withRuntime(
+		io,
+		input.store,
+		async (runtime) => {
+			const view = await readConsole(
+				runtime.store,
+				config,
+				active,
+				undefined,
+				null,
+				"session",
+			);
+			const text = view.text ?? "";
+			debug("Slice rendered", {
+				event: "slice",
+				profile,
+				scope: active,
+				chars: text.length,
+			});
+			return input.json
+				? print({ profile, scope: active, chars: text.length, text })
+				: text;
+		},
+		profile,
+	);
 }
 // #endregion FUNC_sliceCommand

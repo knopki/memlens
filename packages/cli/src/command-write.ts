@@ -52,7 +52,6 @@ import {
 	KIND,
 	limit,
 	noteTime,
-	openCommandRuntime,
 	period,
 	print,
 	REASON,
@@ -62,6 +61,7 @@ import {
 	SCOPES,
 	STORE,
 	scopeList,
+	withRuntime,
 } from "./commands.js";
 import { cliActiveScope, profileLists, type Runtime } from "./runtime.js";
 
@@ -190,8 +190,7 @@ export async function noteCommand(
 	},
 	io: CommandIo,
 ): Promise<string> {
-	const runtime = await openCommandRuntime(io, input.store);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
 		const scope = normalizeScopeKey(
 			input.scope ?? cliActiveScope(runtime.base, io.cwd),
 		) as ScopeKey;
@@ -220,9 +219,7 @@ export async function noteCommand(
 		const pos = saved.value.pos;
 		debug("Note saved", { event: "note", scope, pos });
 		return `saved ${scope}#${pos} (${kind}) review ${reviewAt ?? "never"}`;
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_noteCommand
 
@@ -247,8 +244,7 @@ export async function forgetCommand(
 	input: { target: string; scope?: string; reason?: string; store?: string },
 	io: CommandIo,
 ): Promise<string> {
-	const runtime = await openCommandRuntime(io, input.store);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
 		const { scope, record } = resolveRowTarget(
 			runtime,
 			input.target,
@@ -257,9 +253,7 @@ export async function forgetCommand(
 		hide(runtime.store, record.id, input.reason ?? "cli forget");
 		debug("Record hidden", { event: "forget", scope, pos: record.pos });
 		return `hidden ${scope}#${record.pos}`;
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_forgetCommand
 
@@ -271,8 +265,7 @@ export async function restoreCommand(
 	input: { target: string; scope?: string; reason?: string; store?: string },
 	io: CommandIo,
 ): Promise<string> {
-	const runtime = await openCommandRuntime(io, input.store);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
 		const record = resolveTarget(
 			runtime.store,
 			input.scope ?? null,
@@ -291,9 +284,7 @@ export async function restoreCommand(
 			pos: record.pos,
 		});
 		return `restored ${record.scope}#${record.pos}`;
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_restoreCommand
 
@@ -316,8 +307,7 @@ export async function reviewCommand(
 	},
 	io: CommandIo,
 ): Promise<string> {
-	const runtime = await openCommandRuntime(io, input.store);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
 		if ((input.mark ?? []).length > 0) return reviewMark(runtime, input);
 		const scopes = scopeList(input.scope ?? []);
 		const due = dueRecords(
@@ -327,9 +317,7 @@ export async function reviewCommand(
 		).slice(0, input.limit);
 		debug("Review listed", { event: "review", due: due.length });
 		return input.json ? print(due) : due.map(renderDue).join("\n");
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_reviewCommand
 
@@ -374,8 +362,7 @@ export async function redactCommand(
 	},
 	io: CommandIo,
 ): Promise<string | CommandAnswer> {
-	const runtime = await openCommandRuntime(io, input.store);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
 		const { scope, record } = resolveRowTarget(
 			runtime,
 			input.target,
@@ -402,9 +389,7 @@ export async function redactCommand(
 		redact(runtime.store, record.id, input.reason ?? "cli redact");
 		debug("Record redacted", { event: "redact", scope, pos: record.pos });
 		return `redacted ${scope}#${record.pos}`;
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_redactCommand
 
@@ -430,8 +415,7 @@ export async function amendCommand(
 	},
 	io: CommandIo,
 ): Promise<string> {
-	const runtime = await openCommandRuntime(io, input.store);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
 		const { scope, record } = resolveRowTarget(
 			runtime,
 			input.target,
@@ -465,9 +449,7 @@ export async function amendCommand(
 			supersedes: supersedes.length,
 		});
 		return `amended ${scope}#${record.pos}`;
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_amendCommand
 
@@ -490,8 +472,7 @@ export async function moveCommand(
 	const destination = normalizeScopeKey(input.destination) as ScopeKey;
 	if (!validateScopeKey(source) || !validateScopeKey(destination))
 		throw new MemlensError("Data", "The scope key is not valid.");
-	const runtime = await openCommandRuntime(io, input.store);
-	try {
+	return withRuntime(io, input.store, async (runtime) => {
 		for (const scope of [source, destination]) {
 			if (!profileLists(runtime, scope))
 				throw new MemlensError(
@@ -505,9 +486,7 @@ export async function moveCommand(
 			`${dryRun ? "would move" : "moved"} ${result.moved} notes from ${source} to ${destination}`,
 			...result.skipped.map((pos) => `skipped cleared ${source}#${pos}`),
 		].join("\n");
-	} finally {
-		await runtime.close();
-	}
+	});
 }
 // #endregion FUNC_moveCommand
 

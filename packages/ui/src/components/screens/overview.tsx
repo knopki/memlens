@@ -10,8 +10,8 @@
  */
 
 import type { JSX } from "react";
+import type { ScreenProps } from "../../model/console.js";
 import { Button, Panel } from "../primitives.js";
-import type { ScreenProps } from "../screen-props.js";
 import { useConsole } from "../use-console.js";
 
 // #region COMPONENT_Overview
