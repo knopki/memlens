@@ -30,7 +30,7 @@ import {
 	readRound,
 } from "../store/build.js";
 import type { Store } from "../store/store.js";
-import { joinText, loadView } from "../store/view.js";
+import { joinText, loadView, nodeAt, nodeValid } from "../store/view.js";
 import { MemlensError } from "../types/errors.js";
 import type { ScopeKey } from "../types/primitives.js";
 import type { BuildInput } from "../types/tree.js";
@@ -499,12 +499,28 @@ function canonical(value: unknown): string {
 	);
 }
 
+// #region FUNC_builtRange
+/** @purpose Tell whether one range already holds a valid node, so a new answer for it is stale. */
+function builtRange(
+	store: Store,
+	scope: ScopeKey,
+	range: { level: number; start: number },
+): boolean {
+	return store.read((db) => {
+		const view = loadView(db, scope);
+		const node = nodeAt(view, range.level, range.start);
+		return node !== undefined && nodeValid(view, node);
+	});
+}
+// #endregion FUNC_builtRange
+
 // #region FUNC_applyAnswers
 /**
  * @purpose Turn the answers of one job into built nodes through one rule set for each host.
- * @invariants The store checks the exact input under the write lock. A changed input, and an input
- * outside `copied` when the caller gives it, counts as rejected with its address. An empty answer
- * gives a Data error. A dry run counts the nodes and writes nothing.
+ * @invariants The store checks the exact input under the write lock. A changed input, an input
+ * outside `copied` when the caller gives it, and a range that already holds a valid node count
+ * as rejected with its address. An empty answer gives a Data error. A dry run counts the nodes
+ * and writes nothing.
  */
 export function applyAnswers(
 	store: Store,
@@ -519,6 +535,7 @@ export function applyAnswers(
 		const current = buildInput(store, scope, answer.range);
 		if (
 			current === null ||
+			builtRange(store, scope, answer.range) ||
 			(copied !== null &&
 				!copied.some((value) => canonical(value) === canonical(current.input)))
 		) {
