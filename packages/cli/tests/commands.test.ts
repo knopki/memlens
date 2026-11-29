@@ -1372,6 +1372,42 @@ describe("@memlens/cli commands", () => {
 		expect(after.out).not.toContain("#0-1");
 	});
 
+	it("names a built range when one answer file applies twice", async () => {
+		const test = makeEnv();
+		for (const body of ["First", "Second"])
+			await run(
+				test,
+				"note",
+				`${body} ${"detail ".repeat(80)}`,
+				"--scope",
+				"project:acme/x",
+			);
+		await run(test, "compact", "--scope", "project:acme/x");
+		const answer = join(test.home, "answer.txt");
+		writeFileSync(answer, "#0-1: One line over both notes");
+		const first = await run(
+			test,
+			"compact",
+			"--answer",
+			answer,
+			"--scope",
+			"project:acme/x",
+		);
+		expect(first.out).toContain("built 1 nodes, rejected 0");
+		const second = await run(
+			test,
+			"compact",
+			"--answer",
+			answer,
+			"--scope",
+			"project:acme/x",
+		);
+		expect(second.code).toBe(0);
+		expect(second.out).toContain("rejected 1");
+		expect(second.out).toContain("no answer needed: #0-1");
+		expect(second.out).not.toContain("run memlens compact again");
+	});
+
 	it("plans one answer file with --dry-run and writes no node", async () => {
 		const test = makeEnv();
 		for (const body of ["First", "Second"])

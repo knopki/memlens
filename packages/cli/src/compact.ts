@@ -18,7 +18,7 @@
  */
 
 import { debuglog } from "node:util";
-import type { Answer, ScopeKey } from "@memlens/core";
+import type { Answer, AnswerReject, ScopeKey } from "@memlens/core";
 import {
 	applyAnswers,
 	MemlensError,
@@ -188,16 +188,38 @@ async function compactAnswer(
 			null,
 			dryRun,
 		);
-		const hint =
-			rejected.length > 0
-				? `\nrun memlens compact again for the rejected ranges: ${rejected.join(", ")}`
-				: "";
-		return `${dryRun ? "would build" : "built"} ${built} nodes, rejected ${rejected.length}${hint}`;
+		const hints = answerHints(rejected);
+		return `${dryRun ? "would build" : "built"} ${built} nodes, rejected ${rejected.length}${hints}`;
 	} finally {
 		await runtime.close();
 	}
 }
 // #endregion FUNC_compactAnswer
+
+// #region FUNC_answerHints
+/**
+ * @purpose Name each rejected range with the action the user takes next, so a hint fits its cause.
+ * @invariants A stale range asks for one new job. A built range needs no answer.
+ */
+function answerHints(rejected: readonly AnswerReject[]): string {
+	const stale = rejected
+		.filter((item) => item.reason === "stale")
+		.map((item) => item.addr);
+	const built = rejected
+		.filter((item) => item.reason === "built")
+		.map((item) => item.addr);
+	const hints: string[] = [];
+	if (stale.length)
+		hints.push(
+			`run memlens compact again for the rejected ranges: ${stale.join(", ")}`,
+		);
+	if (built.length)
+		hints.push(
+			`ranges that already hold a node, no answer needed: ${built.join(", ")}`,
+		);
+	return hints.length ? `\n${hints.join("\n")}` : "";
+}
+// #endregion FUNC_answerHints
 
 // #region FUNC_parseAnswerFile
 /** Read one answer file and check the form of each line. */
