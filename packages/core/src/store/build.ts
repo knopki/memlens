@@ -13,6 +13,7 @@ import { due } from "../domain/tree.js";
 import type { ScopeKey } from "../types/primitives.js";
 import type { BuildChild, BuildInput, Range } from "../types/tree.js";
 import type { Store } from "./store.js";
+import type { NoteState } from "./types.js";
 import {
 	candidatesOf,
 	joinText,
@@ -78,6 +79,33 @@ function half(view: View, level: number, start: number): Half {
 		: null;
 }
 // #endregion FUNC_half
+
+// #region FUNC_keyAt
+/** @purpose Give the current validity key of one child row, so a publish needs no view load. */
+function keyAt(
+	db: DatabaseSync,
+	scope: ScopeKey,
+	level: number,
+	start: number,
+): string | null {
+	if (level === 0) {
+		const row = db
+			.prepare(
+				"SELECT v_content, state FROM notes WHERE scope = ? AND pos = ? AND state = 'live'",
+			)
+			.get(scope, start);
+		return row === undefined
+			? null
+			: leafKeyOf(String(row.v_content), String(row.state) as NoteState);
+	}
+	const row = db
+		.prepare(
+			"SELECT built_v FROM nodes WHERE scope = ? AND level = ? AND start = ?",
+		)
+		.get(scope, level, start);
+	return row === undefined ? null : String(row.built_v);
+}
+// #endregion FUNC_keyAt
 
 // #region FUNC_snapshot
 /** @purpose Capture the current children and the live dates of the range and of each half. */
@@ -224,9 +252,11 @@ export function publishNode(
 	| { readonly ok: true; readonly version: string }
 	| { readonly ok: false; readonly reason: "input_changed" } {
 	const result = store.publish((tx) => {
-		const current = snapshot(loadView(tx.db, scope), level, start);
-		if (!current || current.aKey !== read.aKey || current.bKey !== read.bKey)
-			return false;
+		if (level < 1) return false;
+		const half = level - 1;
+		const width = 2 ** half;
+		if (keyAt(tx.db, scope, half, start) !== read.aKey) return false;
+		if (keyAt(tx.db, scope, half, start + width) !== read.bKey) return false;
 		insertNode(
 			tx.db,
 			scope,
@@ -235,8 +265,8 @@ export function publishNode(
 			summary,
 			read,
 			tx.version,
-			current.aKey,
-			current.bKey,
+			read.aKey,
+			read.bKey,
 		);
 		return true;
 	});

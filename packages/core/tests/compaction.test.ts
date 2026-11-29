@@ -8,7 +8,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import {
 	applyAnswers,
 	compactionPass,
@@ -559,6 +559,37 @@ describe("compactionPass", () => {
 		expect(result).toMatchObject({ built: 25, calls: 1, failed: 0 });
 		expect(calls).toHaveLength(1);
 		expect(calls[0]?.match(/<input id=/g)).toHaveLength(25);
+	});
+	it("loads one view per pass, whatever the batch", async () => {
+		const store = open();
+		for (let i = 0; i < 64; i++)
+			add(store, `${"long body ".repeat(40)}${i}`, i);
+		const db = store.handle();
+		const index = "SELECT pos, state, ts, v_content FROM notes WHERE scope = ?";
+		const original = db.prepare.bind(db);
+		let loads = 0;
+		vi.spyOn(db, "prepare").mockImplementation(((text: string) => {
+			const statement = original(text);
+			if (!text.startsWith(index)) return statement;
+			return {
+				all: (...args: unknown[]) => {
+					loads += 1;
+					return statement.all(...args);
+				},
+			} as unknown as ReturnType<typeof db.prepare>;
+		}) as typeof db.prepare);
+		const result = await compactionPass(
+			store,
+			"p:x",
+			async (_system, task) =>
+				[...task.matchAll(/<input id="(#\d+-\d+)">/g)]
+					.map((match) => `${match[1]}: summary`)
+					.join("\n"),
+			{ batch: 8 },
+		);
+		vi.restoreAllMocks();
+		expect(result).toMatchObject({ built: 8, calls: 1 });
+		expect(loads).toBe(1);
 	});
 	it("rejects invalid batch sizes", async () => {
 		const store = open();
