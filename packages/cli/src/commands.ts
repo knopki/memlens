@@ -257,8 +257,8 @@ export function scopeList(raw: readonly string[]): ScopeKey[] {
 
 // #region FUNC_checkedScope
 /**
- * @purpose Read one scope key and keep only a scope that the profile lists, so each command shares
- *   one visibility rule.
+ * @purpose Read one scope key and keep only a scope that the profile lists, so each write command
+ *   shares one refusal rule. The read commands gate no scope.
  */
 export function checkedScope(runtime: Runtime, raw: string): ScopeKey {
 	const scope = normalizeScopeKey(raw) as ScopeKey;
