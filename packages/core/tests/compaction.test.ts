@@ -760,6 +760,27 @@ describe("job", () => {
 		expect(job.inputs).toEqual([]);
 		expect(job).toMatchObject({ published: 3, joined: 3, found: 2, job: "" });
 	});
+	it("rejects a second answer for a range that holds a valid node", () => {
+		const store = open();
+		addLong(store, 0);
+		addLong(store, 1);
+		const job = prepareJob(store, "p:x");
+		const answers = parseAnswerText("#0-1: short summary");
+		expect(applyAnswers(store, "p:x", answers, job.inputs)).toEqual({
+			built: 1,
+			rejected: [],
+		});
+		// A repeated answer for the built range is stale, whatever text it holds.
+		const again = parseAnswerText("#0-1: REWRITTEN");
+		expect(applyAnswers(store, "p:x", again, null)).toEqual({
+			built: 0,
+			rejected: ["#0-1"],
+		});
+		expect(applyAnswers(store, "p:x", again, job.inputs)).toEqual({
+			built: 0,
+			rejected: ["#0-1"],
+		});
+	});
 	it("rejects an answer whose input changed after the job", () => {
 		const store = open();
 		for (let i = 0; i < 4; i++) addLong(store, i);
