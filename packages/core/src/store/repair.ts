@@ -6,7 +6,7 @@
  *        NOT: the note rows, the schema, or the clock.
  * @invariants The scan runs in one read transaction. The fixes run in one publish call.
  * @invariants A clean store returns no action. The check changes no row of a clean store.
- * @dependencies USES API: node:sqlite
+ * @dependencies USES API: node:sqlite, the view of each scope
  * @keywords repair, check, node, validity, fts, drift, journal, prune, retention
  * #endregion moduleContract
  */
@@ -14,10 +14,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import { debuglog } from "node:util";
 import type { ScopeKey } from "../types/primitives.js";
-import { liveInStore, validNode, widthOf } from "./nodes.js";
-import { nodeFromRow } from "./rows.js";
 import type { Store } from "./store.js";
 import type { Node } from "./types.js";
+import { loadView, nodeValid, notesInRange } from "./view.js";
 
 const debug = debuglog("memlens:repair");
 
@@ -151,6 +150,11 @@ function plannedActions(plan: Plan): readonly string[] {
 }
 // #endregion FUNC_plannedActions
 
+// #region FUNC_scan
+/**
+ * @purpose Read one snapshot of each damaged kind, so the fixes and the dry run agree.
+ * @invariants Each node row goes through the view of its scope, so the scan reads each table once per scope.
+ */
 function scan(db: DatabaseSync, cutoff: string, max: number): Plan {
 	const problems = quickCheck(db);
 	const indexed = count(db, "SELECT count(*) AS c FROM fts_docsize");
@@ -160,21 +164,20 @@ function scan(db: DatabaseSync, cutoff: string, max: number): Plan {
 	);
 	const invalid: NodeKey[] = [];
 	const empty: NodeKey[] = [];
-	const rows = db
-		.prepare(
-			"SELECT scope, level, start, summary, ts_from, ts_to, built_v, a_key, b_key FROM nodes",
-		)
-		.all();
-	for (const row of rows) {
-		const node = nodeFromRow(row);
-		if (!validNode(db, node)) {
-			invalid.push(keyOf(node));
-			continue;
+	const scopes = db
+		.prepare("SELECT DISTINCT scope FROM nodes")
+		.all()
+		.map((row) => String(row.scope) as ScopeKey);
+	for (const scope of scopes) {
+		const view = loadView(db, scope);
+		for (const node of view.nodes) {
+			if (!nodeValid(view, node)) {
+				invalid.push(keyOf(node));
+				continue;
+			}
+			if (!notesInRange(view, node.start, node.start + 2 ** node.level).length)
+				empty.push(keyOf(node));
 		}
-		if (
-			!liveInStore(db, node.scope, node.start, node.start + widthOf(node.level))
-		)
-			empty.push(keyOf(node));
 	}
 	const journal = journalPlan(db, cutoff, max);
 	debug("Scan done", {
@@ -188,6 +191,7 @@ function scan(db: DatabaseSync, cutoff: string, max: number): Plan {
 	});
 	return { problems, indexed, live, invalid, empty, journal };
 }
+// #endregion FUNC_scan
 
 // #region FUNC_quickCheck
 /**

@@ -14,9 +14,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { afterAll, describe, it } from "vitest";
-import { deleteCovering, leafKeyOf, validNode } from "../src/store/nodes.js";
+import { deleteCovering } from "../src/store/nodes.js";
 import { openDatabase } from "../src/store/schema.js";
 import { insertSlot, nextSlot } from "../src/store/slots.js";
+import { loadView, nodeValid } from "../src/store/view.js";
 
 const dirs: string[] = [];
 afterAll(() => {
@@ -111,11 +112,9 @@ describe("node validity", () => {
 		const { db } = store();
 		add(db, "a", "2026-01-01T00:00:00.000Z", "v1");
 		add(db, "b", "2026-01-02T00:00:00.000Z", "v2");
-		const aKey = leafKeyOf(db, "p:x", 0);
-		const bKey = leafKeyOf(db, "p:x", 1);
 		db.prepare(
-			"INSERT INTO nodes (scope, level, start, summary, ts_from, ts_to, built_v, a_key, b_key) VALUES ('p:x', 1, 0, 's', '2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z', 'vb', ?, ?)",
-		).run(aKey, bKey);
+			"INSERT INTO nodes (scope, level, start, summary, ts_from, ts_to, built_v, a_key, b_key) VALUES ('p:x', 1, 0, 's', '2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z', 'vb', 'v1|live', 'v2|live')",
+		).run();
 		const node = {
 			scope: "p:x",
 			level: 1,
@@ -124,21 +123,20 @@ describe("node validity", () => {
 			ts_from: "",
 			ts_to: "",
 			built_v: "vb",
-			a_key: aKey,
-			b_key: bKey,
+			a_key: "v1|live",
+			b_key: "v2|live",
 		};
-		assert.ok(validNode(db, node));
+		assert.ok(nodeValid(loadView(db, "p:x"), node));
 		db.prepare("UPDATE notes SET v_content = 'v1b' WHERE id = 'a'").run();
-		assert.ok(!validNode(db, node));
+		assert.ok(!nodeValid(loadView(db, "p:x"), node));
 	});
 
 	it("rejects a node when a live note enters a null half", () => {
 		const { db } = store();
 		add(db, "a", "2026-01-01T00:00:00.000Z", "v1");
-		const aKey = leafKeyOf(db, "p:x", 0);
 		db.prepare(
-			"INSERT INTO nodes (scope, level, start, summary, ts_from, ts_to, built_v, a_key, b_key) VALUES ('p:x', 2, 0, 's', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'vb', ?, NULL)",
-		).run(aKey);
+			"INSERT INTO nodes (scope, level, start, summary, ts_from, ts_to, built_v, a_key, b_key) VALUES ('p:x', 2, 0, 's', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'vb', 'v1|live', NULL)",
+		).run();
 		const node = {
 			scope: "p:x",
 			level: 2,
@@ -147,13 +145,13 @@ describe("node validity", () => {
 			ts_from: "",
 			ts_to: "",
 			built_v: "vb",
-			a_key: aKey,
+			a_key: "v1|live",
 			b_key: null,
 		};
 		// The null half covers slots 2 and 3. A live note at slot 3 invalidates it.
 		add(db, "z", "2026-05-01T00:00:00.000Z", "v9");
 		db.prepare("UPDATE notes SET pos = 3 WHERE id = 'z'").run();
-		assert.ok(!validNode(db, node));
+		assert.ok(!nodeValid(loadView(db, "p:x"), node));
 		assert.equal(deleteCovering(db, "p:x", 3), 1);
 	});
 });
