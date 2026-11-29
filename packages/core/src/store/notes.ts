@@ -319,10 +319,13 @@ export function amendTx(tx: Tx, input: AmendInput): Note {
 	const now = new Date().toISOString();
 	const scope: ScopeKey =
 		input.scope === undefined ? old.scope : checkedScope(input.scope);
+	const parsedTs = input.ts === undefined ? undefined : Date.parse(input.ts);
+	if (parsedTs !== undefined && Number.isNaN(parsedTs))
+		throw new MemlensError("Data", "The time must be an ISO 8601 time.");
 	const ts =
-		input.ts === undefined || Date.parse(input.ts) === Date.parse(old.ts)
+		parsedTs === undefined || parsedTs === Date.parse(old.ts)
 			? old.ts
-			: input.ts;
+			: new Date(parsedTs).toISOString();
 	const refs = input.refs === undefined ? old.refs : JSON.stringify(input.refs);
 	const explicitLongform = Object.hasOwn(input, "longform")
 		? (input.longform ?? null)

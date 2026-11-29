@@ -439,6 +439,38 @@ describe("amend metadata", () => {
 		assert.equal(row(store, id).pos, pos);
 	});
 
+	it("refuses a malformed time and changes no row", () => {
+		const { store } = fresh();
+		const id = idOf(
+			note(store, {
+				...BASE,
+				body: "One fact.",
+				ts: "2026-01-01T09:30:00.000Z",
+			}),
+		);
+		const before = row(store, id);
+		const revision = store.rev();
+		assert.throws(() => amend(store, { id, ts: "not a time" }), {
+			code: "Data",
+			message: "The time must be an ISO 8601 time.",
+		});
+		assert.deepEqual(row(store, id), before);
+		assert.equal(store.rev(), revision);
+	});
+
+	it("stores the normalized text of a new time that another form gives", () => {
+		const { store } = fresh();
+		const id = idOf(
+			note(store, {
+				...BASE,
+				body: "One fact.",
+				ts: "2026-01-01T09:30:00.000Z",
+			}),
+		);
+		amend(store, { id, ts: "2026-01-02T12:30:00.000+03:00" });
+		assert.equal(row(store, id).ts, "2026-01-02T09:30:00.000Z");
+	});
+
 	it("changes the links of a note, and an absent field keeps them", () => {
 		const { store } = fresh();
 		const id = idOf(
