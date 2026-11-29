@@ -926,6 +926,30 @@ describe("@memlens/cli commands", () => {
 		});
 	});
 
+	it("opens a note outside the profile scope list", async () => {
+		const plain = makeEnv();
+		const dir = join(plain.home, "store");
+		await run(
+			plain,
+			"note",
+			"Outside fact",
+			"--scope",
+			"user:other",
+			"--store",
+			dir,
+		);
+		const restricted = makeEnv(WORK_CONFIG);
+		const opened = await run(
+			restricted,
+			"open",
+			"user:other#0",
+			"--store",
+			dir,
+		);
+		expect(opened.code).toBe(0);
+		expect(opened.out).toContain("Outside fact");
+	});
+
 	it("restores with the flag --scope and the default reason", async () => {
 		const test = makeEnv();
 		await run(test, "note", "Muted fact", "--scope", "project:acme/x");

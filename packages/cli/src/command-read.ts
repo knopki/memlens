@@ -8,6 +8,8 @@
  * @scope
  *  - The commands find, open, scopes, scope, and slice.
  *  - NOT: the store rules, the argument parse, and the exit code mapping.
+ *  - The reads gate no scope by the profile. The write commands refuse a scope that the profile
+ *    does not list.
  * @dependencies USES API: @memlens/core, commander; READS: the store directory
  * @keywords find, open, scopes, scope, slice, read, cli
  * #endregion moduleContract
@@ -40,7 +42,6 @@ import {
 import type { Command } from "commander";
 import {
 	type CommandIo,
-	checkedScope,
 	command,
 	day,
 	JSON_FLAG,
@@ -168,7 +169,7 @@ function renderHit(hit: IndexHit): string {
  * @purpose Show one note with its document, or the children of one range, so a user reads the
  *   content behind one line.
  * @invariants The flag --no-longform omits the document text. The default mode gives the whole
- *   longform.
+ *   longform. The command gates no scope by the profile.
  */
 export async function openCommand(
 	input: {
@@ -200,7 +201,7 @@ export async function openCommand(
 							runtime.store,
 							input.scope ?? null,
 							input.target,
-							(scope) => checkedScope(runtime, scope),
+							(scope) => normalizeScopeKey(scope) as ScopeKey,
 						),
 						!input.longform,
 					);
@@ -238,7 +239,7 @@ function openRangeAddress(
 			"Usage",
 			"The target needs a scope in the address or in --scope.",
 		);
-	const scope = checkedScope(runtime, scopeText);
+	const scope = normalizeScopeKey(scopeText) as ScopeKey;
 	const children = openRange(
 		scope,
 		loadRangeView(runtime.store, scope),
