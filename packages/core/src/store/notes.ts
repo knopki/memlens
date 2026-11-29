@@ -17,7 +17,7 @@ import { debuglog } from "node:util";
 import { ulid } from "../domain/ulid.js";
 import { MemlensError } from "../types/errors.js";
 import type { NoteKind, ScopeKey, Ulid } from "../types/primitives.js";
-import { deleteCovering } from "./nodes.js";
+import { deleteCovering, deleteRange } from "./nodes.js";
 import {
 	checkedReason,
 	checkedScope,
@@ -353,6 +353,8 @@ export function amendWithSupersedes(
  * @invariants A cleared row stays at its source address. Every other state keeps its content and identity.
  * @invariants Each moved row takes the transaction version and one journal entry with op move.
  * @invariants Equal scopes and an empty source change no row. A dry run reads one snapshot only.
+ * @invariants The destination slots equal the slots of one insert per row in key order. The write
+ *   shifts the destination tail in one pass.
  * @returns The moved count and the original positions of the cleared rows.
  */
 export function move(
@@ -371,40 +373,78 @@ export function move(
 			)
 			.all(src);
 		const skipped: number[] = [];
-		let moved = 0;
-		const now = new Date().toISOString();
+		const moving: { id: string; ts: string; from: number }[] = [];
 		for (const row of rows) {
-			if (Number(row.cleared) === 1) {
-				skipped.push(Number(row.pos));
-				continue;
-			}
-			if (tx !== undefined) {
-				const id = String(row.id);
-				const pos = insertSlot(db, dst, String(row.ts), id);
-				deleteCovering(db, src, Number(row.pos));
-				db.prepare(
-					"UPDATE notes SET scope = ?, pos = ?, modified_at = ?, v = ?, v_content = ? WHERE id = ?",
-				).run(dst, pos, now, tx.version, tx.version, id);
-				deleteShifted(db, dst, pos);
-				tx.journal("move", id, dst);
-			}
-			moved++;
+			if (Number(row.cleared) === 1) skipped.push(Number(row.pos));
+			else
+				moving.push({
+					id: String(row.id),
+					ts: String(row.ts),
+					from: Number(row.pos),
+				});
 		}
+		if (tx !== undefined && moving.length > 0)
+			writeMove(db, tx, src, dst, moving);
 		debug("Scope move", {
 			event: "move",
 			source: src,
 			destination: dst,
-			moved,
+			moved: moving.length,
 			skipped: skipped.length,
 			dryRun: tx === undefined,
 		});
-		return { moved, skipped };
+		return { moved: moving.length, skipped };
 	};
 	return options.dryRun === true
 		? store.read((db) => run(db))
 		: store.publish((tx) => run(tx.db, tx)).value;
 }
 // #endregion FUNC_move
+
+// #region FUNC_writeMove
+/**
+ * @purpose Give each moved row its destination slot from one replay of the slot model, so the
+ *  write holds no tail shift per row.
+ * @requires The list holds each moved row in key order, and at least one row.
+ * @invariants The replay gives each slot that one insert per row gives.
+ * @invariants The vacate statements free each shifted destination slot before the first write, so
+ *  no pair of slots clashes.
+ * @invariants One range delete covers each destination slot that the move changed.
+ */
+function writeMove(
+	db: DatabaseSync,
+	tx: Tx,
+	src: ScopeKey,
+	dst: ScopeKey,
+	moving: readonly {
+		readonly id: string;
+		readonly ts: string;
+		readonly from: number;
+	}[],
+): void {
+	const model = ScopeSlots.read(db, dst);
+	const placed = moving.map((row) => ({
+		...row,
+		pos: model.openSlot(row.ts, row.id),
+	}));
+	const shifted = model.shifted();
+	const vacate = db.prepare("UPDATE notes SET pos = -pos - 1 WHERE id = ?");
+	const movePos = db.prepare("UPDATE notes SET pos = ? WHERE id = ?");
+	const write = db.prepare(
+		"UPDATE notes SET scope = ?, pos = ?, modified_at = ?, v = ?, v_content = ? WHERE id = ?",
+	);
+	const now = new Date().toISOString();
+	for (const shift of shifted) vacate.run(shift.id);
+	for (const row of placed) {
+		deleteCovering(db, src, row.from);
+		write.run(dst, row.pos, now, tx.version, tx.version, row.id);
+		tx.journal("move", row.id, dst);
+	}
+	for (const shift of shifted) movePos.run(shift.pos, shift.id);
+	const from = placed.reduce((low, row) => Math.min(low, row.pos), Infinity);
+	deleteRange(db, dst, from, model.maxPos() + 1);
+}
+// #endregion FUNC_writeMove
 
 // #region FUNC_hide
 /**

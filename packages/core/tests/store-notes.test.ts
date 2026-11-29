@@ -1249,6 +1249,32 @@ describe("move", () => {
 		assert.deepEqual(order(store, dst), [idOf(january), idOf(february)]);
 		assert.deepEqual(slots(store, dst), [1, 2]);
 	});
+
+	it("shifts each destination row that a moved key passes in one pass", () => {
+		const { store } = fresh();
+		const db = store.handle();
+		const ids: string[] = [];
+		for (const [index, month] of ["01", "02", "03", "04", "05", "06"].entries())
+			ids.push(
+				idOf(
+					note(store, {
+						...BASE,
+						scope: index % 2 === 0 ? src : dst,
+						body: `A fact of month ${month}.`,
+						ts: `2026-${month}-01T00:00:00.000Z`,
+					}),
+				),
+			);
+		addNode(db, "A summary of the source.", src, 0);
+		addNode(db, "A summary of the destination.", dst, 0);
+		addNode(db, "A summary of the destination tail.", dst, 2);
+		assert.deepEqual(slots(store, dst), [0, 1, 2]);
+		assert.equal(move(store, src, dst).moved, 3);
+		assert.deepEqual(order(store, dst), ids);
+		assert.deepEqual(slots(store, dst), [0, 1, 2, 3, 4, 5]);
+		assert.equal(count(store, "SELECT count(*) AS c FROM nodes"), 0);
+		assert.deepEqual(check(store), []);
+	});
 });
 // #endregion FUNC_test_move
 
