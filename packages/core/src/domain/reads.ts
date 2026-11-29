@@ -25,9 +25,10 @@ import {
 	type View,
 } from "../store/view.js";
 import type { IsoTime, NoteKind, ScopeKey } from "../types/primitives.js";
+import type { Range } from "../types/tree.js";
 import { renderAddress } from "./address-form.js";
 import { dayOf } from "./day.js";
-import { cutAtWord, LINE_LIMIT, noteText } from "./tree.js";
+import { alignedRangeOf, cutAtWord, LINE_LIMIT, noteText } from "./tree.js";
 
 const debug = debuglog("memlens:reads");
 
@@ -149,11 +150,9 @@ export function openRange(
 	start: number,
 	end: number,
 ): OpenChildren {
-	const span = end - start + 1;
-	const level = Math.max(1, Math.ceil(Math.log2(span)));
-	if (span !== 2 ** level || start % 2 ** level !== 0)
-		return unalignedChildren(scope, view, start, end);
-	const children = halfChildren(scope, view, start, level);
+	const range = alignedRangeOf(start, end);
+	if (range === null) return unalignedChildren(scope, view, start, end);
+	const children = halfChildren(scope, view, range);
 	debug("Range opened", {
 		event: "open_range",
 		start,
@@ -210,9 +209,9 @@ function notesText(notes: readonly Note[], limit: number): string {
 function halfChildren(
 	scope: ScopeKey,
 	view: View,
-	start: number,
-	level: number,
+	range: Range,
 ): readonly OpenLine[] {
+	const { start, level } = range;
 	const children: OpenLine[] = [];
 	for (const half of [
 		{ start, level: level - 1 },
@@ -427,8 +426,9 @@ function reviewList(
 
 // #region FUNC_loadRangeView
 /**
- * @purpose Read the rows of one scope for an open of a range.
- * @invariants The view holds each note row and each node row of the scope.
+ * @purpose Read the view of one scope for an open of a range.
+ * @invariants The view loads each note row and each node row of the scope on the first read of a row.
+ * The caller keeps its read open until the last accessor.
  */
 export function loadRangeView(store: Store, scope: ScopeKey): View {
 	return loadView(store.handle(), scope);

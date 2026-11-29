@@ -196,7 +196,6 @@ export {
 	journalRows,
 	liveCounts,
 	newestScope,
-	nodesOf,
 	scopeNotes,
 } from "./store/reads.js";
 export { check } from "./store/repair.js";

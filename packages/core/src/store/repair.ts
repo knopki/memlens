@@ -16,7 +16,7 @@ import { debuglog } from "node:util";
 import type { ScopeKey } from "../types/primitives.js";
 import type { Store } from "./store.js";
 import type { Node } from "./types.js";
-import { loadView, nodeValid, notesInRange } from "./view.js";
+import { liveIn, loadView, nodeValid } from "./view.js";
 
 const debug = debuglog("memlens:repair");
 
@@ -175,7 +175,7 @@ function scan(db: DatabaseSync, cutoff: string, max: number): Plan {
 				invalid.push(keyOf(node));
 				continue;
 			}
-			if (!notesInRange(view, node.start, node.start + 2 ** node.level).length)
+			if (!liveIn(view, node.start, node.start + 2 ** node.level))
 				empty.push(keyOf(node));
 		}
 	}

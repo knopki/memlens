@@ -21,7 +21,6 @@
  */
 
 import { debuglog } from "node:util";
-import { ConsoleReader } from "../store/console.js";
 import {
 	amendTx,
 	hide,
@@ -40,6 +39,7 @@ import { supersedesOf } from "../store/reads.js";
 import { search } from "../store/search.js";
 import type { Store } from "../store/store.js";
 import type { IndexHit, Note, NoteState, Proposal } from "../store/types.js";
+import { lineOf, loadView, textOfLine } from "../store/view.js";
 import { MemlensError } from "../types/errors.js";
 import type { NoteKind, ScopeKey } from "../types/primitives.js";
 import { NOTE_KINDS } from "../types/primitives.js";
@@ -54,10 +54,17 @@ import {
 	readConsole,
 	readConsoleCatalog,
 } from "./console.js";
-import { type OpenChildren, type OpenEntry, openNote } from "./reads.js";
+import { dateSpan } from "./date-span.js";
+import {
+	type OpenChildren,
+	type OpenEntry,
+	openNote,
+	openRange,
+} from "./reads.js";
 import { isCatalogKey, validateScopeKey } from "./scope.js";
 import { resolveTarget } from "./target.js";
 import { addDaysAtTime, nowIso, parseNoteTime } from "./time.js";
+import { alignedRangeOf } from "./tree.js";
 
 const debug = debuglog("memlens:console");
 
@@ -540,14 +547,24 @@ export function consoleOpen(
 		if (!address)
 			throw new MemlensError("Usage", "The target must be an address.");
 		const key = allowedScope(host, address.scope ?? scope);
-		if (address.kind === "range" || address.kind === "scoped-range")
+		if (address.kind === "range" || address.kind === "scoped-range") {
+			const view = loadView(host.store.handle(), key);
+			const { children } = openRange(key, view, address.start, address.end);
+			const range = alignedRangeOf(address.start, address.end);
+			const selected = range === null ? null : lineOf(view, range);
+			const first = children[0];
+			const last = children.at(-1);
 			return {
 				kind: "children",
-				...new ConsoleReader(host.store.handle(), key).children(
-					address.start,
-					address.end,
-				),
+				children,
+				text:
+					selected === null
+						? dateSpan(first?.ts_from ?? "", last?.ts_to ?? "")
+						: selected.kind === "record"
+							? selected.body
+							: textOfLine(selected) || dateSpan(selected.from, selected.to),
 			};
+		}
 		const row = targetRecord(host, scope, text(fields, "target"));
 		const offset = Number(text(fields, "offset") || "0");
 		if (!Number.isInteger(offset) || offset < 0)
