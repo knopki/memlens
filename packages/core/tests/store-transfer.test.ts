@@ -372,6 +372,35 @@ describe("file validation", () => {
 });
 // #endregion FUNC_test_validation
 
+// #region FUNC_test_localRow
+/**
+ * @purpose Prove that an import refuses a damaged local refs cell. A read gives an empty list for the same cell.
+ * @invariants The refusal comes before the first write, so the store keeps each row.
+ */
+describe("the local row of one merge", () => {
+	it("refuses a damaged local refs cell before any write", () => {
+		const store = makeStore();
+		addNote(store.handle(), {
+			id: "n1",
+			ts: "2026-01-01T00:00:00.000Z",
+			body: "alpha",
+			v: version(1),
+		});
+		const file = exportLines(store);
+		store
+			.handle()
+			.prepare("UPDATE notes SET refs = ? WHERE id = ?")
+			.run("{", "n1");
+		const before = dump(store);
+		assert.throws(
+			() => importLines(store, file),
+			/A note row holds invalid refs\./,
+		);
+		assert.deepEqual(dump(store), before);
+	});
+});
+// #endregion FUNC_test_localRow
+
 // #region FUNC_test_clock
 /**
  * @purpose Prove that a local write after an import outranks each imported version.

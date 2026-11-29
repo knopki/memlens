@@ -16,14 +16,17 @@ import { normalizeScopeKey, validateScopeKey } from "../domain/scope.js";
 import { MemlensError } from "../types/errors.js";
 import type { NoteKind, ScopeKey } from "../types/primitives.js";
 import { deleteRange } from "./nodes.js";
-import { parseRefs } from "./rows.js";
+import { NOTE_COLUMNS, noteFromRow } from "./rows.js";
 import { nextSlot } from "./slots.js";
 import type { Note, NoteState } from "./types.js";
 
 const debug = debuglog("memlens:notes");
 
-/** The columns of one note row, in the shape of the table. */
-export interface RawNote {
+/**
+ * The columns of one note row, in the shape of the table.
+ * A type alias and not an interface, so that a row also reads as Record<string, unknown>.
+ */
+export type RawNote = {
 	readonly n: number;
 	readonly id: string;
 	readonly scope: ScopeKey;
@@ -46,7 +49,7 @@ export interface RawNote {
 	readonly v: string;
 	readonly v_content: string;
 	readonly v_review: string | null;
-}
+};
 
 /** The fields of the index row, with the lifecycle flags that guard a delete. */
 export interface FtsRow {
@@ -56,8 +59,7 @@ export interface FtsRow {
 	readonly cleared: number;
 }
 
-const COLUMNS =
-	"n, id, scope, pos, state, cleared, kind, body, longform, refs, superseded_by, ts, created_at, modified_at, review_at, reviewed_at, session, turn, preset, v, v_content, v_review";
+const COLUMNS = `n, ${NOTE_COLUMNS}`;
 
 const SELECT_ROW = `SELECT ${COLUMNS} FROM notes WHERE id = ?`;
 
@@ -109,38 +111,6 @@ export function deleteShifted(
 }
 // #endregion FUNC_deleteShifted
 
-// #region FUNC_toNote
-/**
- * @purpose Turn one note row into the public note shape.
- * @invariants The refs text becomes an array of strings. A broken text gives an empty array.
- */
-export function toNote(row: RawNote): Note {
-	return {
-		id: row.id,
-		scope: row.scope as ScopeKey,
-		pos: row.pos,
-		state: row.state,
-		cleared: row.cleared === 1,
-		kind: row.kind,
-		body: row.body,
-		longform: row.longform,
-		refs: parseRefs(row.refs),
-		superseded_by: row.superseded_by,
-		ts: row.ts,
-		created_at: row.created_at,
-		modified_at: row.modified_at,
-		review_at: row.review_at,
-		reviewed_at: row.reviewed_at,
-		session: row.session,
-		turn: row.turn,
-		preset: row.preset,
-		v: row.v,
-		v_content: row.v_content,
-		v_review: row.v_review,
-	};
-}
-// #endregion FUNC_toNote
-
 // #region FUNC_rowById
 /** @purpose Read one row by its id, or undefined when the store holds no such row. */
 export function rowById(db: DatabaseSync, id: string): RawNote | undefined {
@@ -162,7 +132,7 @@ export function requireRow(db: DatabaseSync, id: string): RawNote {
 // #region FUNC_requireNote
 /** @purpose Read one note by its id, or refuse the call when the row is absent. */
 export function requireNote(db: DatabaseSync, id: string): Note {
-	return toNote(requireRow(db, id));
+	return noteFromRow(requireRow(db, id));
 }
 // #endregion FUNC_requireNote
 
