@@ -82,70 +82,69 @@ export function check(
 	const max = opts.journalMax ?? JOURNAL_MAX;
 	const cutoff = new Date(Date.now() - days * DAY_MS).toISOString();
 	const plan = store.read((db) => scan(db, cutoff, max));
-	const drift = plan.indexed !== plan.live;
 	const findings = plan.problems.map(
 		(text) => `quick_check found an error: ${text}`,
 	);
-	if (
-		!drift &&
-		plan.invalid.length === 0 &&
-		plan.empty.length === 0 &&
-		plan.journal === 0
-	) {
+	const actions = plannedActions(plan, plan.indexed !== plan.live, cutoff, max);
+	if (actions.length === 0) {
 		debug("Check clean", { event: "check", actions: 0 });
 		return findings;
 	}
 	if (opts.dryRun) {
-		const actions = plannedActions(plan);
 		debug("Check dry run", { event: "check", actions: actions.length });
-		return [...findings, ...actions];
+		return [...findings, ...actions.map((action) => action.text)];
 	}
-	const actions = store.publish((tx) => {
-		const applied: string[] = [];
-		if (drift) {
-			rebuildIndex(tx.db);
-			applied.push(
-				`repair fts index (${plan.indexed} indexed, ${plan.live} live)`,
-			);
+	const applied = store.publish((tx) => {
+		for (const action of actions) {
+			action.apply(tx.db);
+			debug("Repair action", { event: "action", action: action.text });
 		}
-		if (plan.invalid.length > 0) {
-			deleteNodes(tx.db, plan.invalid);
-			applied.push(`delete ${plan.invalid.length} invalid node rows`);
-		}
-		if (plan.empty.length > 0) {
-			deleteNodes(tx.db, plan.empty);
-			applied.push(`delete ${plan.empty.length} empty node rows`);
-		}
-		if (plan.journal > 0) {
-			const pruned = pruneJournal(tx.db, cutoff, max);
-			if (pruned > 0) applied.push(`prune ${pruned} journal rows`);
-		}
-		for (const action of applied)
-			debug("Repair action", { event: "action", action });
-		return applied;
+		return actions.map((action) => action.text);
 	}).value;
-	debug("Check done", { event: "check", actions: actions.length });
-	return [...findings, ...actions];
+	debug("Check done", { event: "check", actions: applied.length });
+	return [...findings, ...applied];
 }
 // #endregion FUNC_check
 
+/** One planned fix: the report text and the write that makes the text true. */
+interface PlannedAction {
+	readonly text: string;
+	readonly apply: (db: DatabaseSync) => void;
+}
+
 // #region FUNC_plannedActions
 /**
- * @purpose Name each action of a check without a write, so a dry run reports the same text.
+ * @purpose Bind each fix of a plan to one text and one write, so the dry run and the repair agree.
  * @invariants The plan holds one snapshot of the rows, so each decision agrees.
  * @invariants The actions follow the order: the index, the invalid rows, the empty rows, the journal.
  */
-function plannedActions(plan: Plan): readonly string[] {
-	const actions: string[] = [];
-	if (plan.indexed !== plan.live)
-		actions.push(
-			`repair fts index (${plan.indexed} indexed, ${plan.live} live)`,
-		);
+function plannedActions(
+	plan: Plan,
+	drift: boolean,
+	cutoff: string,
+	max: number,
+): readonly PlannedAction[] {
+	const actions: PlannedAction[] = [];
+	if (drift)
+		actions.push({
+			text: `repair fts index (${plan.indexed} indexed, ${plan.live} live)`,
+			apply: rebuildIndex,
+		});
 	if (plan.invalid.length > 0)
-		actions.push(`delete ${plan.invalid.length} invalid node rows`);
+		actions.push({
+			text: `delete ${plan.invalid.length} invalid node rows`,
+			apply: (db) => deleteNodes(db, plan.invalid),
+		});
 	if (plan.empty.length > 0)
-		actions.push(`delete ${plan.empty.length} empty node rows`);
-	if (plan.journal > 0) actions.push(`prune ${plan.journal} journal rows`);
+		actions.push({
+			text: `delete ${plan.empty.length} empty node rows`,
+			apply: (db) => deleteNodes(db, plan.empty),
+		});
+	if (plan.journal > 0)
+		actions.push({
+			text: `prune ${plan.journal} journal rows`,
+			apply: (db) => pruneJournal(db, cutoff, max),
+		});
 	return actions;
 }
 // #endregion FUNC_plannedActions
