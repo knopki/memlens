@@ -192,6 +192,32 @@ function datesOf(input: BuildInput): { ts_from: string; ts_to: string } {
 	};
 }
 
+/** The success answer of one build: the text, its length, the truncated flag, and the dates of the input. */
+function lineOk(
+	input: BuildInput,
+	summary: string,
+	truncated: boolean,
+): Extract<LineBuild, { ok: true }> {
+	return {
+		ok: true,
+		summary,
+		chars: summary.length,
+		truncated,
+		...datesOf(input),
+	};
+}
+
+/** Cut a text to the node limit at a word boundary, and log the event when a cut occurs. */
+function cutToNode(
+	text: string,
+	event: string,
+): { summary: string; truncated: boolean } {
+	if (text.length <= NODE_LIMIT) return { summary: text, truncated: false };
+	const cut = cutAtWord(text, NODE_LIMIT);
+	debug(event, { limit: NODE_LIMIT, chars: cut.length });
+	return { summary: cut, truncated: true };
+}
+
 // #region FUNC_copyBuild
 /**
  * @purpose Give the copy line of one input with a single non-empty child.
@@ -201,13 +227,7 @@ function datesOf(input: BuildInput): { ts_from: string; ts_to: string } {
 export function copyBuild(input: BuildInput): Extract<LineBuild, { ok: true }> {
 	const child = live(input)[0];
 	const text = child ? textOf(child) : "";
-	return {
-		ok: true,
-		summary: text,
-		chars: text.length,
-		truncated: false,
-		...datesOf(input),
-	};
+	return lineOk(input, text, false);
 }
 // #endregion FUNC_copyBuild
 
@@ -238,13 +258,7 @@ export function joinBuild(
 		level: input.range.level,
 		chars: summary.length,
 	});
-	return {
-		ok: true,
-		summary,
-		chars: summary.length,
-		truncated: false,
-		...datesOf(input),
-	};
+	return lineOk(input, summary, false);
 }
 // #endregion FUNC_joinBuild
 
@@ -261,23 +275,8 @@ export function finalizeLine(input: BuildInput, text: string): LineBuild {
 		0,
 	);
 	if (text.length >= source) return { ok: false, reason: "not_shorter" };
-	if (text.length <= NODE_LIMIT)
-		return {
-			ok: true,
-			summary: text,
-			chars: text.length,
-			truncated: false,
-			...datesOf(input),
-		};
-	const cut = cutAtWord(text, NODE_LIMIT);
-	debug("Line cut", { limit: NODE_LIMIT, chars: cut.length });
-	return {
-		ok: true,
-		summary: cut,
-		chars: cut.length,
-		truncated: true,
-		...datesOf(input),
-	};
+	const cut = cutToNode(text, "Line cut");
+	return lineOk(input, cut.summary, cut.truncated);
 }
 // #endregion FUNC_finalizeLine
 
@@ -291,23 +290,8 @@ export function finalizeLine(input: BuildInput, text: string): LineBuild {
 export function answerLine(input: BuildInput, text: string): LineBuild {
 	const trimmed = text.trim();
 	if (!trimmed) return { ok: false, reason: "no_answer" };
-	if (trimmed.length <= NODE_LIMIT)
-		return {
-			ok: true,
-			summary: trimmed,
-			chars: trimmed.length,
-			truncated: false,
-			...datesOf(input),
-		};
-	const cut = cutAtWord(trimmed, NODE_LIMIT);
-	debug("Answer cut", { limit: NODE_LIMIT, chars: cut.length });
-	return {
-		ok: true,
-		summary: cut,
-		chars: cut.length,
-		truncated: true,
-		...datesOf(input),
-	};
+	const cut = cutToNode(trimmed, "Answer cut");
+	return lineOk(input, cut.summary, cut.truncated);
 }
 // #endregion FUNC_answerLine
 
