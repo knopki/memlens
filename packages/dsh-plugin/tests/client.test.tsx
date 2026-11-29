@@ -25,6 +25,7 @@ import type {
 import {
 	DEFAULT_ROUTE,
 	fill,
+	INITIAL_STATE,
 	messages,
 	SCREEN_COMPONENTS,
 	SCREENS,
@@ -203,28 +204,11 @@ function answerOf(method: string, input: Record<string, unknown>): unknown {
  */
 function stateOf(patch: Partial<ConsoleState> = {}): ConsoleState {
 	return {
+		...INITIAL_STATE,
 		model: viewOf(),
 		profile: "default",
 		scope: "project:alpha",
-		screen: "overview",
-		lang: "en",
-		theme: "system",
-		busy: false,
 		generation: 1,
-		selection: undefined,
-		hits: [],
-		query: "",
-		kinds: [],
-		since: "",
-		until: "",
-		due: false,
-		limit: "10",
-		searchScope: null,
-		reviewKind: "",
-		job: undefined,
-		jobError: "",
-		status: { text: "", error: false },
-		dialog: null,
 		...patch,
 	};
 }

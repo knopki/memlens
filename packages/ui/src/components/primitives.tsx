@@ -466,6 +466,7 @@ export function Chip({ label, value, warn = false }: ChipProps): JSX.Element {
 /**
  * @purpose Show the one status text of the page.
  * @invariants The text goes into a text node. The error class marks a failed action.
+ * @invariants The line holds a class and no id, so one page holds more than one line.
  */
 export interface StatusLineProps {
 	readonly text: string;
@@ -478,10 +479,9 @@ export function StatusLine({
 }: StatusLineProps): JSX.Element {
 	return (
 		<div
-			id="status"
+			className={error ? "status error" : "status"}
 			role="status"
 			aria-live="polite"
-			className={error ? "error" : ""}
 		>
 			{text}
 		</div>

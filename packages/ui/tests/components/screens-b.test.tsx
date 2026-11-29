@@ -24,6 +24,7 @@ import type {
 	DialogState,
 	Translate,
 } from "../../src/model/console.js";
+import { INITIAL_STATE } from "../../src/model/state.js";
 import type { View } from "../../src/types.js";
 
 /** One hit of the search. */
@@ -149,28 +150,12 @@ function viewOf(patch: Partial<View> = {}): View {
  */
 function stateOf(patch: Partial<ConsoleState> = {}): ConsoleState {
 	return {
+		...INITIAL_STATE,
 		model: viewOf(),
 		profile: "default",
 		scope: "project:alpha",
 		screen: "search",
-		lang: "en",
-		theme: "system",
-		busy: false,
 		generation: 1,
-		selection: undefined,
-		hits: [],
-		query: "",
-		kinds: [],
-		since: "",
-		until: "",
-		due: false,
-		limit: "10",
-		searchScope: null,
-		reviewKind: "",
-		job: undefined,
-		jobError: "",
-		status: { text: "", error: false },
-		dialog: null,
 		...patch,
 	};
 }

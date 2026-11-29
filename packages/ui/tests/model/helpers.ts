@@ -16,6 +16,7 @@ import type {
 	StorePort,
 } from "../../src/model/console.js";
 import { createConsoleController } from "../../src/model/controller.js";
+import { INITIAL_STATE } from "../../src/model/state.js";
 import {
 	type ConsoleStore,
 	createConsoleStore,
@@ -117,28 +118,9 @@ export function entryOf(
  */
 export function stateOf(patch: Partial<ConsoleState> = {}): ConsoleState {
 	return {
-		model: undefined,
+		...INITIAL_STATE,
 		profile: "default",
 		scope: "project:alpha",
-		screen: "overview",
-		lang: "en",
-		theme: "system",
-		busy: false,
-		generation: 0,
-		selection: undefined,
-		hits: [],
-		query: "",
-		kinds: [],
-		since: "",
-		until: "",
-		due: false,
-		limit: "10",
-		searchScope: null,
-		reviewKind: "",
-		job: undefined,
-		jobError: "",
-		status: { text: "", error: false },
-		dialog: null,
 		...patch,
 	};
 }

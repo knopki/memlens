@@ -2,8 +2,8 @@
  * #region moduleContract
  * @purpose Wire one console to the plugin host over the Remote, so a surface holds a store, a
  *   controller, and a port with the identity of that surface.
- * @scope The first state, the local storage, the in-memory address, the Remote mount, the port, and
- *   the probe loop of a store that does not open.
+ * @scope The in-memory address, the Remote mount, the port, and the probe loop of a store that does
+ *   not open.
  * NOT: the surface markup, the styles, and the host service.
  * @invariants The port of a session surface sends the session id in the input of each method, and
  *   reads the session screen only.
@@ -24,18 +24,13 @@ import type {
 	ConsoleApi,
 	ConsoleRuntime,
 	ConsoleState,
-	ConsoleStorage,
 	OpenedTarget,
 	Route,
 	StorePort,
 	Translate,
 	View,
 } from "@memlens/ui";
-import {
-	createConsoleController,
-	createConsoleStore,
-	DEFAULT_ROUTE,
-} from "@memlens/ui";
+import { createConsole, createLocalStorage, DEFAULT_ROUTE } from "@memlens/ui";
 import {
 	CONSOLE_NAMESPACE,
 	type ConsoleInputs,
@@ -111,39 +106,6 @@ export function retryNeeded(state: ConsoleState): boolean {
 	return state.runtime?.store?.ready === false;
 }
 // #endregion FUNC_retryNeeded
-
-// #region FUNC_initialState
-/**
- * @purpose Give the state of a first visit: the overview of the default profile with no filter.
- * @invariants The state holds the status line and no dialog, as the controller expects.
- */
-function initialState(): ConsoleState {
-	return {
-		model: undefined,
-		profile: "",
-		scope: "",
-		screen: DEFAULT_ROUTE.screen,
-		lang: "en",
-		theme: "system",
-		busy: false,
-		generation: 0,
-		selection: undefined,
-		hits: [],
-		query: "",
-		kinds: [],
-		since: "",
-		until: "",
-		due: false,
-		limit: DEFAULT_ROUTE.limit,
-		searchScope: null,
-		reviewKind: "",
-		job: undefined,
-		jobError: "",
-		status: { text: "", error: false },
-		dialog: null,
-	};
-}
-// #endregion FUNC_initialState
 
 // #region FUNC_ready
 /**
@@ -322,32 +284,6 @@ async function statusOf(
 }
 // #endregion FUNC_statusOf
 
-// #region FUNC_createStorage
-/**
- * @purpose Keep the language and theme choice of the console in the page storage.
- * @invariants A blocked storage keeps the choice for this tab only.
- * @invariants The keys carry the `memlens.` prefix, as the standalone console uses.
- */
-function createStorage(): ConsoleStorage {
-	return {
-		read(key, fallback) {
-			try {
-				return localStorage.getItem(key) ?? fallback;
-			} catch {
-				return fallback;
-			}
-		},
-		write(key, value) {
-			try {
-				localStorage.setItem(key, value);
-			} catch {
-				// A blocked storage keeps the choice for this tab only.
-			}
-		},
-	};
-}
-// #endregion FUNC_createStorage
-
 // #region TYPE_Surface
 /**
  * @purpose Name the surface that one console reads: one session or one profile.
@@ -440,40 +376,33 @@ function portOf(surface: Surface): StorePort {
 }
 // #endregion FUNC_portOf
 
-// #region FUNC_createConsole
+// #region FUNC_consoleOf
 /**
  * @purpose Build the console of one surface from its identity and its translate function.
  * @invariants The port sends the identity of the surface in the input of each method.
  * @invariants The route pair keeps the address in memory, so the harness page keeps its own address.
+ * @invariants The runtime read names the profile of the current state, so the maintenance screen
+ *   follows the profile of the surface.
  * @param surface - The session or the profile surface of the console.
  * @param t - The translate function of the surface.
  */
-export function createConsole(surface: Surface, t: Translate): ConsoleApi {
-	const store = createConsoleStore(initialState());
-	let route: Route = DEFAULT_ROUTE;
+function consoleOf(surface: Surface, t: Translate): ConsoleApi {
 	const port = portOf(surface);
-	port.runtime = () => statusOf(surface, store.getSnapshot().profile);
-	const call = createConsoleController({
+	let route: Route = DEFAULT_ROUTE;
+	const api = createConsole({
 		port,
-		storage: createStorage(),
-		store,
+		storage: createLocalStorage(),
 		t,
 		readRoute: () => route,
 		writeRoute: (next) => {
 			route = next;
 		},
 	});
+	port.runtime = () => statusOf(surface, api.state.profile);
 	console.debug("Console ready", { event: "start", surface: surface.kind });
-	return {
-		get state(): ConsoleState {
-			return store.getSnapshot();
-		},
-		subscribe: store.subscribe,
-		t,
-		call,
-	};
+	return api;
 }
-// #endregion FUNC_createConsole
+// #endregion FUNC_consoleOf
 
 // #region FUNC_createSessionConsole
 /**
@@ -486,7 +415,7 @@ export function createSessionConsole(
 	sessionId: string,
 	t: Translate,
 ): ConsoleApi {
-	return createConsole({ kind: "session", session: sessionId }, t);
+	return consoleOf({ kind: "session", session: sessionId }, t);
 }
 // #endregion FUNC_createSessionConsole
 
@@ -497,6 +426,6 @@ export function createSessionConsole(
  * @param t - The translate function of the page.
  */
 export function createProfileConsole(t: Translate): ConsoleApi {
-	return createConsole({ kind: "profile" }, t);
+	return consoleOf({ kind: "profile" }, t);
 }
 // #endregion FUNC_createProfileConsole

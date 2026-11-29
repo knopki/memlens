@@ -22,6 +22,7 @@
 
 import type { JSX } from "react";
 import { useEffect, useSyncExternalStore } from "react";
+import { Failure } from "../components/failure.js";
 import { NoteDialog } from "../components/note-dialog.js";
 import {
 	Button,
@@ -160,31 +161,6 @@ export function App({ api }: AppProps): JSX.Element {
 	);
 }
 // #endregion COMPONENT_App
-
-// #region COMPONENT_Failure
-/**
- * @purpose State the text of one failed screen read and offer its retry.
- * @invariants The retry reads the view of the current screen again.
- */
-interface FailureProps {
-	readonly api: ConsoleApi;
-	readonly text: string;
-}
-
-function Failure({ api, text }: FailureProps): JSX.Element {
-	return (
-		<div className="failure">
-			<p>{text}</p>
-			<Button
-				text={api.t("retry")}
-				onClick={() => {
-					void api.call.reload();
-				}}
-			/>
-		</div>
-	);
-}
-// #endregion COMPONENT_Failure
 
 interface HeaderProps {
 	readonly api: ConsoleApi;
