@@ -146,7 +146,9 @@ describe("PresetConfigSchema", () => {
 			profile: "work",
 			compaction: { model: "deepseek-flash" },
 		});
-		expect(() => loadPresetConfig(layer)).toThrow(/unknown key compaction/);
+		expect(() => loadPresetConfig(layer)).toThrow(
+			/Unrecognized key: "compaction"/,
+		);
 	});
 
 	it.each([

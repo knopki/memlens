@@ -19,6 +19,7 @@ import {
 	DEFAULT_REVIEW_DAYS,
 	NUDGE_TEXTS,
 } from "../src/domain/config-types.js";
+import { MemlensError } from "../src/types/errors.js";
 
 const BASE_TOML = `
 defaultProfile = "default"
@@ -140,7 +141,25 @@ describe("loadBaseConfig", () => {
 	it("rejects an unknown key", () => {
 		expect(() =>
 			loadBaseConfig('unknown = 1\n\n[store]\npath = "x"\n', "/s"),
-		).toThrow(/unknown key unknown/);
+		).toThrow(/Unrecognized key: "unknown"/);
+	});
+
+	it("raises the data error of the library for an invalid value", () => {
+		const loads: (() => unknown)[] = [
+			() => loadBaseConfig("[store]\nidle = 0\n", "/s"),
+			() => loadPatchConfig({ store: { idle: 0 } }),
+			() => loadPresetConfig({ budget: { here: 0 } }),
+		];
+		for (const load of loads) {
+			let caught: unknown;
+			try {
+				load();
+			} catch (cause) {
+				caught = cause;
+			}
+			expect(caught).toBeInstanceOf(MemlensError);
+			expect((caught as MemlensError).code).toBe("Data");
+		}
 	});
 
 	it("rejects the removed backend key", () => {
@@ -149,7 +168,7 @@ describe("loadBaseConfig", () => {
 				configToml().replace('path = "x"', 'path = "x"\nbackend = "sqlite"'),
 				"/s",
 			),
-		).toThrow(/unknown key/);
+		).toThrow(/Unrecognized key/);
 	});
 
 	it("fills the default budget of a profile without a budget", () => {
@@ -225,7 +244,9 @@ describe("loadPatchConfig and loadPresetConfig", () => {
 	});
 
 	it("rejects an unknown patch key", () => {
-		expect(() => loadPatchConfig({ scopes: ["*"] })).toThrow(/unknown key/);
+		expect(() => loadPatchConfig({ scopes: ["*"] })).toThrow(
+			/Unrecognized key/,
+		);
 	});
 
 	it("reads the compaction section of a patch", () => {
@@ -273,7 +294,7 @@ describe("loadPatchConfig and loadPresetConfig", () => {
 				profile: "work",
 				compaction: { model: "m" },
 			}),
-		).toThrow(/unknown key compaction/);
+		).toThrow(/Unrecognized key: "compaction"/);
 	});
 });
 

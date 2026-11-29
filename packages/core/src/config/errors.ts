@@ -6,9 +6,11 @@
  * @scope
  *  - The parse wrapper and the error route of the layer schemas.
  *  - NOT: the schemas and the message texts.
- * @invariants A failed parse raises MemlensError with the code Data and the text of the first
- *   issue. A foreign error passes through unchanged.
- * @keywords config, error, parse, memlens error, data
+ * @invariants
+ *  - A failed parse raises MemlensError with the code Data. The text holds the dotted path of the
+ *    first issue and the issue message of zod, so the operator reads the field.
+ *  - A foreign error passes through unchanged.
+ * @keywords config, error, parse, memlens error, data, path
  * #endregion moduleContract
  */
 
@@ -28,8 +30,20 @@ export function parseLayer<T>(schema: z.ZodType<T>, value: unknown): T {
 		return schema.parse(value);
 	} catch (cause) {
 		if (!(cause instanceof z.ZodError)) throw cause;
-		const text = cause.issues[0]?.message ?? "The configuration is invalid.";
-		throw new MemlensError("Data", text);
+		throw configError(cause);
 	}
 }
 // #endregion FUNC_parseLayer
+
+/** Turn the first issue of one failed parse into the data error of the library. */
+function configError(error: z.ZodError): MemlensError {
+	const issue = error.issues[0];
+	if (issue === undefined) {
+		return new MemlensError("Data", "The configuration is invalid.");
+	}
+	const path = issue.path.map(String).join(".");
+	return new MemlensError(
+		"Data",
+		path.length === 0 ? issue.message : `${path}: ${issue.message}`,
+	);
+}

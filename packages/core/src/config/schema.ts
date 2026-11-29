@@ -36,67 +36,23 @@ import {
 import { validateScopeKey } from "../domain/scope.js";
 import type { ScopeKey } from "../types/primitives.js";
 
-/** One issue of a failed parse, as far as the error texts read it. */
-type Issue = { readonly path?: readonly PropertyKey[] | undefined };
-
-/** The dotted field path of one issue, so each error text names its field. */
-function dotted(issue: Issue): string {
-	return (issue.path ?? []).map(String).join(".");
-}
-
 /** One count: a whole number above 0. */
-function count() {
-	const notCount = (issue: Issue) =>
-		`${dotted(issue)} is not a whole number above 0`;
-	return z
-		.number({ error: notCount })
-		.int({ error: notCount })
-		.min(1, { error: notCount });
-}
-
-/** One text field. */
-function text() {
-	return z.string({
-		error: (issue: Issue) => `${dotted(issue)} is not a string`,
-	});
-}
-
-/**
- * One section with fixed keys: a wrong shape is not a table, and a key outside the shape is
- * unknown. The root sections pass their layer name, because their path holds no key.
- */
-function table<T extends z.ZodRawShape>(shape: T, root?: string) {
-	return z.strictObject(shape, {
-		error: (issue) => {
-			const where = root ?? dotted(issue);
-			if (issue.code === "unrecognized_keys") {
-				return `${where} holds the unknown key ${(issue as { keys: string[] }).keys[0]}`;
-			}
-			return `${where} is not a table`;
-		},
-	});
-}
-
-/** One list, with the text of the old readers. */
-function list<T extends z.ZodType>(element: T) {
-	return z.array(element, {
-		error: (issue) => `${dotted(issue)} is not a list`,
-	});
-}
+const count = () => z.number().int().min(1);
 
 /** One scope key. The {repo} placeholder is legal only inside a git_remote rule. */
 function scopeKey(allowRepo: boolean) {
-	return text()
+	return z
+		.string()
 		.superRefine((key, ctx) => {
 			if (!allowRepo && key.includes("{repo}")) {
 				ctx.addIssue({
 					code: "custom",
-					message: `${key} holds the {repo} placeholder outside a git_remote rule`,
+					message: `holds the {repo} placeholder outside a git_remote rule: ${key}`,
 				});
 			}
 			const probe = allowRepo ? key.replaceAll("{repo}", "x") : key;
 			if (!validateScopeKey(probe)) {
-				ctx.addIssue({ code: "custom", message: `${key} is not a scope key` });
+				ctx.addIssue({ code: "custom", message: `is not a scope key: ${key}` });
 			}
 		})
 		.transform((key) => key as ScopeKey);
@@ -104,35 +60,32 @@ function scopeKey(allowRepo: boolean) {
 
 /** One nudge line. The text must hold the part {n}. */
 function nudgeLine(counter: "tool_calls" | "turns") {
-	return text().superRefine((line, ctx) => {
+	return z.string().superRefine((line, ctx) => {
 		if (!line.includes("{n}")) {
-			ctx.addIssue({
-				code: "custom",
-				message: `nudge.text.${counter} holds no {n}`,
-			});
+			ctx.addIssue({ code: "custom", message: "holds no {n}" });
 		}
 	});
 }
 
 /** The store section of the base layer. */
 function storeSection(defaultPath: Path) {
-	return table({
-		path: text().default(defaultPath),
+	return z.strictObject({
+		path: z.string().default(defaultPath),
 		idle: count().default(300),
 	}) satisfies z.ZodType<StoreConfig>;
 }
 
 /** The store section of a patch layer. Each key stays absent when the row gives none. */
 function patchStoreSection() {
-	return table({
-		path: text().exactOptional(),
+	return z.strictObject({
+		path: z.string().exactOptional(),
 		idle: count().exactOptional(),
 	});
 }
 
 /** The budget fields of a patch or a preset layer. */
 function budgetPartial() {
-	return table({
+	return z.strictObject({
 		here: count().exactOptional(),
 		directions: count().exactOptional(),
 	});
@@ -140,7 +93,7 @@ function budgetPartial() {
 
 /** The complete budget of one profile. */
 function budgetFull() {
-	return table({
+	return z.strictObject({
 		here: count().default(DEFAULT_BUDGET.here),
 		directions: count().default(DEFAULT_BUDGET.directions),
 	}) satisfies z.ZodType<Budget>;
@@ -148,56 +101,45 @@ function budgetFull() {
 
 /** One profile of the base layer. */
 function profileEntry() {
-	return table({
-		scopes: list(text()).default(["*"]),
+	return z.strictObject({
+		scopes: z.array(z.string()).default(["*"]),
 		budget: budgetFull().default(DEFAULT_BUDGET),
-		subagents: z
-			.enum(["propose", "read", "off"], {
-				error: (issue) => `${dotted(issue)} is not one of propose, read, off`,
-			})
-			.exactOptional(),
+		subagents: z.enum(["propose", "read", "off"]).exactOptional(),
 	});
 }
 
 /** One scope rule of the base layer. */
 function ruleSection() {
-	return z.discriminatedUnion(
-		"match",
-		[
-			table({
-				match: z.literal("git_remote"),
-				glob: text(),
-				key: scopeKey(true),
-			}),
-			table({
-				match: z.literal("path"),
-				glob: text(),
-				key: scopeKey(false),
-			}),
-			table({
-				match: z.literal("workspace"),
-				id: text(),
-				key: scopeKey(false),
-			}),
-		],
-		{
-			error: (issue) =>
-				`${dotted(issue)} match is not one of git_remote, path, workspace`,
-		},
-	);
+	return z.discriminatedUnion("match", [
+		z.strictObject({
+			match: z.literal("git_remote"),
+			glob: z.string(),
+			key: scopeKey(true),
+		}),
+		z.strictObject({
+			match: z.literal("path"),
+			glob: z.string(),
+			key: scopeKey(false),
+		}),
+		z.strictObject({
+			match: z.literal("workspace"),
+			id: z.string(),
+			key: scopeKey(false),
+		}),
+	]);
 }
 
 /** The scope rules section of the base layer. */
 function scopeDefaultSection() {
-	return table({
-		rules: list(ruleSection()).default([]),
+	return z.strictObject({
+		rules: z.array(ruleSection()).default([]),
 		default: scopeKey(false).default(DEFAULT_SCOPE_DEFAULT.default),
 	});
 }
 
 /** The nudge text section. An absent counter keeps its default line. */
 function nudgeTextSection() {
-	return table({
+	return z.strictObject({
 		tool_calls: nudgeLine("tool_calls").default(NUDGE_TEXTS.tool_calls),
 		turns: nudgeLine("turns").default(NUDGE_TEXTS.turns),
 	}) satisfies z.ZodType<NudgeConfig["text"]>;
@@ -205,7 +147,7 @@ function nudgeTextSection() {
 
 /** The nudge section of the base layer. */
 function nudgeFull() {
-	return table({
+	return z.strictObject({
 		tool_calls: count().default(10),
 		turns: count().default(10),
 		text: nudgeTextSection().default(NUDGE_TEXTS),
@@ -214,7 +156,7 @@ function nudgeFull() {
 
 /** The nudge fields of a patch or a preset layer. */
 function nudgePartial() {
-	return table({
+	return z.strictObject({
 		tool_calls: count().exactOptional(),
 		turns: count().exactOptional(),
 		text: nudgeTextSection().exactOptional(),
@@ -223,10 +165,10 @@ function nudgePartial() {
 
 /** The compaction section of the base layer. */
 function compactionFull() {
-	return table({
-		provider: text().default(DEFAULT_COMPACTION.provider),
-		model: text().default(DEFAULT_COMPACTION.model),
-		effort: text().default(DEFAULT_COMPACTION.effort),
+	return z.strictObject({
+		provider: z.string().default(DEFAULT_COMPACTION.provider),
+		model: z.string().default(DEFAULT_COMPACTION.model),
+		effort: z.string().default(DEFAULT_COMPACTION.effort),
 		batch: count().default(DEFAULT_COMPACTION.batch),
 		maxCallsPerHour: count().default(DEFAULT_COMPACTION.maxCallsPerHour),
 	}) satisfies z.ZodType<CompactionConfig>;
@@ -234,10 +176,10 @@ function compactionFull() {
 
 /** The compaction fields of a patch layer, so the preset holds no route. */
 function compactionPartial() {
-	return table({
-		provider: text().exactOptional(),
-		model: text().exactOptional(),
-		effort: text().exactOptional(),
+	return z.strictObject({
+		provider: z.string().exactOptional(),
+		model: z.string().exactOptional(),
+		effort: z.string().exactOptional(),
 		batch: count().exactOptional(),
 		maxCallsPerHour: count().exactOptional(),
 	});
@@ -245,7 +187,7 @@ function compactionPartial() {
 
 /** The review section of the base layer. An absent kind keeps its default period. */
 function reviewSection() {
-	return table({
+	return z.strictObject({
 		decision: count().default(DEFAULT_REVIEW_DAYS.decision),
 		preference: count().default(DEFAULT_REVIEW_DAYS.preference),
 		fact: count().default(DEFAULT_REVIEW_DAYS.fact),
@@ -262,44 +204,35 @@ function reviewSection() {
  * @param defaultStorePath - The store path when the file gives none.
  */
 export function baseSchema(defaultStorePath: Path): z.ZodType<BaseConfig> {
-	return table(
-		{
-			language: text().default("en"),
-			defaultProfile: text().default("default"),
-			store: storeSection(defaultStorePath).prefault({}),
-			profile: z.record(z.string(), profileEntry()).prefault({}),
-			scope_default: scopeDefaultSection().prefault({}),
-			nudge: nudgeFull().prefault({}),
-			compaction: compactionFull().prefault({}),
-			review: reviewSection().prefault({}),
-		},
-		"config",
-	);
+	return z.strictObject({
+		language: z.string().default("en"),
+		defaultProfile: z.string().default("default"),
+		store: storeSection(defaultStorePath).prefault({}),
+		profile: z.record(z.string(), profileEntry()).prefault({}),
+		scope_default: scopeDefaultSection().prefault({}),
+		nudge: nudgeFull().prefault({}),
+		compaction: compactionFull().prefault({}),
+		review: reviewSection().prefault({}),
+	});
 }
 // #endregion FUNC_baseSchema
 
 /** The patch layer of the harness row. Each key stays absent when the row gives none. */
-export const patchSchema = table(
-	{
-		store: patchStoreSection().exactOptional(),
-		defaultProfile: text().exactOptional(),
-		budget: budgetPartial().exactOptional(),
-		compaction: compactionPartial().exactOptional(),
-		nudge: nudgePartial().exactOptional(),
-		customPrompt: text().exactOptional(),
-		customPromptAppend: text().exactOptional(),
-	},
-	"patch",
-) satisfies z.ZodType<PatchConfig>;
+export const patchSchema = z.strictObject({
+	store: patchStoreSection().exactOptional(),
+	defaultProfile: z.string().exactOptional(),
+	budget: budgetPartial().exactOptional(),
+	compaction: compactionPartial().exactOptional(),
+	nudge: nudgePartial().exactOptional(),
+	customPrompt: z.string().exactOptional(),
+	customPromptAppend: z.string().exactOptional(),
+}) satisfies z.ZodType<PatchConfig>;
 
 /** The preset layer of an agent. The preset holds no compaction section. */
-export const presetSchema = table(
-	{
-		profile: text().exactOptional(),
-		budget: budgetPartial().exactOptional(),
-		nudge: nudgePartial().exactOptional(),
-		customPrompt: text().exactOptional(),
-		customPromptAppend: text().exactOptional(),
-	},
-	"preset",
-) satisfies z.ZodType<PresetConfig>;
+export const presetSchema = z.strictObject({
+	profile: z.string().exactOptional(),
+	budget: budgetPartial().exactOptional(),
+	nudge: nudgePartial().exactOptional(),
+	customPrompt: z.string().exactOptional(),
+	customPromptAppend: z.string().exactOptional(),
+}) satisfies z.ZodType<PresetConfig>;
