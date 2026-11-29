@@ -1,8 +1,9 @@
 # Core restructure plan: the config edge
 
-Status: draft, written for the owner on 2026-11-29. Nothing is final until the owner agrees to this
-text. No production code changed. The LikeC4 model in `docs/arch` already shows the target state,
-per the rule to update the model during planning.
+Status: draft, written for the owner on 2026-11-29. The owner selected the zod error wording
+(option B) on the same day. The implementation starts on his word. No production code changed. The
+LikeC4 model in `docs/arch` already shows the target state, per the rule to update the model during
+planning.
 
 ## Goal
 
@@ -24,7 +25,7 @@ name follows the flat convention of `store/`, the existing persistence edge.
 | `src/config/load.ts` | Read the base TOML text and the harness rows into one complete layer each. |
 | `src/config/merge.ts` | Merge the three layers into one resolved configuration over typed values. |
 | `src/config/paths.ts` | Give the platform directories and expand the tilde. This file reads the platform and the environment. |
-| `src/config/errors.ts` | Turn the zod issues into `MemlensError` with the code `Data`. The message wording follows the open decision below. |
+| `src/config/errors.ts` | Turn the zod issues into `MemlensError` with the code `Data`. The message adds the issue path to the zod wording. |
 
 The domain keeps two files:
 
@@ -105,10 +106,10 @@ the lint, the document check, and the change check.
    - Proof of no behavior change: `tests/config.test.ts` stays unchanged and green.
 3. `refactor: remove the expect helpers and route the config errors`
    - Delete `src/config/read.ts`. The loaders call the schemas.
-   - Add `src/config/errors.ts` with the wording of the open decision. The loaders always raise
+   - Add `src/config/errors.ts`: one wrapper adds the issue path to the zod wording and raises
      `MemlensError`, because the CLI maps its codes to exit codes.
-   - Update the error assertions of the tests in the same commit, when the decision changes the
-     texts.
+   - Update the error assertions of `tests/config.test.ts` and the plugin config tests in the same
+     commit, because the texts change.
 4. `docs: describe the config edge`
    - Update the core section of `docs/architecture.md` to name the boundary and the pure domain.
    - `docs/configuration.md` needs no change: the keys, the defaults, and the user behavior stay
@@ -116,20 +117,18 @@ the lint, the document check, and the change check.
    - The LikeC4 model was updated during planning; run `pnpm run arch:export` again and confirm no
      drift.
 
-## Open decision: the error wording
+## Decision: the error wording
+
+The owner selected option B on 2026-11-29: accept the zod wording.
 
 The hand-written error texts are user-facing. The profile page and the console show the load error
-of an invalid base file. Example: `store.idle is not a whole number above 0`.
+of an invalid base file. The old example read: `store.idle is not a whole number above 0`. The new
+text carries the zod wording of the failed check, for example `Invalid input: expected number,
+received string`, and `errors.ts` adds the issue path so the operator still reads the field.
 
-- Option A, keep the wording. Each zod check states its error text, and one formatter in
-  `errors.ts` rebuilds the paths that carry a name or an index, for example `profile.<name>.budget`.
-  Cost: about 90 lines, and each new check must state its text. The current tests keep passing.
-- Option B, accept the zod wording. `errors.ts` shrinks to a thin wrapper that adds the path and
-  raises `MemlensError`. Cost: the user-facing texts change, and the error assertions of
-  `tests/config.test.ts` and the plugin config tests need updates in the same commit.
-
-Recommendation: option A. The texts name the exact field, the tests pin them today, and the cost
-stays inside one file.
+Cost of the decision: the user-facing texts change, and the error assertions of
+`tests/config.test.ts` and the plugin config tests change in commit 3, in the same commit as the
+code.
 
 ## Risks and the test that covers each
 
@@ -138,6 +137,6 @@ stays inside one file.
 | A public name disappears or changes its kind | `pnpm run verify` typechecks the CLI, the plugin, and the UI against the barrel. |
 | A schema accepts or refuses the wrong input: an unknown key, a count limit, `{repo}`, `{n}`, the scope grammar | The rejection cases of `tests/config.test.ts` stay unchanged and green in commit 2. |
 | The optional patch and preset fields break the type check under `exactOptionalPropertyTypes` | The build fails at compile time. The `Wire` helper of commit 5c47106 is the known fix. |
-| The error wording changes and reaches the operator | Option A keeps the texts. The regex assertions of `tests/config.test.ts` and the plugin config tests pin them. |
+| The error wording changes and reaches the operator | The change is the agreed decision. The error assertions of `tests/config.test.ts` and the plugin config tests change in the same commit. |
 | The merge order of the three layers changes | The resolve cases of `tests/config.test.ts` and the plugin service tests cover the order. |
 | A raw `ZodError` escapes a loader and the CLI prints no exit code | One new test asserts that each loader raises `MemlensError` with the code `Data`. |
