@@ -167,21 +167,14 @@ export function sweep(store: Store): number {
 
 /** The refusal checks of one decision call. */
 interface OpenProposalOpts {
-	/** The refusal event name. `expiresAt` refuses a row past that moment. `visibleScopes` refuses an invisible scope. */
 	readonly event: string;
 	readonly expiresAt?: string;
 	readonly visibleScopes?: readonly ScopeKey[];
 }
 
-// #region FUNC_openProposal
 /**
- * @purpose Read one proposal row inside a decision transaction and refuse a row that is not open,
- * so accept and dismiss share one read and one check.
- * @invariants A refused read changes no row and appends no journal fact.
- * @param tx - The write transaction of the decision.
- * @param id - The proposal id.
- * @param opts - The checks of the caller, with its refusal event name.
- * @returns The open proposal.
+ * Read one proposal row and refuse a row that is not open.
+ * `expiresAt` refuses a row past that moment. `visibleScopes` refuses an invisible scope.
  */
 function openProposal(tx: Tx, id: string, opts: OpenProposalOpts): Proposal {
 	const row = tx.db
@@ -202,7 +195,6 @@ function openProposal(tx: Tx, id: string, opts: OpenProposalOpts): Proposal {
 	}
 	return proposal;
 }
-// #endregion FUNC_openProposal
 
 // #region FUNC_accept
 /**
