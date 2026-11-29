@@ -784,7 +784,7 @@ describe("note actions", () => {
 					action: "note",
 					body: "a fact",
 					ts: "2026-11-01T09:30:00.000Z",
-					refs: "doc:one, doc:two",
+					refs: "doc:one\ndoc:two\nhttps://example.com/a,b",
 					review_at: "2026-12-01T12:00:00.000Z",
 				},
 				"project:a",
@@ -793,7 +793,7 @@ describe("note actions", () => {
 		const row = opened(host, "project:a#0");
 		expect(row.body).toBe("a fact");
 		expect(row.ts).toBe("2026-11-01T09:30:00.000Z");
-		expect(row.refs).toEqual(["doc:one", "doc:two"]);
+		expect(row.refs).toEqual(["doc:one", "doc:two", "https://example.com/a,b"]);
 		expect(row.review_at).toBe("2026-12-01T12:00:00.000Z");
 	});
 
@@ -820,7 +820,7 @@ describe("note actions", () => {
 				action: "amend",
 				target: "project:a#1",
 				body: "own body",
-				refs: "doc:one,doc:two",
+				refs: "doc:one\ndoc:two",
 				review_at: "2026-12-01T00:00:00.000Z",
 				supersedes: "project:a#0",
 			},

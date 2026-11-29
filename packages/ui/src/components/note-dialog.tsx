@@ -157,7 +157,7 @@ function NoteForm({ api, dialog }: NoteFormProps): JSX.Element {
 				</Field>
 			</div>
 			<Field label={t("refs")}>
-				<TextInput
+				<TextArea
 					id="note-refs"
 					value={draft.refs ?? ""}
 					onChange={(refs) => patch({ refs })}

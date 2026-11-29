@@ -340,7 +340,7 @@ describe("console Remote over the real gateway", () => {
 				action: "note",
 				body: "Editor metadata",
 				ts: "2026-11-27T09:00:00.000Z",
-				refs: "https://example.com/a, https://example.com/b",
+				refs: "https://example.com/a\nhttps://example.com/b",
 				review_at: "2027-11-27T09:00:00.000Z",
 			},
 		})) as { id: string };

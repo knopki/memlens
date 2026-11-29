@@ -278,7 +278,7 @@ describe("console controller dialog", () => {
 		expect(h.state().dialog).toMatchObject({
 			id: "01M8FBJVXRX1AHQD3BN4NMZJVG",
 			ts: "2026-11-27T10:15:23.123Z",
-			refs: "https://example.com/a, https://example.com/b",
+			refs: "https://example.com/a\nhttps://example.com/b",
 			review_at: "2027-11-27T11:30:00.000Z",
 			supersededBy: "project:alpha#9",
 		});

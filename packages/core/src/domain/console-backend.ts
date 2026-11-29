@@ -194,7 +194,7 @@ function applyNote(
 		.filter(Boolean)
 		.map((target) => targetRecord(host, scope, target).id);
 	const refs =
-		fields.refs === undefined ? undefined : listField(fields, "refs");
+		fields.refs === undefined ? undefined : lineField(fields, "refs");
 	const reviewAt = isoField(fields, "review_at");
 	const saved = note(host.store, {
 		scope,
@@ -382,7 +382,7 @@ function amendRecord(host: ConsoleHost, record: Note, fields: Fields): void {
 	const kind = text(fields, "kind");
 	const ts = isoField(fields, "ts");
 	const refs =
-		fields.refs === undefined ? undefined : listField(fields, "refs");
+		fields.refs === undefined ? undefined : lineField(fields, "refs");
 	const reviewAt = isoField(fields, "review_at");
 	const destScope = allowedScope(host, destination);
 	const targets = text(fields, "supersedes")
@@ -443,6 +443,16 @@ export async function consoleView(
 	};
 }
 // #endregion FUNC_consoleView
+
+// #region FUNC_lineField
+/** @purpose Give each value of one line-separated list field, so a value can hold a comma. */
+function lineField(fields: Fields, key: string): string[] {
+	return text(fields, key)
+		.split("\n")
+		.map((value) => value.trim())
+		.filter(Boolean);
+}
+// #endregion FUNC_lineField
 
 // #region FUNC_listField
 /** @purpose Give each value of one comma-separated list field, so a route reads one list in one way. */
