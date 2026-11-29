@@ -593,7 +593,7 @@ export function createConsoleController(
 			id: amend ? record.id : "",
 			supersededBy: amend ? (record.superseded_by ?? "") : "",
 			ts: amend ? record.ts : "",
-			refs: record?.refs.join(", ") ?? "",
+			refs: record?.refs.join("\n") ?? "",
 			...(amend ? { review_at: record.review_at ?? "" } : {}),
 		};
 	}

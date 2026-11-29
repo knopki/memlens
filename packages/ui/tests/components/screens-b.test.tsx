@@ -487,9 +487,7 @@ describe("note dialog", () => {
 		expect(markup).not.toContain('class="hint"');
 		expect(markup).toContain('id="note-time" required="" value="2026-11-27"');
 		expect(markup).toContain('id="note-review" required="" value="2027-11-27"');
-		expect(markup).toContain(
-			'id="note-refs" spellCheck="false" value="https://example.com/note"',
-		);
+		expect(markup).toContain(">https://example.com/note</textarea>");
 		expect(markup).toContain("01M8FBJVXRX1AHQD3BN4NMZJVG");
 		expect(markup).toContain("project:alpha#9");
 		expect(markup).toContain("superseded by");
