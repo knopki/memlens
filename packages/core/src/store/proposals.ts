@@ -165,12 +165,50 @@ export function sweep(store: Store): number {
 }
 // #endregion FUNC_sweep
 
+/** The refusal checks of one decision call. */
+interface OpenProposalOpts {
+	/** The refusal event name. `expiresAt` refuses a row past that moment. `visibleScopes` refuses an invisible scope. */
+	readonly event: string;
+	readonly expiresAt?: string;
+	readonly visibleScopes?: readonly ScopeKey[];
+}
+
+// #region FUNC_openProposal
+/**
+ * @purpose Read one proposal row inside a decision transaction and refuse a row that is not open,
+ * so accept and dismiss share one read and one check.
+ * @invariants A refused read changes no row and appends no journal fact.
+ * @param tx - The write transaction of the decision.
+ * @param id - The proposal id.
+ * @param opts - The checks of the caller, with its refusal event name.
+ * @returns The open proposal.
+ */
+function openProposal(tx: Tx, id: string, opts: OpenProposalOpts): Proposal {
+	const row = tx.db
+		.prepare(
+			"SELECT id, scope, op, target, payload, created_at, expires_at, closed FROM proposals WHERE id = ?",
+		)
+		.get(id);
+	const proposal = row === undefined ? null : proposalFromRow(row);
+	if (
+		proposal === null ||
+		proposal.status !== "open" ||
+		(opts.expiresAt !== undefined && proposal.expires_at <= opts.expiresAt) ||
+		(opts.visibleScopes !== undefined &&
+			!opts.visibleScopes.includes(proposal.scope))
+	) {
+		debug("Proposal refused", { event: opts.event, id });
+		throw new MemlensError("NotAllowed", NOT_PENDING);
+	}
+	return proposal;
+}
+// #endregion FUNC_openProposal
+
 // #region FUNC_accept
 /**
  * @purpose Apply one accepted proposal and close it in one transaction, so the change commits or nothing does.
  * @requires The row is open, it is not past its expiry, and its scope is visible.
  * @invariants The apply call runs inside the transaction of the close. A thrown error rolls back both.
- * @invariants A refused row changes no row and appends no journal fact.
  * @ensures The row is closed as accepted and holds no payload.
  * @param store - The store that holds the proposal.
  * @param id - The proposal id.
@@ -184,22 +222,11 @@ export function accept(
 	visibleScopes: readonly ScopeKey[],
 ): void {
 	store.publish((tx) => {
-		const row = tx.db
-			.prepare(
-				"SELECT id, scope, op, target, payload, created_at, expires_at, closed FROM proposals WHERE id = ?",
-			)
-			.get(id);
-		const proposal = row === undefined ? null : proposalFromRow(row);
-		const now = new Date().toISOString();
-		if (
-			proposal === null ||
-			proposal.status !== "open" ||
-			proposal.expires_at <= now ||
-			!visibleScopes.includes(proposal.scope)
-		) {
-			debug("Proposal refused", { event: "accept_refused", id });
-			throw new MemlensError("NotAllowed", NOT_PENDING);
-		}
+		const proposal = openProposal(tx, id, {
+			event: "accept_refused",
+			expiresAt: new Date().toISOString(),
+			visibleScopes,
+		});
 		apply(JSON.parse(proposal.payload) as unknown, tx);
 		tx.db
 			.prepare("UPDATE proposals SET closed = 1, payload = '' WHERE id = ?")
@@ -227,16 +254,7 @@ export function accept(
  */
 export function dismiss(store: Store, id: string, reason?: string): void {
 	store.publish((tx) => {
-		const row = tx.db
-			.prepare(
-				"SELECT id, scope, op, target, payload, created_at, expires_at, closed FROM proposals WHERE id = ?",
-			)
-			.get(id);
-		const proposal = row === undefined ? null : proposalFromRow(row);
-		if (proposal === null || proposal.status !== "open") {
-			debug("Proposal refused", { event: "dismiss_refused", id });
-			throw new MemlensError("NotAllowed", NOT_PENDING);
-		}
+		const proposal = openProposal(tx, id, { event: "dismiss_refused" });
 		const text =
 			reason === undefined ? undefined : reason.slice(0, REASON_LIMIT);
 		tx.db
