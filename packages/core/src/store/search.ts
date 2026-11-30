@@ -17,6 +17,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { debuglog } from "node:util";
 import { renderAddress } from "../domain/address-form.js";
 import type { IsoTime, NoteKind, ScopeKey } from "../types/primitives.js";
+import { reviewClause } from "./reads.js";
 import type { Store } from "./store.js";
 import type { IndexHit } from "./types.js";
 
@@ -192,7 +193,6 @@ function dayBounds(day: string): { start: string; end: string } | null {
  * @purpose Give the filter tail of each query path, so each filter cuts the rows before the limit.
  * @invariants A day bound covers that whole day in the zone of the process. Another bound compares
  * the text prefix of the time.
- * @invariants A due row has a review time of now or earlier.
  */
 function filterSql(filter: FindFilter, now: IsoTime): SqlTail {
 	const clause: string[] = [];
@@ -218,9 +218,7 @@ function filterSql(filter: FindFilter, now: IsoTime): SqlTail {
 		args.push(...(end === null ? [until.length, until] : [end.end]));
 	}
 	if (filter.due === true) {
-		clause.push(
-			"n.review_at IS NOT NULL AND n.review_at <> '' AND n.review_at <= ?",
-		);
+		clause.push(reviewClause("<=", "n."));
 		args.push(now);
 	}
 	return {

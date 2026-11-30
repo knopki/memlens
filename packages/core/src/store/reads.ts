@@ -102,8 +102,19 @@ export function supersedesOf(store: Store, id: Ulid): readonly Ulid[] {
 }
 // #endregion FUNC_supersedesOf
 
+// #region FUNC_reviewClause
+/**
+ * @purpose Give the row test of one review window, so each review read shares one rule.
+ * @invariants The test takes only a live row. A row with an absent or empty review time never
+ * passes the test.
+ */
+export function reviewClause(operator: "<=" | ">", alias = ""): string {
+	return `${alias}state = 'live' AND ${alias}review_at IS NOT NULL AND ${alias}review_at <> '' AND ${alias}review_at ${operator} ?`;
+}
+// #endregion FUNC_reviewClause
+
 /** The row test of a due review, so the list and the count cannot drift apart. */
-const DUE_WHERE = "state = 'live' AND review_at IS NOT NULL AND review_at <= ?";
+const DUE_WHERE = reviewClause("<=");
 
 /** The scope test of a review read, or an empty string for each scope of the store. */
 const scopeNarrow = (scopes: readonly ScopeKey[] | null): string =>
@@ -112,7 +123,7 @@ const scopeNarrow = (scopes: readonly ScopeKey[] | null): string =>
 // #region FUNC_dueReviews
 /**
  * @purpose List the live notes whose review time has come, so a review needs no scan.
- * @invariants A note with no review time is never due. A review time equal to the given time is due.
+ * @invariants A note with no review time or an empty one is never due. A review time equal to the given time is due.
  * A null scope list takes each scope of the store. An empty list gives no note.
  * A null kind keeps each kind. The order is the review time, then scope, then slot.
  * A negative limit gives each due note.
