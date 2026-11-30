@@ -57,13 +57,13 @@ function addNote(store: Store, id: string, body: string, state = "live"): void {
 }
 
 function addJournal(store: Store, count: number): void {
-	const stmt = store
-		.handle()
-		.prepare(
+	store.publish((tx) => {
+		const stmt = tx.db.prepare(
 			"INSERT INTO journal (at, store, op, target, scope, reason) VALUES (?, 'test', 'note', NULL, 'p:x', NULL)",
 		);
-	for (let index = 0; index < count; index += 1)
-		stmt.run(new Date().toISOString());
+		const at = new Date().toISOString();
+		for (let index = 0; index < count; index += 1) stmt.run(at);
+	});
 }
 
 function proposalRow(store: Store, id: string) {
