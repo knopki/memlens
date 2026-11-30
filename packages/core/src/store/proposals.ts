@@ -2,11 +2,11 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Let an agent propose a memory change and a human decide it with one journaled write.
- * @scope The open proposal row, the thirty-day expiry, the lazy sweep, the accepted payload, and the close.
+ * @scope The open proposal row, the accepted payload, and the close.
  *        NOT: the note write of an accepted payload, rendering, or transport.
  * @invariants One publish call writes each change. A closed row keeps no payload.
  * @invariants A closed or stale id changes no row.
- * @keywords proposal, propose, pending, accept, dismiss, expire, sweep, scope
+ * @keywords proposal, propose, pending, accept, dismiss, scope
  * #endregion moduleContract
  */
 
@@ -20,9 +20,6 @@ import type { Proposal, ProposalStatus } from "./types.js";
 
 const debug = debuglog("memlens:proposals");
 
-/** The lifetime of an open proposal. */
-const TTL_DAYS = 30;
-
 /** The greatest reason length of one journal fact. */
 const REASON_LIMIT = 200;
 
@@ -34,7 +31,6 @@ const STATUS: Record<number, ProposalStatus> = {
 	0: "open",
 	1: "accepted",
 	2: "dismissed",
-	3: "expired",
 };
 
 // #region TYPE_ProposalInput
@@ -56,15 +52,12 @@ export interface ProposalInput {
 /**
  * @purpose Store one pending change, so a human decides it later inside its scope.
  * @requires The scope is a scope key. The op is a proposal operation name.
- * @ensures The row is open, holds the payload as JSON text, and expires after thirty days.
+ * @ensures The row is open and holds the payload as JSON text until a human decides it.
  * @ensures The change appends one journal fact without payload content.
  */
 export function propose(store: Store, input: ProposalInput): Proposal {
 	const id = input.id ?? ulid(Date.now());
 	const created_at = new Date().toISOString();
-	const expires_at = new Date(
-		Date.parse(created_at) + TTL_DAYS * 86_400_000,
-	).toISOString();
 	const payload = JSON.stringify(input.payload) ?? "null";
 	const proposal: Proposal = {
 		id,
@@ -73,13 +66,12 @@ export function propose(store: Store, input: ProposalInput): Proposal {
 		target: input.target ?? null,
 		payload,
 		created_at,
-		expires_at,
 		status: "open",
 	};
 	store.publish((tx) => {
 		tx.db
 			.prepare(
-				"INSERT INTO proposals (id, scope, op, target, payload, created_at, expires_at, closed) VALUES (?, ?, ?, ?, ?, ?, ?, 0)",
+				"INSERT INTO proposals (id, scope, op, target, payload, created_at, closed) VALUES (?, ?, ?, ?, ?, ?, 0)",
 			)
 			.run(
 				id,
@@ -88,7 +80,6 @@ export function propose(store: Store, input: ProposalInput): Proposal {
 				proposal.target,
 				payload,
 				created_at,
-				expires_at,
 			);
 		tx.journal("propose", id, proposal.scope);
 	});
@@ -111,7 +102,7 @@ export function pending(store: Store): readonly Proposal[] {
 	const rows = store.read((db) =>
 		db
 			.prepare(
-				"SELECT id, scope, op, target, payload, created_at, expires_at, closed FROM proposals WHERE closed = 0 ORDER BY created_at, id",
+				"SELECT id, scope, op, target, payload, created_at, closed FROM proposals WHERE closed = 0 ORDER BY created_at, id",
 			)
 			.all(),
 	);
@@ -121,68 +112,26 @@ export function pending(store: Store): readonly Proposal[] {
 }
 // #endregion FUNC_pending
 
-// #region FUNC_sweep
-/**
- * @purpose Close each proposal past its expiry, so no timer is necessary.
- * @invariants The sweep clears the payload and keeps the row as a fact.
- * @invariants A repeated sweep closes nothing.
- * @invariants A check that finds no expired row writes nothing and takes no write lock.
- * @ensures One journal fact records the count. It holds no payload content.
- */
-export function sweep(store: Store): number {
-	const now = new Date().toISOString();
-	// One indexed compare names the first expired row, so the read path takes no write lock.
-	const due = store
-		.handle()
-		.prepare(
-			"SELECT id FROM proposals WHERE closed = 0 AND expires_at <= ? LIMIT 1",
-		)
-		.get(now);
-	if (due === undefined) {
-		debug("Sweep skipped", { event: "sweep", skipped: true });
-		return 0;
-	}
-	const closed = store.publish((tx) => {
-		const result = tx.db
-			.prepare(
-				"UPDATE proposals SET closed = 3, payload = '' WHERE closed = 0 AND expires_at <= ?",
-			)
-			.run(now);
-		const count = Number(result.changes);
-		if (count > 0) {
-			const reason =
-				count === 1 ? "1 expired proposal" : `${count} expired proposals`;
-			tx.journal("expire", null, null, reason);
-		}
-		debug("Sweep", { event: "sweep", closed: count });
-		return count;
-	}).value;
-	return closed;
-}
-// #endregion FUNC_sweep
-
 /** The refusal checks of one decision call. */
 interface OpenProposalOpts {
 	readonly event: string;
-	readonly expiresAt?: string;
 	readonly visibleScopes?: readonly ScopeKey[];
 }
 
 /**
  * Read one proposal row and refuse a row that is not open.
- * `expiresAt` refuses a row past that moment. `visibleScopes` refuses an invisible scope.
+ * `visibleScopes` refuses an invisible scope.
  */
 function openProposal(tx: Tx, id: string, opts: OpenProposalOpts): Proposal {
 	const row = tx.db
 		.prepare(
-			"SELECT id, scope, op, target, payload, created_at, expires_at, closed FROM proposals WHERE id = ?",
+			"SELECT id, scope, op, target, payload, created_at, closed FROM proposals WHERE id = ?",
 		)
 		.get(id);
 	const proposal = row === undefined ? null : proposalFromRow(row);
 	if (
 		proposal === null ||
 		proposal.status !== "open" ||
-		(opts.expiresAt !== undefined && proposal.expires_at <= opts.expiresAt) ||
 		(opts.visibleScopes !== undefined &&
 			!opts.visibleScopes.includes(proposal.scope))
 	) {
@@ -195,7 +144,7 @@ function openProposal(tx: Tx, id: string, opts: OpenProposalOpts): Proposal {
 // #region FUNC_accept
 /**
  * @purpose Apply one accepted proposal and close it in one transaction, so the change commits or nothing does.
- * @requires The row is open, it is not past its expiry, and its scope is visible.
+ * @requires The row is open and its scope is visible.
  * @invariants The apply call runs inside the transaction of the close. A thrown error rolls back both.
  * @ensures The row is closed as accepted and holds no payload.
  */
@@ -208,7 +157,6 @@ export function accept(
 	store.publish((tx) => {
 		const proposal = openProposal(tx, id, {
 			event: "accept_refused",
-			expiresAt: new Date().toISOString(),
 			visibleScopes,
 		});
 		apply(JSON.parse(proposal.payload) as unknown, tx);
@@ -268,7 +216,6 @@ function proposalFromRow(row: Record<string, SQLOutputValue>): Proposal {
 		target: row.target === null ? null : String(row.target),
 		payload: String(row.payload),
 		created_at: String(row.created_at),
-		expires_at: String(row.expires_at),
 		status,
 	};
 }

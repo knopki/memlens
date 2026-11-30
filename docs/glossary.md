@@ -43,7 +43,7 @@ for ASD-STE100 rule 1.8. The project approves each technical noun in this table.
 | hide                 | The op that takes a note out of the view. The agent can hide a note.                                                                                                         |
 | redact               | The op that clears the content of a note for good. Only the CLI or the GUI can redact.                                                                                      |
 | amend                | The op that changes the content, the scope, the kind, or the supersedes of a note. Only the CLI or the GUI can amend.                                                        |
-| proposal status      | The value of one proposal row: `open`, `accepted`, `dismissed`, or `expired`. An open row waits for a human decision.                                                        |
+| proposal status      | The value of one proposal row: `open`, `accepted`, or `dismissed`. An open row waits for a human decision.                                                        |
 | nudge                | The reminder that the harness gives the agent to write a note. The `[nudge]` section gives the counts and the text.                                                          |
 | review               | The check of a note by a human. The `review` op records it, and `review_at` gives the time of the next check.                                                                |
 | review period        | The number of days after a write when the record is due for review. The `review` section of the config gives it.                                                             |

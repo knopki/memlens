@@ -186,7 +186,6 @@ export {
 	dismiss,
 	pending,
 	propose,
-	sweep,
 } from "./store/proposals.js";
 export {
 	byAddress,

@@ -22,24 +22,17 @@ const debug = debuglog("memlens:repair");
 /** The milliseconds of one day. */
 const DAY_MS = 86_400_000;
 
-/** The default journal retention in days. */
+/** The journal retention in days. */
 const JOURNAL_DAYS = 365;
 
-/** The default journal retention in rows. */
+/** The journal retention in rows. */
 const JOURNAL_MAX = 50_000;
 
 // #region TYPE_RepairOptions
 /**
- * @purpose Name the retention limits of one check, so the caller keeps the journal in bounds.
- * @invariants A missing limit takes the default of the store.
+ * @purpose Select whether a check applies its repairs.
  */
 export interface RepairOptions {
-	/** The journal age limit in days. The default is 365. */
-	readonly journalDays?: number;
-
-	/** The journal row limit. The default is 50000. */
-	readonly journalMax?: number;
-
 	/** Report actions without writing changes. */
 	readonly dryRun?: boolean;
 }
@@ -74,14 +67,17 @@ export function check(
 	store: Store,
 	opts: RepairOptions = {},
 ): readonly string[] {
-	const days = opts.journalDays ?? JOURNAL_DAYS;
-	const max = opts.journalMax ?? JOURNAL_MAX;
-	const cutoff = new Date(Date.now() - days * DAY_MS).toISOString();
-	const plan = store.read((db) => scan(db, cutoff, max));
+	const cutoff = new Date(Date.now() - JOURNAL_DAYS * DAY_MS).toISOString();
+	const plan = store.read((db) => scan(db, cutoff, JOURNAL_MAX));
 	const findings = plan.problems.map(
 		(text) => `quick_check found an error: ${text}`,
 	);
-	const actions = plannedActions(plan, plan.indexed !== plan.live, cutoff, max);
+	const actions = plannedActions(
+		plan,
+		plan.indexed !== plan.live,
+		cutoff,
+		JOURNAL_MAX,
+	);
 	if (actions.length === 0) {
 		debug("Check clean", { event: "check", actions: 0 });
 		return findings;

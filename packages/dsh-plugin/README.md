@@ -131,8 +131,7 @@ hide proposal.
 An `off` child gets no memory tool and no memory context. A child proposal collects under the session
 id of the child. The parent receives one report line for each proposal when the child ends.
 
-Only the CLI and the console amend, redact, accept, and dismiss. The store dismisses an expired
-proposal with no human.
+Only the CLI and the console amend, redact, accept, and dismiss. A proposal stays open until a human decides it.
 
 ### Version
 

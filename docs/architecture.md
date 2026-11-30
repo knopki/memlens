@@ -185,12 +185,11 @@ The profile mode selects the set of a subagent. The mode `propose` gives the chi
 the mode `off` gives no memory tool and no slice.
 
 A target outside the scopes of the profile gives the error `NotAllowed`. A `forget` outside the
-scopes writes a proposal instead. Only the CLI and the console amend, redact, accept, and dismiss. The store
-dismisses an expired proposal with no human.
+scopes writes a proposal instead. Only the CLI and the console amend, redact, accept, and dismiss.
 
 ## Proposals
 
-A subagent writes one proposal row with a payload and an expiry of 30 days. The answer names the
+A subagent writes one proposal row with a payload. The proposal stays open until a human accepts or dismisses it. The answer names the
 proposal id under the session of the child. The parent
 report lists the proposals of its children with their ids and bodies. A human accepts or dismisses a
 proposal in the console. The parent applies a

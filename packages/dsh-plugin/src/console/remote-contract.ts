@@ -221,8 +221,7 @@ const proposal = z.strictObject({
 	target: z.string().nullable(),
 	payload: z.string(),
 	created_at: z.string(),
-	expires_at: z.string(),
-	status: z.enum(["open", "accepted", "dismissed", "expired"]),
+	status: z.enum(["open", "accepted", "dismissed"]),
 }) satisfies z.ZodType<Proposal>;
 
 /** One note of the review list. */

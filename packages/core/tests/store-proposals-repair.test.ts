@@ -2,10 +2,10 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Prove the proposal lifecycle and the repair checks under the real SQLite engine.
- * @scope The open row, the expiry, the sweep, the accept rollback, the dismiss, and each repair action.
+ * @scope The open row, the accept rollback, the dismiss, and each repair action.
  * @scope NOT: the note write path or the node build.
  * @invariants Each transaction check proves both or neither of the two writes.
- * @keywords test, proposal, accept, dismiss, expire, repair, node, fts, journal
+ * @keywords test, proposal, accept, dismiss, repair, node, fts, journal
  * #endregion moduleContract
  */
 
@@ -13,16 +13,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { afterAll, describe, it } from "vitest";
 import { noteTx } from "../src/store/notes.js";
-import {
-	accept,
-	dismiss,
-	pending,
-	propose,
-	sweep,
-} from "../src/store/proposals.js";
+import { accept, dismiss, pending, propose } from "../src/store/proposals.js";
 import { check } from "../src/store/repair.js";
 import { Store } from "../src/store/store.js";
 import { MemlensError } from "../src/types/errors.js";
@@ -95,11 +88,11 @@ function indexedRows(store: Store): number {
 
 // #region FUNC_test_proposals
 /**
- * @purpose Prove the open row, the pending order, the expiry sweep, the decision, and the rollback.
+ * @purpose Prove the open row, the pending order, the decision, and the rollback.
  * @invariants A closed row keeps no payload and a refused id changes no row.
  */
 describe("proposals", () => {
-	it("stores an open row with a thirty-day expiry and lists it as pending", () => {
+	it("stores an open row and lists it as pending", () => {
 		const store = open();
 		const proposal = propose(store, {
 			id: "01PROPOSALONE",
@@ -111,9 +104,6 @@ describe("proposals", () => {
 		const row = proposalRow(store, "01PROPOSALONE");
 		assert.equal(row?.closed, 0);
 		assert.equal(row?.payload, JSON.stringify({ body: "alpha" }));
-		const span =
-			Date.parse(proposal.expires_at) - Date.parse(proposal.created_at);
-		assert.equal(span, 30 * 86_400_000);
 		const list = pending(store);
 		assert.equal(list.length, 1);
 		assert.equal(list[0]?.id, "01PROPOSALONE");
@@ -125,7 +115,7 @@ describe("proposals", () => {
 		const stmt = store
 			.handle()
 			.prepare(
-				"INSERT INTO proposals (id, scope, op, target, payload, created_at, expires_at, closed) VALUES (?, 'p:x', 'note', NULL, '{}', ?, '2026-06-01T00:00:00.000Z', 0)",
+				"INSERT INTO proposals (id, scope, op, target, payload, created_at, closed) VALUES (?, 'p:x', 'note', NULL, '{}', ?, 0)",
 			);
 		stmt.run("01NEWER", "2026-02-01T00:00:00.000Z");
 		stmt.run("01OLDER", "2026-01-01T00:00:00.000Z");
@@ -133,52 +123,6 @@ describe("proposals", () => {
 			pending(store).map((item) => item.id),
 			["01OLDER", "01NEWER"],
 		);
-	});
-
-	it("closes only the expired rows and clears their payload", () => {
-		const store = open();
-		propose(store, { id: "01EXPIRED", scope: "p:x", op: "note", payload: {} });
-		propose(store, { id: "01OPEN", scope: "p:x", op: "note", payload: {} });
-		store
-			.handle()
-			.prepare(
-				"UPDATE proposals SET expires_at = '2000-01-01T00:00:00.000Z' WHERE id = '01EXPIRED'",
-			)
-			.run();
-		assert.equal(sweep(store), 1);
-		const closed = proposalRow(store, "01EXPIRED");
-		assert.equal(closed?.closed, 3);
-		assert.equal(closed?.payload, "");
-		const kept = proposalRow(store, "01OPEN");
-		assert.equal(kept?.closed, 0);
-		assert.notEqual(kept?.payload, "");
-		assert.equal(sweep(store), 0);
-		assert.deepEqual(
-			pending(store).map((item) => item.id),
-			["01OPEN"],
-		);
-	});
-
-	it("takes no write lock when no row expires", () => {
-		const dir = mkdtempSync(join(tmpdir(), "memlens-"));
-		dirs.push(dir);
-		const store = new Store(dir);
-		stores.push(store);
-		propose(store, { id: "01FUTURE", scope: "p:x", op: "note", payload: {} });
-		const other = new DatabaseSync(join(dir, "memlens.db"));
-		other.exec("BEGIN IMMEDIATE");
-		try {
-			const started = Date.now();
-			assert.equal(sweep(store), 0);
-			assert.ok(
-				Date.now() - started < 900,
-				"the sweep waited on the write lock of another connection",
-			);
-			assert.equal(proposalRow(store, "01FUTURE")?.closed, 0);
-		} finally {
-			other.exec("ROLLBACK");
-			other.close();
-		}
 	});
 
 	it("applies the payload and closes the row in one transaction", () => {
@@ -247,28 +191,36 @@ describe("proposals", () => {
 		assert.equal(rows(store, "notes"), 0);
 	});
 
-	it("refuses an expired row and an invisible scope without a write", () => {
+	it("accepts an old open row", () => {
 		const store = open();
-		propose(store, { id: "01LATE", scope: "p:x", op: "note", payload: {} });
+		propose(store, { id: "01OLD", scope: "p:x", op: "note", payload: {} });
 		store
 			.handle()
 			.prepare(
-				"UPDATE proposals SET expires_at = '2000-01-01T00:00:00.000Z' WHERE id = '01LATE'",
+				"UPDATE proposals SET created_at = '2000-01-01T00:00:00.000Z' WHERE id = '01OLD'",
 			)
 			.run();
-		assert.throws(
-			() => accept(store, "01LATE", () => {}, ["p:x"]),
-			(error) =>
-				error instanceof MemlensError &&
-				error.code === "NotAllowed" &&
-				error.message === "The proposal is no longer pending or has changed.",
+		assert.equal(pending(store)[0]?.id, "01OLD");
+		let applied = false;
+		accept(
+			store,
+			"01OLD",
+			() => {
+				applied = true;
+			},
+			["p:x"],
 		);
+		assert.equal(applied, true);
+		assert.equal(proposalRow(store, "01OLD")?.closed, 1);
+	});
+
+	it("refuses an invisible scope without a write", () => {
+		const store = open();
 		propose(store, { id: "01HIDDEN", scope: "q:y", op: "note", payload: {} });
 		assert.throws(
 			() => accept(store, "01HIDDEN", () => {}, ["p:x"]),
 			(error) => error instanceof MemlensError && error.code === "NotAllowed",
 		);
-		assert.equal(proposalRow(store, "01LATE")?.closed, 0);
 		assert.equal(proposalRow(store, "01HIDDEN")?.closed, 0);
 	});
 
@@ -391,9 +343,9 @@ describe("repair", () => {
 
 	it("prunes the journal to the row limit", () => {
 		const store = open();
-		addJournal(store, 5);
-		assert.deepEqual(check(store, { journalMax: 2 }), ["prune 3 journal rows"]);
-		assert.equal(rows(store, "journal"), 2);
+		addJournal(store, 50_003);
+		assert.deepEqual(check(store), ["prune 3 journal rows"]);
+		assert.equal(rows(store, "journal"), 50_000);
 	});
 });
 // #endregion FUNC_test_repair
