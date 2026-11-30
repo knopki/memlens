@@ -1,16 +1,12 @@
 /**
  * #region moduleContract
  * @modulecontract
- * @purpose Give the configuration and the data directories of the machine, so each frontend opens
- *   the same directories and no store opens under the working directory.
- * @scope
- *  - The native directories of the platform, the home directory, and the tilde expansion.
- *  - NOT: the pure rules over typed values and the reading of a layer.
- * @invariants
- *  - An absolute XDG root of the environment wins over the native root.
- *  - An unknown home directory raises an error, and no relative path leaves the tilde expansion.
- * @dependencies READS: the environment, the home directory of the operating system
- * @keywords config, path, native, xdg, home, tilde, platform
+ * @purpose Give the configuration and the data directories of the platform, so each frontend opens
+ *   the same directories.
+ * @scope The native directories, the home directory, and the tilde expansion. NOT: the layer load.
+ * @invariants An absolute XDG root of the environment wins over the native root, so no store opens
+ *  under the working directory.
+ * @keywords config, path, xdg, home, tilde, platform
  * #endregion moduleContract
  */
 
@@ -43,11 +39,7 @@ export function expandTilde(
 // #endregion FUNC_expandTilde
 
 // #region FUNC_nativeDirs
-/**
- * @purpose Give the configuration and the data directory of the platform.
- * @invariants An absolute XDG root of the environment wins over the native root. The result holds
- *   absolute paths, so no store opens under the working directory.
- */
+/** @purpose Give the configuration and the data directory of the platform. */
 export function nativeDirs(
 	env: Record<string, string | undefined>,
 	platform: NodeJS.Platform = process.platform,

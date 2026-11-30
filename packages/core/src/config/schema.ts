@@ -59,13 +59,12 @@ function scopeKey(allowRepo: boolean) {
 }
 
 /** One nudge line. The text must hold the part {n}. */
-function nudgeLine(counter: "tool_calls" | "turns") {
-	return z.string().superRefine((line, ctx) => {
+const nudgeLine = () =>
+	z.string().superRefine((line, ctx) => {
 		if (!line.includes("{n}")) {
 			ctx.addIssue({ code: "custom", message: "holds no {n}" });
 		}
 	});
-}
 
 /** The store section of the base layer. */
 function storeSection(defaultPath: Path) {
@@ -140,8 +139,8 @@ function scopeDefaultSection() {
 /** The nudge text section. An absent counter keeps its default line. */
 function nudgeTextSection() {
 	return z.strictObject({
-		tool_calls: nudgeLine("tool_calls").default(NUDGE_TEXTS.tool_calls),
-		turns: nudgeLine("turns").default(NUDGE_TEXTS.turns),
+		tool_calls: nudgeLine().default(NUDGE_TEXTS.tool_calls),
+		turns: nudgeLine().default(NUDGE_TEXTS.turns),
 	}) satisfies z.ZodType<NudgeConfig["text"]>;
 }
 

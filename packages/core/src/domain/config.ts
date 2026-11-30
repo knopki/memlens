@@ -21,11 +21,8 @@ const debug = debuglog("memlens:config");
 
 // #region FUNC_storePath
 /**
- * @purpose Pick the store path by the fixed order, so each frontend opens the same directory.
- * @param flag - The value of `--store`, or null.
- * @param env - The value of `MEMLENS_STORE`, or null.
- * @param base - The store section of the base layer.
- * @returns The store path: the flag first, then the environment, then the file.
+ * @purpose Pick the store path by the fixed order, so each frontend opens the same directory: the
+ *   flag first, then the environment, then the file.
  */
 export function storePath(
 	flag: Path | null,
@@ -43,14 +40,7 @@ export function storePath(
 // #endregion FUNC_storePath
 
 // #region FUNC_profileNames
-/**
- * @purpose List the profile names that a console offers, so the switcher always holds one name.
- * @invariants The list follows the base file order. The list ends with the fallback name when the
- *   base file does not name it.
- * @param base - The base layer.
- * @param fallback - The effective profile name of the session.
- * @returns The offered profile names. The list holds at least the fallback name.
- */
+/** @purpose List the profile names of the base file, so the switcher always holds the fallback name. */
 export function profileNames(base: BaseConfig, fallback: string): string[] {
 	const names = Object.keys(base.profile);
 	debug("Profile names listed", {
@@ -67,10 +57,8 @@ const globPatterns = new Map<string, RegExp>();
 // #region FUNC_globMatches
 /**
  * @purpose Match one glob, so scope lists, rules, and model globs share one rule.
- * @param glob - The pattern. The part `*` matches any text, and the rest matches itself.
- * @param value - The key or name to test.
- * @returns True when the whole value matches the glob.
- * @invariant One glob text compiles at most once, because scope lists compare it with every scope.
+ * @invariants The part `*` matches any text, and the rest matches itself. One glob text compiles
+ *   at most once.
  */
 export function globMatches(glob: Glob, value: string): boolean {
 	let re = globPatterns.get(glob);

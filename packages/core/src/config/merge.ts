@@ -1,17 +1,11 @@
 /**
  * #region moduleContract
  * @modulecontract
- * @purpose Merge the three configuration layers into one resolved configuration, so each caller
- *   reads one object and no frontend repeats the merge orders.
- * @scope
- *  - The merge of the base, the patch, and the preset over typed values.
- *  - NOT: reading a layer and the pure rules over typed values.
- * @invariants
- *  - A later layer wins over an earlier layer: the base, then the patch, then the preset.
- *    A table merges with a table, and a scalar or a list replaces.
- *  - A profile name that the base file does not list resolves to the default profile values.
- * @usecases
- *  - Resolve: caller => gives three layers => gets one resolved configuration
+ * @purpose Merge the three configuration layers into one resolved configuration, so no frontend
+ *   repeats the merge orders.
+ * @scope The merge of the base, the patch, and the preset over typed values. NOT: reading a layer.
+ * @invariants A later layer wins over an earlier layer: the base, then the patch, then the preset.
+ *  A table merges with a table, and a scalar or a list replaces.
  * @keywords config, merge, resolve, layer, profile, budget
  * #endregion moduleContract
  */
@@ -36,14 +30,8 @@ const defaultProfile = (): ProfileConfig => ({
 });
 
 // #region FUNC_resolveConfig
-/**
- * @purpose Merge the three layers into one resolved configuration, so each caller reads one object.
- * @ensures A profile name that the base file does not list resolves to the default profile values.
- * @param base - The base layer.
- * @param patch - The patch layer. Give an empty object when no patch exists.
- * @param preset - The preset layer, or null.
- * @returns The resolved configuration. `defaultProfile` holds the effective profile name.
- */
+/** @purpose Merge the three layers into one resolved configuration. A profile name that the base
+ *   file does not list resolves to the default profile values. */
 export function resolveConfig(
 	base: BaseConfig,
 	patch: PatchConfig,
