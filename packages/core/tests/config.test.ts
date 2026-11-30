@@ -234,6 +234,43 @@ scopes = ["*"]
 });
 
 describe("loadPatchConfig and loadPresetConfig", () => {
+	it("keeps absent section fields out of each override layer", () => {
+		for (const load of [loadPatchConfig, loadPresetConfig]) {
+			expect(load({})).toStrictEqual({});
+			const shared = { budget: {}, nudge: {} };
+			expect(load(shared)).toStrictEqual(shared);
+			const values = { budget: { directions: 2 }, nudge: { turns: 3 } };
+			expect(load(values)).toStrictEqual(values);
+			expect(load({ nudge: { text: { turns: "After {n}" } } })).toStrictEqual({
+				nudge: { text: { ...NUDGE_TEXTS, turns: "After {n}" } },
+			});
+		}
+		for (const values of [
+			{ store: {}, compaction: {} },
+			{ store: { idle: 5 }, compaction: { effort: "high" } },
+		]) {
+			expect(loadPatchConfig(values)).toStrictEqual(values);
+		}
+	});
+
+	it("keeps section validation in each override layer", () => {
+		for (const section of ["store", "budget", "nudge", "compaction"]) {
+			expect(() => loadPatchConfig({ [section]: { unknown: 1 } })).toThrow(
+				/Unrecognized key/,
+			);
+		}
+		for (const [section, field] of [
+			["store", "path"],
+			["budget", "here"],
+			["nudge", "turns"],
+			["compaction", "model"],
+		]) {
+			expect(() =>
+				loadPatchConfig({ [section]: { [field]: undefined } }),
+			).toThrow();
+		}
+	});
+
 	it("reads the given keys only", () => {
 		const patch = loadPatchConfig({
 			budget: { here: 12 },
