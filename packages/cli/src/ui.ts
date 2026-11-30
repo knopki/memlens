@@ -32,10 +32,9 @@ import {
 	STORE,
 	withRuntime,
 } from "./commands.js";
-import { actionRoute } from "./host/action.js";
 import {
-	type Handler,
 	type HostOptions,
+	hostOf,
 	methodAllowed,
 	readBody,
 	requestUrl,
@@ -43,7 +42,7 @@ import {
 	send,
 	setHeaders,
 } from "./host/http.js";
-import { READ_ROUTES } from "./host/read.js";
+import { ROUTES } from "./host/routes.js";
 import { resolveScope } from "./host/scope.js";
 
 const debug = debuglog("memlens:ui");
@@ -179,15 +178,16 @@ async function route(
 			options.storeFlag ?? undefined,
 			async (runtime) => {
 				const scope = resolveScope(runtime, fields, options);
-				const handler: Handler | undefined =
-					url.pathname === "/api/action"
-						? actionRoute
-						: READ_ROUTES[url.pathname];
+				const handler = ROUTES[url.pathname];
 				if (handler === undefined) {
 					send(response, 404, { error: "No such route." });
 					return;
 				}
-				send(response, 200, await handler(runtime, fields, scope, options));
+				send(
+					response,
+					200,
+					await handler(hostOf(runtime, options), fields, scope),
+				);
 				debug("Request done", {
 					event: "response",
 					path: url.pathname,

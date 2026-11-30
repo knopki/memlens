@@ -66,24 +66,21 @@ import { alignedRangeOf } from "./tree.js";
 
 const debug = debuglog("memlens:console");
 
+// #region INTERFACE_ConsoleHostFacts
+export interface ConsoleHostFacts {
+	readonly profiles: readonly string[];
+	readonly path: string;
+	readonly allowDelete: boolean;
+}
+// #endregion INTERFACE_ConsoleHostFacts
+
 // #region INTERFACE_ConsoleHost
-export interface ConsoleHost {
+export interface ConsoleHost extends ConsoleHostFacts {
 	readonly store: Store;
 	readonly config: ResolvedConfig;
 	readonly scopes: readonly ScopeKey[];
 }
 // #endregion INTERFACE_ConsoleHost
-
-// #region FUNC_consoleHost
-/** @purpose Give one console host from its parts, so both hosts build the same backend context. */
-export function consoleHost(
-	store: Store,
-	config: ResolvedConfig,
-	scopes: readonly ScopeKey[],
-): ConsoleHost {
-	return { store, config, scopes };
-}
-// #endregion FUNC_consoleHost
 
 export type Fields = Record<string, unknown>;
 
@@ -119,7 +116,10 @@ function isoField(fields: Fields, key: string): string | undefined {
 // #region FUNC_allowedScope
 /** @purpose Refuse a scope outside the profile of the host, so one request changes no record of
  *   another profile. */
-export function allowedScope(host: ConsoleHost, raw: string): ScopeKey {
+export function allowedScope(
+	host: Pick<ConsoleHost, "config">,
+	raw: string,
+): ScopeKey {
 	if (!validateScopeKey(raw))
 		throw new MemlensError("Usage", "The scope key is invalid.");
 	const key = raw as ScopeKey;
@@ -187,39 +187,6 @@ export function consoleAction(
 }
 // #endregion FUNC_consoleAction
 
-// #region FUNC_consoleCompact
-/**
- * @purpose Give one compaction job, or write one answer, so each host compacts in one way.
- */
-export function consoleCompact(
-	host: ConsoleHost,
-	scope: ScopeKey,
-	fields: Fields,
-): unknown {
-	if (fields.action === "compact") {
-		const job = prepareJob(host.store, scope, { scopeKeys: host.scopes });
-		return {
-			inputs: job.inputs,
-			job: job.job,
-			copies: job.published - job.joined,
-			joins: job.joined,
-		};
-	}
-	const answers = parseAnswerText(text(fields, "answers"));
-	const copied = Array.isArray(fields.inputs)
-		? (fields.inputs as readonly BuildInput[])
-		: null;
-	if (!copied)
-		throw new MemlensError("Usage", "The answer needs copied inputs.");
-	const { built, rejected } = applyAnswers(host.store, scope, answers, copied);
-	return {
-		built,
-		rejected: rejected.length,
-		rejectedRanges: rejected.map((item) => item.addr),
-	};
-}
-// #endregion FUNC_consoleCompact
-
 // #region FUNC_consoleActionRoute
 /**
  * @purpose Route one console action of any host, so the compact dispatch and the delete permission
@@ -229,15 +196,37 @@ export function consoleActionRoute(
 	host: ConsoleHost,
 	fields: Fields,
 	scope: ScopeKey,
-	options: { readonly allowDelete: boolean },
 ): unknown {
 	const action = text(fields, "action");
-	if (action === "compact" || action === "compact-answer")
-		return consoleCompact(host, scope, fields);
-	if (
-		(action === "delete" || action === "scope-delete") &&
-		!options.allowDelete
-	)
+	if (action === "compact") {
+		const job = prepareJob(host.store, scope, { scopeKeys: host.scopes });
+		return {
+			inputs: job.inputs,
+			job: job.job,
+			copies: job.published - job.joined,
+			joins: job.joined,
+		};
+	}
+	if (action === "compact-answer") {
+		const answers = parseAnswerText(text(fields, "answers"));
+		const copied = Array.isArray(fields.inputs)
+			? (fields.inputs as readonly BuildInput[])
+			: null;
+		if (!copied)
+			throw new MemlensError("Usage", "The answer needs copied inputs.");
+		const { built, rejected } = applyAnswers(
+			host.store,
+			scope,
+			answers,
+			copied,
+		);
+		return {
+			built,
+			rejected: rejected.length,
+			rejectedRanges: rejected.map((item) => item.addr),
+		};
+	}
+	if ((action === "delete" || action === "scope-delete") && !host.allowDelete)
 		throw new MemlensError(
 			"NotAllowed",
 			"Delete needs the delete permission and a confirmation.",
@@ -476,13 +465,16 @@ export interface ConsoleViewAnswer extends ConsoleModel {
 }
 // #endregion INTERFACE_ConsoleViewAnswer
 
-// #region FUNC_consoleView
-/** @purpose Give the console model of one scope with its proposals and its policy. */
-export async function consoleView(
+// #region FUNC_consoleViewAnswer
+/**
+ * @purpose Give the console model of one scope with the facts of its host, so each host assembles
+ *   the view answer in one place.
+ */
+export async function consoleViewAnswer(
 	host: ConsoleHost,
 	fields: Fields,
 	scope: ScopeKey,
-): Promise<ConsoleViewAnswer> {
+): Promise<ConsoleViewAnswer & ConsoleHostFacts> {
 	const kind = text(fields, "kind");
 	const screen = text(fields, "screen") || "overview";
 	if (!(CONSOLE_SCREENS as readonly string[]).includes(screen))
@@ -501,33 +493,9 @@ export async function consoleView(
 		...(screen === "proposals" ? { proposals: pending(host.store) } : {}),
 		backend: "sqlite",
 		...(screen === "review" ? { reviewPolicy: host.config.review } : {}),
-	};
-}
-// #endregion FUNC_consoleView
-
-// #region INTERFACE_ConsoleHostFacts
-export interface ConsoleHostFacts {
-	readonly profiles: readonly string[];
-	readonly path: string;
-	readonly allowDelete: boolean;
-}
-// #endregion INTERFACE_ConsoleHostFacts
-
-// #region FUNC_consoleViewAnswer
-/** @purpose Give the console model of one scope with the facts of one host, so each host assembles
- *   the view answer in one place. */
-export async function consoleViewAnswer(
-	host: ConsoleHost,
-	fields: Fields,
-	scope: ScopeKey,
-	facts: ConsoleHostFacts,
-): Promise<ConsoleViewAnswer & ConsoleHostFacts> {
-	const model = await consoleView(host, fields, scope);
-	return {
-		...model,
-		profiles: [...facts.profiles],
-		path: facts.path,
-		allowDelete: facts.allowDelete,
+		profiles: [...host.profiles],
+		path: host.path,
+		allowDelete: host.allowDelete,
 	};
 }
 // #endregion FUNC_consoleViewAnswer

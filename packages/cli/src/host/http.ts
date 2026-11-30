@@ -16,9 +16,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { debuglog } from "node:util";
 import {
 	type ConsoleHost,
-	consoleHost,
 	type Fields,
 	MemlensError,
+	profileNames,
 	type ScopeKey,
 } from "@memlens/core";
 import type { Runtime } from "../runtime.js";
@@ -36,16 +36,26 @@ export interface HostOptions {
 
 /** One console handler: one read route or the action route. */
 export type Handler = (
-	runtime: Runtime,
+	host: ConsoleHost,
 	fields: Fields,
 	scope: ScopeKey,
-	options: HostOptions,
 ) => unknown | Promise<unknown>;
 
 // #region FUNC_hostOf
-/** @purpose Give the backend context of one runtime, so one adapter holds no host rule. */
-export function hostOf(runtime: Runtime): ConsoleHost {
-	return consoleHost(runtime.store, runtime.config, runtime.scopes);
+/**
+ * @purpose Give the backend context of one runtime, so each route holds no host rule.
+ * @invariants The context states the profile names of the base file, the store path, and the
+ *   delete permission of the options.
+ */
+export function hostOf(runtime: Runtime, options: HostOptions): ConsoleHost {
+	return {
+		store: runtime.store,
+		config: runtime.config,
+		scopes: runtime.scopes,
+		profiles: profileNames(runtime.base, runtime.base.defaultProfile),
+		path: runtime.path,
+		allowDelete: options.allowDelete === true,
+	};
 }
 // #endregion FUNC_hostOf
 

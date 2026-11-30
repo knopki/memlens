@@ -42,7 +42,7 @@ export function resolveScope(
 		runtime.config.profile.scopes.find(concreteScopeKey) ??
 		fallback;
 	return allowedScope(
-		hostOf(runtime),
+		hostOf(runtime, options),
 		requested || fresh || (profileLists(runtime, fallback) ? fallback : first),
 	);
 }

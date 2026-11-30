@@ -19,15 +19,17 @@ import type { Agent } from "@deepseek-ai/dsh-agent";
 import { createScope } from "@deepseek-ai/dsh-scope";
 import type { TypertCodec } from "@deepseek-ai/dsh-typert-protocol";
 import { TypertRegistry } from "@deepseek-ai/dsh-typert-registry";
-import { type ConsoleScreen, note } from "@memlens/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { actionRoute } from "../src/console/action.js";
 import {
-	catalogAnswer,
-	openAnswer,
-	searchAnswer,
-	viewAnswer,
-} from "../src/console/read.js";
+	type ConsoleScreen,
+	consoleActionRoute,
+	consoleCatalog,
+	consoleOpen,
+	consoleSearch,
+	consoleViewAnswer,
+	type Fields,
+	note,
+} from "@memlens/core";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	CONSOLE_METHODS,
 	CONSOLE_NAMESPACE,
@@ -40,7 +42,11 @@ import {
 	consoleDescriptors,
 	consoleResultSchemas,
 } from "../src/console/remote-contract.js";
-import { type ConsoleRequest, requestScope } from "../src/console/scope.js";
+import {
+	type ConsoleRequest,
+	hostOf,
+	requestScope,
+} from "../src/console/scope.js";
 import { statusAnswer } from "../src/console/status.js";
 import { Memlens } from "../src/service.js";
 import type { MemoryWorker } from "../src/worker.js";
@@ -157,6 +163,16 @@ function composition(): {
 	};
 }
 // #endregion FUNC_composition
+
+// #region FUNC_viewOf
+/** @purpose Answer one view of one request with other fields. */
+function viewOf(
+	request: ConsoleRequest,
+	fields: Fields,
+): ReturnType<typeof consoleViewAnswer> {
+	return consoleViewAnswer(hostOf(request), fields, request.scope);
+}
+// #endregion FUNC_viewOf
 
 describe("console scope of a profile request", () => {
 	it("opens on the scope of the newest note and keeps the active scope otherwise", () => {
@@ -370,26 +386,20 @@ describe("console Remote input schemas", () => {
 describe("console Remote result schemas", () => {
 	it("accepts the real answer of each console operation", async () => {
 		const { request } = composition();
+		const host = hostOf(request);
+		const { scope } = request;
 		const fields = { ...request.fields };
 		const answers: Record<ConsoleMethod, unknown> = {
-			view: await viewAnswer({ ...request, fields: { ...fields, kind: "" } }),
-			search: searchAnswer({
-				...request,
-				fields: { ...fields, query: "console" },
-			}),
-			open: openAnswer({
-				...request,
-				fields: { ...fields, target: `${request.scope}#0` },
-			}),
-			catalog: await catalogAnswer({
-				...request,
-				fields: { ...fields, start: "0", level: "1" },
-			}),
+			view: await viewOf(request, { ...fields, kind: "" }),
+			search: consoleSearch(host, { ...fields, query: "console" }),
+			open: consoleOpen(host, { ...fields, target: `${scope}#0` }, scope),
+			catalog: await consoleCatalog(
+				host,
+				{ ...fields, start: "0", level: "1" },
+				scope,
+			),
 			status: statusAnswer(request, worker),
-			action: await actionRoute({
-				...request,
-				fields: { ...fields, action: "compact" },
-			}),
+			action: consoleActionRoute(host, { ...fields, action: "compact" }, scope),
 		};
 		for (const method of CONSOLE_METHODS) {
 			const schema = consoleResultSchemas[method];
@@ -397,10 +407,11 @@ describe("console Remote result schemas", () => {
 			expect(schema.parse(answers[method])).toEqual(answers[method]);
 			debug("Answer parsed", { event: "result", method });
 		}
-		const saved = await actionRoute({
-			...request,
-			fields: { ...fields, action: "note", body: "One more note." },
-		});
+		const saved = consoleActionRoute(
+			host,
+			{ ...fields, action: "note", body: "One more note." },
+			scope,
+		);
 		expect(saved).toMatchObject({ id: expect.any(String) });
 		expect(consoleResultSchemas.action.parse(saved)).toEqual(saved);
 	});
@@ -417,7 +428,7 @@ describe("console Remote result schemas", () => {
 			"maintenance",
 			"session",
 		] as const) {
-			const answer = await viewAnswer({ ...request, fields: { screen } });
+			const answer = await viewOf(request, { screen });
 			expect(answer.screen).toBe(screen);
 			expect(consoleResultSchemas.view.parse(answer)).toEqual(answer);
 		}
@@ -425,8 +436,7 @@ describe("console Remote result schemas", () => {
 
 	it("gives each screen the fields of that screen only", async () => {
 		const { request } = composition();
-		const answerOf = (screen: ConsoleScreen) =>
-			viewAnswer({ ...request, fields: { screen } });
+		const answerOf = (screen: ConsoleScreen) => viewOf(request, { screen });
 		const overview = await answerOf("overview");
 		expect(overview.text).toBeTypeOf("string");
 		expect(overview.budgets).toBeDefined();
@@ -455,7 +465,7 @@ describe("console Remote result schemas", () => {
 	it("rejects a result of a drifted shape", async () => {
 		const view = consoleResultSchemas.view;
 		expect(() => view.parse({ profile: "default" })).toThrow();
-		const answer = await viewAnswer({ ...composition().request, fields: {} });
+		const answer = await viewOf(composition().request, {});
 		expect(() => view.parse({ ...answer, records: [] })).toThrow();
 		expect(() =>
 			consoleResultSchemas.action.parse({ id: "x", unknown_field: 1 }),

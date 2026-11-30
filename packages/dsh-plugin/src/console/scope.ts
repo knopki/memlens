@@ -3,10 +3,11 @@
  * @purpose Resolve the fields and the scope of one console request, so every handler works on one
  *   scope that the profile of the request lists.
  * @scope
- *  - The request type, the request scope, and the backend context of one memory.
+ *  - The request type, the request scope, and the backend context of one request.
  *  - NOT: the transport, the reads, the actions, the status, and the listed scope check.
  * @invariants The session supplies the active scope and the profile of a session request. A profile
  *   request names its profile, and the host file gives its fallback scope.
+ * @invariants The plugin host permits the delete action through the harness Remote service.
  * @keywords console, scope, profile, request, field, host
  * #endregion moduleContract
  */
@@ -17,7 +18,6 @@ import {
 	allowedScope,
 	type ConsoleHost,
 	concreteScopeKey,
-	consoleHost,
 	type Fields,
 	newestScope,
 	type ScopeKey,
@@ -46,9 +46,21 @@ export interface ConsoleRequest {
 // #endregion INTERFACE_ConsoleRequest
 
 // #region FUNC_hostOf
-/** @purpose Give the backend context of one memory, so one adapter holds no host rule. */
-export function hostOf(memory: AgentMemory): ConsoleHost {
-	return consoleHost(memory.store, memory.config, visibleScopeList(memory));
+/**
+ * @purpose Give the backend context of one console request, so each operation holds no host rule.
+ * @invariants The context states the store path of the memory, the profile names of the base file,
+ *   and the delete permission of the plugin host.
+ */
+export function hostOf(request: ConsoleRequest): ConsoleHost {
+	const { memory } = request;
+	return {
+		store: memory.store,
+		config: memory.config,
+		scopes: visibleScopeList(memory),
+		profiles: request.profiles,
+		path: memory.config.store.path,
+		allowDelete: true,
+	};
 }
 // #endregion FUNC_hostOf
 
@@ -68,7 +80,9 @@ export function requestScope(
 	requested: string,
 	newest = false,
 ): ScopeKey {
-	if (requested) return allowedScope(hostOf(memory), requested);
+	// The scope check reads the profile of the configuration only.
+	const check: Pick<ConsoleHost, "config"> = { config: memory.config };
+	if (requested) return allowedScope(check, requested);
 	const visible = memory.storeState.ready ? visibleScopeList(memory) : [];
 	const active = memory.scope;
 	const fresh =
@@ -86,6 +100,6 @@ export function requestScope(
 	// check. A requested scope still passes the check, because the request names it.
 	return requested === "" && !memory.storeState.ready
 		? scope
-		: allowedScope(hostOf(memory), scope);
+		: allowedScope(check, scope);
 }
 // #endregion FUNC_requestScope

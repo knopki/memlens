@@ -1,5 +1,6 @@
 /**
  * #region moduleContract
+ * @modulecontract
  * @purpose Serve the console reads and the console actions over the harness Remote service, so the
  *   tab reads and writes the memory of its own session with no plugin HTTP route.
  * @scope
@@ -28,11 +29,18 @@ import {
 	TypertRemoteService,
 } from "@deepseek-ai/dsh-typert-protocol";
 import type { TypertContribution } from "@deepseek-ai/dsh-typert-registry";
-import { type Fields, MemlensError, text } from "@memlens/core";
+import {
+	consoleActionRoute,
+	consoleCatalog,
+	consoleOpen,
+	consoleSearch,
+	consoleViewAnswer,
+	type Fields,
+	MemlensError,
+	text,
+} from "@memlens/core";
 import type { Memlens } from "../service.js";
 import type { MemoryWorker } from "../worker.js";
-import { actionRoute } from "./action.js";
-import { catalogAnswer, openAnswer, searchAnswer, viewAnswer } from "./read.js";
 import {
 	CONSOLE_NAMESPACE,
 	CONSOLE_PACKAGE,
@@ -42,13 +50,10 @@ import {
 	type ConsoleResults,
 	consoleDescriptors,
 } from "./remote-contract.js";
-import { type ConsoleRequest, requestScope } from "./scope.js";
+import { type ConsoleRequest, hostOf, requestScope } from "./scope.js";
 import { statusAnswer, trackSnapshots } from "./status.js";
 
 const debug = debuglog("memlens:plugin:console");
-
-/** One console answer function. */
-type Handler = (request: ConsoleRequest) => unknown | Promise<unknown>;
 
 /** The package model of the host contribution. The plugin exposes no reflected service. */
 const EMPTY_MODEL = { services: [], events: [], objects: [] } as const;
@@ -76,6 +81,8 @@ function hostContribution(): TypertContribution {
 /**
  * @purpose Give the harness Gateway one Remote service for the console operations of a surface.
  * @invariants The Cordis key is `memlensRemote` and the wire namespace is `memlens`.
+ * @invariants Each console method stays one explicit class method, because the harness Gateway
+ *   calls the method of the descriptor name on the service.
  * @invariants A session input reads the agent, and a profile input reads the profile of the base
  *   file.
  * @invariants A disposed plugin removes the service and the descriptors together.
@@ -83,7 +90,6 @@ function hostContribution(): TypertContribution {
 export class ConsoleRemote extends TypertRemoteService {
 	private readonly memlens: Memlens;
 	private readonly worker: () => MemoryWorker | undefined;
-	private readonly methods: Readonly<Record<ConsoleMethod, Handler>>;
 
 	constructor(
 		ctx: Context,
@@ -93,72 +99,76 @@ export class ConsoleRemote extends TypertRemoteService {
 		super(ctx, CONSOLE_SERVICE, { namespace: CONSOLE_NAMESPACE });
 		this.memlens = memlens;
 		this.worker = worker;
-		this.methods = {
-			view: viewAnswer,
-			search: searchAnswer,
-			open: openAnswer,
-			catalog: catalogAnswer,
-			status: (request) => statusAnswer(request, this.worker()),
-			action: actionRoute,
-		};
 	}
 
 	// #region METHOD_view
 	/** @purpose Answer one console view. */
 	view(input: ConsoleInputs["view"]): Promise<ConsoleResults["view"]> {
-		return this.answer("view", input);
+		return this.run("view", input, (request) =>
+			consoleViewAnswer(hostOf(request), request.fields, request.scope),
+		);
 	}
 	// #endregion METHOD_view
 
 	// #region METHOD_search
 	/** @purpose Answer one console search. */
 	search(input: ConsoleInputs["search"]): Promise<ConsoleResults["search"]> {
-		return this.answer("search", input);
+		return this.run("search", input, (request) =>
+			consoleSearch(hostOf(request), request.fields),
+		);
 	}
 	// #endregion METHOD_search
 
 	// #region METHOD_open
 	/** @purpose Answer one console open. */
 	open(input: ConsoleInputs["open"]): Promise<ConsoleResults["open"]> {
-		return this.answer("open", input);
+		return this.run("open", input, (request) =>
+			consoleOpen(hostOf(request), request.fields, request.scope),
+		);
 	}
 	// #endregion METHOD_open
 
 	// #region METHOD_catalog
 	/** @purpose Answer one console catalog level. */
 	catalog(input: ConsoleInputs["catalog"]): Promise<ConsoleResults["catalog"]> {
-		return this.answer("catalog", input);
+		return this.run("catalog", input, (request) =>
+			consoleCatalog(hostOf(request), request.fields, request.scope),
+		);
 	}
 	// #endregion METHOD_catalog
 
 	// #region METHOD_status
 	/** @purpose Answer the host state of one session. */
 	status(input: ConsoleInputs["status"]): Promise<ConsoleResults["status"]> {
-		return this.answer("status", input);
+		return this.run("status", input, (request) =>
+			statusAnswer(request, this.worker()),
+		);
 	}
 	// #endregion METHOD_status
 
 	// #region METHOD_action
 	/** @purpose Apply one console action. */
 	action(input: ConsoleInputs["action"]): Promise<ConsoleResults["action"]> {
-		return this.answer("action", input);
+		return this.run("action", input, (request) =>
+			consoleActionRoute(hostOf(request), request.fields, request.scope),
+		);
 	}
 	// #endregion METHOD_action
 
-	// #region METHOD_answer
+	// #region METHOD_run
 	/**
-	 * @purpose Resolve the session and run the method.
+	 * @purpose Resolve the session, run one console operation, and map each error of the call.
 	 * @invariants A session that the host does not hold gives a request error.
 	 * @invariants A Memlens error becomes one request error with its message.
 	 */
-	private async answer<M extends ConsoleMethod>(
+	private async run<M extends ConsoleMethod>(
 		method: M,
 		input: ConsoleInputs[M],
+		operation: (request: ConsoleRequest) => unknown | Promise<unknown>,
 	): Promise<ConsoleResults[M]> {
 		const started = Date.now();
 		try {
-			const request = this.request(input);
-			const answer = await this.methods[method](request);
+			const answer = await operation(this.request(input));
 			debug("Remote answered", {
 				event: "answer",
 				method,
@@ -179,7 +189,7 @@ export class ConsoleRemote extends TypertRemoteService {
 			throw error;
 		}
 	}
-	// #endregion METHOD_answer
+	// #endregion METHOD_run
 
 	// #region METHOD_request
 	/**
