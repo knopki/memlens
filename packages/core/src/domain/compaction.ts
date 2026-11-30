@@ -15,7 +15,7 @@
  * #endregion moduleContract
  */
 
-import { debuglog } from "node:util";
+import { debuglog, isDeepStrictEqual } from "node:util";
 import {
 	type BuildRead,
 	buildInput,
@@ -448,19 +448,6 @@ export function parseAnswerText(text: string): readonly Answer[] {
 }
 // #endregion FUNC_parseAnswerText
 
-/** Render one build input with sorted keys. */
-function canonical(value: unknown): string {
-	return JSON.stringify(value, (_key, item) =>
-		item !== null && typeof item === "object" && !Array.isArray(item)
-			? Object.fromEntries(
-					Object.keys(item)
-						.sort()
-						.map((key) => [key, (item as Record<string, unknown>)[key]]),
-				)
-			: item,
-	);
-}
-
 // #region FUNC_builtRange
 /** @purpose Tell whether one range already holds a valid node, so a new answer for it is stale. */
 function builtRange(
@@ -504,7 +491,7 @@ export function applyAnswers(
 		if (
 			current === null ||
 			(copied !== null &&
-				!copied.some((value) => canonical(value) === canonical(current.input)))
+				!copied.some((value) => isDeepStrictEqual(value, current.input)))
 		) {
 			rejected.push({ addr: answer.addr, reason: "stale" });
 			continue;
