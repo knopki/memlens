@@ -43,6 +43,7 @@ import {
 	MERGE_SYSTEM_BATCH,
 	type MergeModel,
 	NODE_TARGET,
+	parseAnswerLine,
 	parseBatchAnswer,
 } from "./merge-line.js";
 
@@ -418,29 +419,30 @@ export function parseAnswerText(text: string): readonly Answer[] {
 	for (const raw of text.split("\n")) {
 		const line = raw.trim();
 		if (!line) continue;
-		const match = /^#(\d+)-(\d+): ?(.*)$/.exec(line);
-		if (!match?.[1] || !match[2] || match[3] === undefined)
+		const parsed = parseAnswerLine(line);
+		if (!parsed)
 			throw new MemlensError(
 				"Data",
 				`The answer line "${line}" needs the form "#a-b: text".`,
 			);
-		const start = Number(match[1]);
-		const end = Number(match[2]);
-		const size = end - start + 1;
+		const size = parsed.end - parsed.start + 1;
 		const level = Math.log2(size);
-		if (!Number.isInteger(level) || level < 1 || start % size !== 0)
+		if (!Number.isInteger(level) || level < 1 || parsed.start % size !== 0)
 			throw new MemlensError(
 				"Data",
-				`The answer address #${match[1]}-${match[2]} is not one aligned range.`,
+				`The answer address ${parsed.addr} is not one aligned range.`,
 			);
-		const addr = `#${match[1]}-${match[2]}`;
-		if (seen.has(addr))
+		if (seen.has(parsed.addr))
 			throw new MemlensError(
 				"Data",
-				`The input holds two answers for ${addr}.`,
+				`The input holds two answers for ${parsed.addr}.`,
 			);
-		seen.add(addr);
-		answers.push({ addr, range: { start, level }, text: match[3] });
+		seen.add(parsed.addr);
+		answers.push({
+			addr: parsed.addr,
+			range: { start: parsed.start, level },
+			text: parsed.text,
+		});
 	}
 	if (!answers.length)
 		throw new MemlensError("Data", "The answer holds no line.");

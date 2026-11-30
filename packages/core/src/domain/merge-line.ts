@@ -2,8 +2,8 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Build one summary line from one pair of children, so the reader can tell which threads live below.
- * @scope The merge prompt and its batch form, the copy and join rules, the batch
- * answer, and the shrink check.
+ * @scope The merge prompt and its batch form, the copy and join rules, the answer
+ * line form, the batch answer, and the shrink check.
  *  NOT: the triggers, the timers, the model service, and the store locks.
  * @invariants A line holds at most 640 characters, and a cut text takes the truncated flag.
  * @keywords merge, line, retelling, prompt, batch, parse, retry, summary
@@ -282,6 +282,24 @@ export function answerLine(input: BuildInput, text: string): LineBuild {
 }
 // #endregion FUNC_answerLine
 
+// #region FUNC_parseAnswerLine
+/**
+ * @purpose Split one trimmed answer line into its parts, so both answer readers share one form.
+ */
+export function parseAnswerLine(
+	line: string,
+): { addr: string; start: number; end: number; text: string } | null {
+	const match = /^#(\d+)-(\d+): ?(.*)$/.exec(line);
+	if (!match?.[1] || !match[2] || match[3] === undefined) return null;
+	return {
+		addr: `#${match[1]}-${match[2]}`,
+		start: Number(match[1]),
+		end: Number(match[2]),
+		text: match[3],
+	};
+}
+// #endregion FUNC_parseAnswerLine
+
 // #region FUNC_parseBatchAnswer
 /**
  * @purpose Read the usable lines of a batch answer.
@@ -297,19 +315,17 @@ export function parseBatchAnswer(
 	const seen = new Set<string>();
 	const result = new Map<string, string>();
 	for (const raw of answer.split("\n")) {
-		const text = raw.trim();
-		if (!text) continue;
-		const match = /^#(\d+)-(\d+): ?(.*)$/.exec(text);
-		if (!match?.[1] || !match[2] || match[3] === undefined) continue;
-		const key = `#${match[1]}-${match[2]}`;
-		if (!wanted.has(key)) continue;
-		if (seen.has(key)) {
-			debug("Batch line repeated", { range: key });
-			result.delete(key);
+		const line = raw.trim();
+		if (!line) continue;
+		const parsed = parseAnswerLine(line);
+		if (!parsed || !wanted.has(parsed.addr)) continue;
+		if (seen.has(parsed.addr)) {
+			debug("Batch line repeated", { range: parsed.addr });
+			result.delete(parsed.addr);
 			continue;
 		}
-		seen.add(key);
-		result.set(key, match[3]);
+		seen.add(parsed.addr);
+		result.set(parsed.addr, parsed.text);
 	}
 	debug("Batch answer read", {
 		requested: inputs.length,
