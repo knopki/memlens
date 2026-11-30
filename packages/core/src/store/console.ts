@@ -12,7 +12,7 @@
 
 import { debuglog } from "node:util";
 import type { NoteKind, ScopeKey } from "../types/primitives.js";
-import { reviewClause } from "./reads.js";
+import { reviewClause, scopeNarrow } from "./reads.js";
 import type { Store } from "./store.js";
 import type { Note } from "./types.js";
 
@@ -65,28 +65,28 @@ export function reviewRows(
 	readonly next: readonly ReviewRow[];
 	readonly nextTotal: number;
 } {
-	const where = (operator: "<=" | ">"): string =>
-		`scope = ? AND ${reviewClause(operator)}${kind ? " AND kind = ?" : ""}`;
-	const args = kind ? [scope, now, kind] : [scope, now];
-	const list = (operator: "<=" | ">", limit: string): readonly ReviewRow[] =>
-		store
+	const args = [now, ...(kind === null ? [] : [kind]), scope];
+	const list = (operator: "<=" | ">", limit: number) => {
+		const rows = store
 			.handle()
 			.prepare(
-				`SELECT scope, pos, ts, kind, body, review_at FROM notes WHERE ${where(operator)} ORDER BY review_at, pos ${limit}`,
+				`SELECT scope, pos, ts, kind, body, review_at, COUNT(*) OVER () AS total
+				FROM notes WHERE ${reviewClause(operator)}${kind === null ? "" : " AND kind = ?"}${scopeNarrow([scope])}
+				ORDER BY review_at, pos LIMIT ?`,
 			)
-			.all(...args) as unknown as ReviewRow[];
-	const count = (operator: "<=" | ">"): number =>
-		Number(
-			store
-				.handle()
-				.prepare(`SELECT COUNT(*) AS total FROM notes WHERE ${where(operator)}`)
-				.get(...args)?.total ?? 0,
-		);
+			.all(...args, limit) as unknown as (ReviewRow & { total: number })[];
+		return {
+			rows: rows.map(({ total: _total, ...row }) => row),
+			total: Number(rows[0]?.total ?? 0),
+		};
+	};
+	const due = list("<=", CONSOLE_LIST_LIMIT);
+	const next = list(">", 10);
 	const result = {
-		due: list("<=", `LIMIT ${CONSOLE_LIST_LIMIT}`),
-		dueTotal: count("<="),
-		next: list(">", "LIMIT 10"),
-		nextTotal: count(">"),
+		due: due.rows,
+		dueTotal: due.total,
+		next: next.rows,
+		nextTotal: next.total,
 	};
 	debug("Review rows read", {
 		scope,

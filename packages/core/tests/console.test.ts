@@ -33,7 +33,7 @@ import {
 	consoleViewAnswer,
 } from "../src/domain/console-backend.js";
 import { hereLines } from "../src/domain/context.js";
-import { CONSOLE_LIST_LIMIT } from "../src/store/console.js";
+import { CONSOLE_LIST_LIMIT, reviewRows } from "../src/store/console.js";
 import { Store } from "../src/store/store.js";
 import { loadView, sliceOf } from "../src/store/view.js";
 import type { ScopeKey } from "../src/types/primitives.js";
@@ -626,6 +626,41 @@ describe("console screens", () => {
 		expect(model.review).toHaveLength(CONSOLE_LIST_LIMIT);
 		expect(model.review?.[0]?.body).toBe("due 0");
 		expect(model.reviewTotal).toBe(60);
+	});
+
+	it("reads each review page and its full total in one query", () => {
+		const store = newStore();
+		for (let pos = 0; pos < 72; pos += 1)
+			addNote(store, {
+				pos,
+				body: `review ${pos}`,
+				review_at: pos < 60 ? NOW : "2026-12-01",
+			});
+		const { calls } = watchSql(store);
+		const rows = reviewRows(store, "project:a", NOW, null);
+		expect(rows.due).toHaveLength(CONSOLE_LIST_LIMIT);
+		expect(rows.dueTotal).toBe(60);
+		expect(rows.next).toHaveLength(10);
+		expect(rows.nextTotal).toBe(12);
+		expect(rows.due.map((row) => row.pos)).toEqual(
+			Array.from({ length: CONSOLE_LIST_LIMIT }, (_, pos) => pos),
+		);
+		expect(rows.next.map((row) => row.pos)).toEqual(
+			Array.from({ length: 10 }, (_, pos) => pos + 60),
+		);
+		expect(rows.due[0]).not.toHaveProperty("total");
+		expect(rows.next[0]).not.toHaveProperty("total");
+		expect(calls).toHaveLength(2);
+		expect(calls.map((call) => call.args)).toEqual([
+			[NOW, "project:a", CONSOLE_LIST_LIMIT],
+			[NOW, "project:a", 10],
+		]);
+		expect(reviewRows(store, "project:empty", NOW, null)).toEqual({
+			due: [],
+			dueTotal: 0,
+			next: [],
+			nextTotal: 0,
+		});
 	});
 
 	it("gives the build totals and the counts by level", async () => {
