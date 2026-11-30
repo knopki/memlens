@@ -17,6 +17,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { afterAll, describe, it } from "vitest";
 import { formatVersion } from "../src/store/clock.js";
 import { nullable } from "../src/store/rows.js";
+import { setMeta } from "../src/store/schema.js";
 import { insertSlot } from "../src/store/slots.js";
 import { Store } from "../src/store/store.js";
 import {
@@ -61,12 +62,7 @@ function version(tick: number, store = "fixture-store"): string {
 }
 
 function setClock(store: Store, value: string): void {
-	store
-		.handle()
-		.prepare(
-			"INSERT INTO meta (key, value) VALUES ('clock', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-		)
-		.run(value);
+	setMeta(store.handle(), "clock", value);
 }
 
 /** The fields of one raw SQL fixture note. */

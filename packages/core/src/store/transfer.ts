@@ -26,6 +26,7 @@ import {
 	type NoteColumn,
 	noteFromRow,
 } from "./rows.js";
+import { setMeta } from "./schema.js";
 import { ScopeSlots, type SlotShift } from "./slot-model.js";
 import type { Store } from "./store.js";
 import {
@@ -37,12 +38,7 @@ import {
 	refsOfRow,
 	rowLine,
 } from "./transfer-format.js";
-import {
-	type Decision,
-	foldClock,
-	mergeRow,
-	setClock,
-} from "./transfer-merge.js";
+import { type Decision, foldClock, mergeRow } from "./transfer-merge.js";
 
 const debug = debuglog("memlens:transfer");
 
@@ -315,7 +311,7 @@ function applyRows(
 ): ImportResult {
 	return store.publish((tx) => {
 		const sql = statementsOf(tx.db);
-		if (clock !== "") setClock(tx.db, clock);
+		if (clock !== "") setMeta(tx.db, "clock", clock);
 		const plan = planRows(tx, sql, ordered);
 		applyPlan(tx.db, sql, plan);
 		return plan.result;
