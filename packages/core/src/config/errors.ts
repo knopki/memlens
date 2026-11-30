@@ -23,7 +23,7 @@ export function parseLayer<T>(schema: z.ZodType<T>, value: unknown): T {
 }
 // #endregion FUNC_parseLayer
 
-/** The first issue, with its dotted path in front of the zod message. */
+/** Build the data error of the first issue, with its dotted path. */
 function configError(error: z.ZodError): MemlensError {
 	const issue = error.issues[0];
 	if (issue === undefined) {

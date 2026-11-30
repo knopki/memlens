@@ -7,7 +7,6 @@
  * @invariants One publish call owns one transaction.
  * @invariants The index changes before the content row, because the external-content table needs the old values.
  * @invariants A write that changes a covered slot deletes each node over that slot and over the moved tail.
- * @dependencies USES API: node:sqlite
  * @keywords note, amend, hide, restore, redact, review, fts, journal, slot, supersede
  * #endregion moduleContract
  */
@@ -81,7 +80,6 @@ export interface AmendInput {
  * @invariants The duplicate check and the insert share one write transaction, so two writers cannot
  *   both pass the check.
  * @invariants Each supersede target exists in the same scope, and each target becomes hidden.
- * @returns The new note, or the duplicate reason.
  */
 export function note(store: Store, input: NoteInput): WriteResult<Note> {
 	return store.publish(
@@ -177,10 +175,7 @@ function insertNoteRow(
 // #endregion FUNC_insertNoteRow
 
 // #region FUNC_noteCheckedTx
-/**
- * @purpose Apply one note write with ordinary duplicate rules inside a caller transaction.
- * @invariants A duplicate writes no note row, so a proposal approval that repeats a live note closes with no record.
- */
+/** @purpose Apply one note write with ordinary duplicate rules inside a caller transaction. */
 export function noteCheckedTx(tx: Tx, input: NoteInput): WriteResult<Note> {
 	const scope = checkedScope(input.scope);
 	const split = splitForWrite(input.body, input.longform ?? null);
@@ -344,12 +339,12 @@ export function amendWithSupersedes(
 // #region FUNC_move
 /**
  * @purpose Move the notes of one scope together, so a bulk correction needs one transaction.
- * @invariants A cleared row stays at its source address. Every other state keeps its content and identity.
+ * @invariants A cleared row stays at its source address, and the skipped list holds its source
+ *   positions. Every other state keeps its content and identity.
  * @invariants Each moved row takes the transaction version and one journal entry with op move.
  * @invariants Equal scopes and an empty source change no row. A dry run reads one snapshot only.
  * @invariants The destination slots equal the slots of one insert per row in key order. The write
  *   shifts the destination tail in one pass.
- * @returns The moved count and the original positions of the cleared rows.
  */
 export function move(
 	store: Store,
@@ -400,10 +395,8 @@ export function move(
  * @purpose Give each moved row its destination slot from one replay of the slot model, so the
  *  write holds no tail shift per row.
  * @requires The list holds each moved row in key order, and at least one row.
- * @invariants The replay gives each slot that one insert per row gives.
  * @invariants The vacate statements free each shifted destination slot before the first write, so
  *  no pair of slots clashes.
- * @invariants One range delete covers each destination slot that the move changed.
  */
 function writeMove(
 	db: DatabaseSync,
@@ -443,8 +436,7 @@ function writeMove(
 // #region FUNC_hide
 /**
  * @purpose Remove the note from the view, and keep the row as a lifecycle record.
- * @invariants A deleted or cleared row refuses the hide. The index row leaves before the state changes.
- * @returns The hidden note.
+ * @invariants A deleted or cleared row refuses the hide.
  */
 export function hide(store: Store, id: Ulid, reason?: string): Note {
 	return store.publish((tx) => hideTx(tx, { id, reason })).value;
@@ -520,8 +512,6 @@ export function restore(store: Store, id: Ulid, reason?: string): Note {
 /**
  * @purpose Clear the content of one note.
  * @invariants The transaction clears the row, the index row, the covering nodes, and the proposals of the target.
- * @invariants The call truncates the write-ahead log after the commit.
- * @returns The cleared note.
  */
 export function redact(store: Store, id: Ulid, reason: string): Note {
 	const cleared = store.publish((tx) => redactTx(tx, { id, reason }));
@@ -531,11 +521,7 @@ export function redact(store: Store, id: Ulid, reason: string): Note {
 // #endregion FUNC_redact
 
 // #region FUNC_redactTx
-/**
- * @purpose Redact one note within the caller transaction.
- * @invariants The caller owns the transaction, so the row, the index, the nodes, and the
- *   proposals change together with the work of the caller.
- */
+/** @purpose Redact one note within the caller transaction. */
 function redactTx(tx: Tx, input: { id: Ulid; reason: string }): Note {
 	const { id, reason } = input;
 	const checked = checkedReason(reason);
@@ -562,9 +548,6 @@ function redactTx(tx: Tx, input: { id: Ulid; reason: string }): Note {
  * @invariants One publish applies the whole set, so a failure changes no row of the scope.
  * @invariants A redact skips each deleted row. A hide touches live rows only, so a hidden or
  *   cleared row keeps its state.
- * @invariants A redact runs one truncating checkpoint after the publish. A hide runs none, and
- *   a busy or failed checkpoint is a state.
- * @returns The count of the changed rows.
  */
 export function scopeAction(
 	store: Store,
@@ -598,7 +581,6 @@ export function scopeAction(
 /**
  * @purpose Record one review of a note, and set the next review time.
  * @invariants The write changes no content, no modified_at, and no node row.
- * @returns The reviewed note.
  */
 export function review(store: Store, id: Ulid, reviewAt: string | null): Note {
 	return store.publish((tx) => reviewTx(tx, { id, reviewAt })).value;

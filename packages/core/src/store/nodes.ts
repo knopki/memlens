@@ -6,7 +6,6 @@
  *        NOT: the validity rules. The view module owns them.
  * @invariants A node covers the slot range `[start, start + 2^level)` of one scope.
  * @invariants A write that changes a covered slot deletes the node in the same transaction, so the read keys guard against a missed path.
- * @dependencies USES API: node:sqlite
  * @keywords node, summary, cover, delete, shift
  * #endregion moduleContract
  */
@@ -18,11 +17,7 @@ import type { ScopeKey } from "../types/primitives.js";
 const debug = debuglog("memlens:nodes");
 
 // #region FUNC_deleteCovering
-/**
- * @purpose Delete each node of a scope that covers one slot, at every level.
- * @invariants The caller runs the statement inside the write transaction of the change.
- * @returns The count of deleted node rows.
- */
+/** @purpose Delete each node of a scope that covers one slot, at every level. */
 export function deleteCovering(
 	db: DatabaseSync,
 	scope: ScopeKey,
@@ -43,11 +38,7 @@ export function deleteCovering(
 // #endregion FUNC_deleteCovering
 
 // #region FUNC_deleteRange
-/**
- * @purpose Delete each node of a scope that intersects one slot range.
- * @invariants A tail shift calls this for the whole shifted range in the same transaction.
- * @returns The count of deleted node rows.
- */
+/** @purpose Delete each node of a scope that intersects one slot range. */
 export function deleteRange(
 	db: DatabaseSync,
 	scope: ScopeKey,

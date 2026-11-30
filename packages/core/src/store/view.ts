@@ -8,8 +8,6 @@
  * @invariants A read of the view uses the one handle of the caller and opens no long transaction.
  * The load reads the slot index and the node keys. A document or a summary loads on the first read of
  * its row. The caller reads each accessor before it ends the read that loaded the view.
- * @dependencies USES API: node:sqlite
- * @usecases Slice: console => loads the view of one scope => gets the frontier lines
  * @keywords view, frontier, slice, node, note, validity, join, temporary, slot, lazy
  * #endregion moduleContract
  */
@@ -93,22 +91,14 @@ const states = new WeakMap<View, State>();
 const nodeKey = (level: number, start: number): string => `${level}:${start}`;
 
 // #region FUNC_leafKeyOf
-/**
- * @purpose Give the validity key of one leaf slot in one form, so a build and a check agree.
- * @invariants The key text is `v_content|state` of the slot occupant.
- */
+/** @purpose Give the validity key of one leaf slot in one form, so a build and a check agree. */
 export function leafKeyOf(vContent: string, state: NoteState): string {
 	return `${vContent}|${state}`;
 }
 // #endregion FUNC_leafKeyOf
 
 // #region FUNC_loadView
-/**
- * @purpose Read the slot index and the node keys of one scope, as the input of the frontier.
- * @invariants The index holds each note slot in any state, and each node row by level, then start.
- * The load reads no document and no summary. Each list loads on its first read.
- * @returns The view of the scope. A scope with no row gives a view with no slot.
- */
+/** @purpose Read the slot index and the node keys of one scope, as the input of the frontier. */
 export function loadView(db: DatabaseSync, scope: ScopeKey): View {
 	const index = buildIndex(db, scope);
 	let noteList: readonly Note[] | undefined;
@@ -281,11 +271,7 @@ function keysValid(index: Index, node: NodeKeys): boolean {
 // #endregion FUNC_keysValid
 
 // #region FUNC_nodeValid
-/**
- * @purpose Prove one node row against the slot index and the node keys of one view.
- * @invariants Each non-null half matches its current key. Each null half holds no live note.
- * @returns True when the node may render its stored summary.
- */
+/** @purpose Prove one node row against the slot index and the node keys of one view. */
 export function nodeValid(view: View, node: Node): boolean {
 	return keysValid(stateOf(view).index, node);
 }
@@ -418,7 +404,6 @@ function halves(range: Range): readonly [Range, Range] {
  * @purpose Assemble the text of one range from the rows, without a model call.
  * @invariants A live note gives its body and its longform. A valid node gives its summary.
  * Another range joins the two half texts within the limit. A hidden or deleted note gives no text.
- * @returns The text, at most the limit in characters.
  */
 function rangeText(state: State, range: Range, limit: number): string {
 	if (limit <= 0) return "";
@@ -522,7 +507,6 @@ export function lineOf(view: View, range: Range): SliceLine {
  * @purpose Render the frontier of one view: a budgeted mixed-level set of ranges, the oldest first.
  * @invariants The fold keeps the greatest live slot. Each range renders by the node, the join, or the cut text.
  * A range of the frontier holds at least one live note. An empty view gives no line.
- * @returns The slice lines, from the oldest range to the newest, at most the budget in count.
  */
 export function sliceOf(view: View, budget: Lines): readonly SliceLine[] {
 	const state = stateOf(view);
@@ -552,7 +536,6 @@ export function lineCountOf(view: View, budget: Lines): number {
  * @purpose Render the top line of one scope, for the directions block.
  * @invariants The top range covers each assigned slot. A scope with no live note gives no line.
  * A valid top node gives its summary. Another top range gives its assembled text.
- * @returns The line, or null when the scope shows no live note.
  */
 export function topLineOf(view: View): SliceLine | null {
 	const index = stateOf(view).index;
@@ -563,10 +546,7 @@ export function topLineOf(view: View): SliceLine | null {
 // #endregion FUNC_topLineOf
 
 // #region FUNC_textOfLine
-/**
- * @purpose Give the visible text of one slice line, or an empty text.
- * @invariants A record gives its body, a summary gives its summary, and a temporary line gives its text.
- */
+/** @purpose Give the visible text of one slice line, or an empty text. */
 export function textOfLine(line: SliceLine): string {
 	if (line.kind === "record") return line.body;
 	return line.kind === "summary" ? line.summary : line.text;

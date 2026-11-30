@@ -19,10 +19,10 @@ import { cutAtWord, LINE_LIMIT } from "./tree.js";
 
 const debug = debuglog("memlens:merge-line");
 
-/** The sentence of MERGE_SYSTEM that names the answer form. A batch call takes OUTPUT_MANY instead. */
+/** The answer form of a single-input call. */
 export const OUTPUT_ONE = "Output the line alone: no label, no quote, no tag.";
 
-/** The answer form of a batch call: one line for each input, with the id of that input. */
+/** The answer form of a batch input call. */
 export const OUTPUT_MANY =
 	'Output one line for each input, in the form "#a-b: line", with that input id: no other label, no quote, no tag.';
 
@@ -85,7 +85,7 @@ of each pair, and the line above the two pairs. Copy the shape, never the facts.
 
 ${OUTPUT_ONE}`;
 
-/** The merge system prompt of a batch call: the same text, with the answer form of one call per input. */
+/** The merge system prompt of a batch call. */
 export const MERGE_SYSTEM_BATCH = MERGE_SYSTEM.replace(OUTPUT_ONE, OUTPUT_MANY);
 
 /** The summary target of a merge, in characters. */
@@ -115,9 +115,7 @@ export type LineBuild =
 // #region FUNC_childLine
 /**
  * @purpose Render one child as the model reads it.
- * @invariants A record gives its address, date, body, and full longform below the body when present.
- * A node gives its address, the date span of the period, and the summary. A catalog child gives its
- * catalog position. No child line names a time of day.
+ * @invariants No child line names a time of day.
  */
 export function childLine(child: BuildChild): string {
 	if (child.kind === "record")
@@ -139,13 +137,11 @@ function scopeChild(key: ScopeKey, child: BuildChild): string {
 export const address = (range: { start: number; level: number }): string =>
 	`#${range.start}-${range.start + 2 ** range.level - 1}`;
 
-/** The line text of a child: a body or a summary. */
 const textOf = (child: BuildChild): string =>
 	child.kind === "record"
 		? [child.body, child.preview].filter(Boolean).join("\n")
 		: child.summary;
 
-/** The non-null children of an input, in order. */
 const live = (input: BuildInput): readonly BuildChild[] =>
 	input.children.filter((child): child is BuildChild => child !== null);
 
@@ -153,10 +149,7 @@ const live = (input: BuildInput): readonly BuildChild[] =>
 /**
  * @purpose Ask for the summary line of each input in one call.
  * @invariants Each input block carries its "#a-b" id, and the answer names that id.
- * @invariants The header keeps the target, the word count, the map rule, and the answer form.
- * The task comes last in the call, so it repeats the rule that the system prompt holds.
- * A catalog job gives the scope keys, so each child line names its scope and no range of a scope
- * tree appears beside the range of the catalog.
+ * @invariants The task comes last in the call, so it repeats the rule that the system prompt holds.
  */
 export function batchTask(
 	target: number,
@@ -192,7 +185,6 @@ function datesOf(input: BuildInput): { ts_from: string; ts_to: string } {
 	};
 }
 
-/** The success answer of one build: the text, its length, the truncated flag, and the dates of the input. */
 function lineOk(
 	input: BuildInput,
 	summary: string,
@@ -207,7 +199,7 @@ function lineOk(
 	};
 }
 
-/** Cut a text to the node limit at a word boundary, and log the event when a cut occurs. */
+/** Cut a text to the node limit at a word boundary. */
 function cutToNode(
 	text: string,
 	event: string,
@@ -221,8 +213,6 @@ function cutToNode(
 // #region FUNC_copyBuild
 /**
  * @purpose Give the copy line of one input with a single non-empty child.
- * @invariants The copy holds the text and dates of that child, with no model call. An input with
- * no live child gives an empty line.
  */
 export function copyBuild(input: BuildInput): Extract<LineBuild, { ok: true }> {
 	const child = live(input)[0];
@@ -234,10 +224,8 @@ export function copyBuild(input: BuildInput): Extract<LineBuild, { ok: true }> {
 // #region FUNC_joinBuild
 /**
  * @purpose Publish the join of two whole child texts with no model call, when no cut occurs.
- * @invariants Two children join as "first; rest" when their lengths with the separator stay at
- * or below the node limit. The line takes truncated false and the dates of the two children.
- * One null child or a record with a longform gives null. A pair above the limit gives null.
- * The model owns each input with a longform or a pair above the limit.
+ * @invariants Two children join as "first; rest" at or below the node limit.
+ * One null child or a record with a longform gives null.
  */
 export function joinBuild(
 	input: BuildInput,
@@ -284,8 +272,7 @@ export function finalizeLine(input: BuildInput, text: string): LineBuild {
 /**
  * @purpose Finalize one answer of a compaction job from a human or an agent, with no model call.
  * @invariants The shrink check applies to a model merge only, so an answer needs no retry and no
- * comparison with its source. An empty answer fails with no_answer. An answer above the node
- * limit cuts at a word boundary and takes truncated, as a node line does.
+ * comparison with its source.
  */
 export function answerLine(input: BuildInput, text: string): LineBuild {
 	const trimmed = text.trim();
@@ -299,11 +286,8 @@ export function answerLine(input: BuildInput, text: string): LineBuild {
 /**
  * @purpose Read the usable lines of a batch answer.
  * @invariants Each answer line has the form "#a-b: line" and names one requested range.
- * An empty line, a line that does not parse, and an unknown address give no result.
  * A repeated address gives no result, because two lines for one range can disagree.
- * @rationale The caller publishes each read line and asks again for each absent range, so one
- * broken line must not discard the good lines of the same answer.
- * @returns The line of each accepted range. An absent range has no entry.
+ * @rationale One broken line must not discard the good lines of the same answer.
  */
 export function parseBatchAnswer(
 	answer: string,

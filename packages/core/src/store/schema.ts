@@ -248,10 +248,7 @@ function empty(db: DatabaseSync): boolean {
 }
 
 // #region FUNC_isLockError
-/**
- * @purpose Identify the two lock results of the engine for store errors and WAL mode retries.
- * @invariants The check reads the numeric result of the engine. SQLITE_BUSY is 5, and SQLITE_LOCKED is 6.
- */
+/** @purpose Identify the two lock results of the engine for store errors and WAL mode retries. */
 function isLockError(error: unknown): boolean {
 	if (typeof error !== "object" || error === null) return false;
 	const code = (error as { errcode?: unknown }).errcode;
@@ -268,9 +265,6 @@ function pause(ms: number): void {
 // #region FUNC_beginTransaction
 /**
  * @purpose Start one transaction, and name a lock of another process as one store error.
- * @invariants The pragma busy_timeout controls the wait inside the engine. The call attempts BEGIN once.
- * @invariants A failed BEGIN starts no transaction, so the caller repeats no work.
- * @invariants The wait blocks the thread. Only another process can release the lock during it.
  * @throws MemlensError when the attempt meets a lock.
  */
 export function beginTransaction(
@@ -288,11 +282,7 @@ export function beginTransaction(
 // #endregion FUNC_beginTransaction
 
 // #region FUNC_transaction
-/**
- * @purpose Run one unit of schema work in one transaction, so a failure leaves no change.
- * @invariants The caller runs no other transaction for the same work.
- * @invariants The call attempts BEGIN once. The work and the commit run once after BEGIN succeeds.
- */
+/** @purpose Run one unit of schema work in one transaction, so a failure leaves no change. */
 function transaction(db: DatabaseSync, work: () => void): void {
 	beginTransaction(db, "IMMEDIATE");
 	try {
@@ -313,8 +303,6 @@ function transaction(db: DatabaseSync, work: () => void): void {
 /**
  * @purpose Set the write-ahead log, and wait through a transient lock of another process.
  * @invariants The pragma reports a lock result at once, so this loop holds its own short deadline.
- * @invariants Each attempt waits a short pause. The call reports one error when the deadline passes.
- * @invariants The pragma reports the mode that it keeps. A mode other than wal stops the open.
  */
 function writeAheadLog(db: DatabaseSync): void {
 	const deadline = Date.now() + BUSY_TIMEOUT_MS;

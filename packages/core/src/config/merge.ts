@@ -5,7 +5,6 @@
  *   repeats the merge orders.
  * @scope The merge of the base, the patch, and the preset over typed values. NOT: reading a layer.
  * @invariants A later layer wins over an earlier layer: the base, then the patch, then the preset.
- *  A table merges with a table, and a scalar or a list replaces.
  * @keywords config, merge, resolve, layer, profile, budget
  * #endregion moduleContract
  */
@@ -23,15 +22,13 @@ import {
 
 const debug = debuglog("memlens:config");
 
-/** The values of a profile that the base file does not list. */
 const defaultProfile = (): ProfileConfig => ({
 	scopes: ["*"],
 	budget: { ...DEFAULT_BUDGET },
 });
 
 // #region FUNC_resolveConfig
-/** @purpose Merge the three layers into one resolved configuration. A profile name that the base
- *   file does not list resolves to the default profile values. */
+/** @purpose Merge the three layers into one resolved configuration. */
 export function resolveConfig(
 	base: BaseConfig,
 	patch: PatchConfig,

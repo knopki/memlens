@@ -4,9 +4,6 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Generate unique time-sortable identifiers for stored notes and proposals.
- * @scope
- *  - ULID generation.
- *  - NOT: time validation, comparison, or storage.
  * @invariants
  *  - Two ULIDs generated at the same time sort by their random suffix.
  * @keywords ulid, id, identifier, sortable
@@ -28,8 +25,6 @@ const RAND_LEN = 16;
 // #region FUNC_ulid
 /**
  * @purpose Generate a time-sortable ULID from the given timestamp, so stored notes sort by (ts, id).
- * @param timestampMs - The time of the write in milliseconds since epoch.
- * @returns A 26-character ULID string.
  */
 export function ulid(timestampMs: number): string {
 	const time = Math.floor(timestampMs);

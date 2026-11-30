@@ -4,7 +4,6 @@
  * @purpose Join one incoming note with the local row through the five merge channels, so no update is lost.
  * @scope The lifecycle, content, review, and supersede channels; the version clock text.
  *  NOT: the transfer text and the store write.
- * @dependencies USES API: node:sqlite
  * @keywords transfer, merge, channel, clock, version, content, review, tombstone
  * #endregion moduleContract
  */
@@ -65,7 +64,6 @@ export interface Decision {
  * @invariants The review group follows the greater v_review. The first supersede link stays.
  * @invariants Each later version field takes the text maximum. The earlier created_at stays.
  * @invariants The later modified_at stays, because a lifecycle write also stamps it.
- * @returns The merged row, the change flag, and the two channel outcomes.
  */
 export function mergeRow(local: LocalRow, incoming: Row): Decision {
 	const merged: Row = { ...local };
@@ -148,7 +146,6 @@ function mergeReview(
 /**
  * @purpose Give the clock text that outranks the current value and each incoming version.
  * @invariants Only a version text that parses can raise the clock.
- * @returns The greatest valid text, or the empty text when none parses.
  */
 export function foldClock(
 	current: string,

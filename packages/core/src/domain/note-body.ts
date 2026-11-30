@@ -22,10 +22,7 @@ export const BODY_HARD_LIMIT = 512;
 export const LONGFORM_LIMIT = 16_384;
 
 // #region FUNC_normalizeBody
-/**
- * @purpose Trim the ends of the body and collapse runs of whitespace to one space.
- * @invariants The result has no leading or trailing whitespace. Each run of whitespace becomes one space.
- */
+/** @purpose Trim the ends of the body and collapse runs of whitespace to one space. */
 export function normalizeBody(raw: string): string {
 	const result = raw.replace(/\s+/g, " ").trim();
 	debug("Body normalized", {
@@ -42,10 +39,6 @@ export function normalizeBody(raw: string): string {
  * @purpose Keep the body within its limit without losing excess content.
  * @invariants The body has at most 512 characters. Move excess text before the existing longform.
  * @invariants A longform above 16 384 characters causes a Data error, including after the move.
- * @invariants Cut at the last space within the limit. Without such a space, cut at the character limit.
- * @param body - The normalized body text.
- * @param existingLongform - The existing longform, or null.
- * @returns An object with the split body and the combined longform.
  */
 export function splitBody(
 	body: string,

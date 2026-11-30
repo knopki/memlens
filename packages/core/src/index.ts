@@ -2,17 +2,12 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Expose the core contracts, domain functions, and shared scope resolver through one library entry point.
- * @scope
- *  - The public value of the library.
- *  - The types from types/ as public exports.
- *  - NOT: the CLI, the plugin, the harness, and the user interface.
- * @invariants
- *  - The module imports no CLI, plugin, or user interface package.
+ * @scope The public values and the public types of the library. NOT: the CLI, the plugin, the
+ *   harness, and the user interface.
  * @keywords memlens, library, name, types
  * #endregion moduleContract
  */
 
-/** The product name. The CLI frontend and the plugin use this value. */
 export const NAME = "memlens";
 
 export {

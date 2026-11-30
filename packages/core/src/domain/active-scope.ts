@@ -21,11 +21,6 @@
  *  - The trace holds one entry for each rule, in the order of the rules.
  *  - The visible list holds only scope keys that a profile glob matches, in the given order.
  *  - The join adds the literal key of the active scope when no profile glob matches it.
- * @usecases
- *  - Active scope: caller => gives the rules and the subject => gets the key and the rule index
- *  - Scope trace: caller => gives the rules and the subject => gets the verdict of each rule
- *  - Automatic scope: caller => gives the subject => gets the key and the source name
- *  - Session scopes: caller => gives the profile globs and the active key => gets the joined globs
  * @keywords active, scope, rule, git_remote, path, workspace, repo, automatic, source, visible, join
  * #endregion moduleContract
  */
@@ -110,8 +105,6 @@ const FALLBACK_SCOPE_KEY = "project:misc" as ScopeKey;
 // #region FUNC_repoName
 /**
  * @purpose Take the repository name from one remote, so `{repo}` names the project.
- * @param remote - The remote URL, for example `git@github.com:knopki/optmem.git`.
- * @returns The last path segment of the remote, without `.git`, sanitized.
  */
 export function repoName(remote: string): string {
 	const last = remote.trim().split(/[/:]/).filter(Boolean).at(-1) ?? "";
@@ -120,13 +113,7 @@ export function repoName(remote: string): string {
 // #endregion FUNC_repoName
 
 // #region FUNC_normalizeRemote
-/**
- * @purpose Give one canonical form of a remote URL, so one rule matches each clone of a repository.
- * @invariants The scheme, the user part, the `.git` suffix, and a trailing slash are removed.
- * @invariants The case stays as given, and a local remote keeps its path.
- * @param remote - The remote URL in its Git form, for example `git@github.com:knopki/optmem.git`.
- * @returns The host and the path, for example `github.com/knopki/optmem`.
- */
+/** @purpose Give one canonical form of a remote URL, so one rule matches each clone of a repository. */
 export function normalizeRemote(remote: string): string {
 	const text = remote
 		.trim()
@@ -148,9 +135,6 @@ export function normalizeRemote(remote: string): string {
  *   repository name of the remote, sanitized, with its case.
  * @invariants A substituted key outside the scope grammar gives no key, and the next rule applies.
  * @ensures No matching rule gives the key of `default` and a null rule index.
- * @param scopeDefault - The rules and the default key from the configuration.
- * @param subject - The collected inputs of the context.
- * @returns The key, the index of the first matching rule, and the verdict of each rule.
  */
 export function resolveScope(
 	scopeDefault: ScopeDefault,
@@ -179,13 +163,7 @@ export function resolveScope(
 // #endregion FUNC_resolveScope
 
 // #region FUNC_activeScope
-/**
- * @purpose Give the key of one context to a caller that needs no trace, so the plugin reads one value.
- * @invariants The result holds the key and the index of the first matching rule, or a null index.
- * @param scopeDefault - The rules and the default key from the configuration.
- * @param subject - The collected inputs of the context.
- * @returns The key and the index of the first matching rule, or the default key.
- */
+/** @purpose Give the key of one context to a caller that needs no trace, so the plugin reads one value. */
 export function activeScope(
 	scopeDefault: ScopeDefault,
 	subject: ScopeSubject,
@@ -198,16 +176,10 @@ export function activeScope(
 // #region FUNC_automaticScope
 /**
  * @purpose Apply the automatic list to one subject, so a context with no matching rule gets a key.
- * @invariants The list runs in order: git remote, repository name, workspace name, directory name,
- *   then the fallback key.
  * @invariants An ssh, scp, or https remote gives `project:<path after the host>`, and the path
  *   keeps each nested group. A local remote gives no key.
- * @invariants Each derived name composes NFC, and each forbidden sign becomes one underscore. An
- *   empty name skips its step.
+ * @invariants An empty name skips its step.
  * @ensures The result names its source, and the last step gives the fallback key.
- * @param subject - The collected inputs of the context.
- * @param fallback - The key of the last step, from the `default` key of the configuration.
- * @returns The key and the source of the first step that gives a valid key.
  */
 export function automaticScope(
 	subject: ScopeSubject,
@@ -229,14 +201,7 @@ export function automaticScope(
 // #endregion FUNC_automaticScope
 
 // #region FUNC_withActiveScope
-/**
- * @purpose Add the active scope key to the globs of one profile, so a session works in its own scope.
- * @invariants The result holds the given globs, and a new last entry with the literal key.
- * @invariants A glob that matches the key gives the given globs with no new entry.
- * @param globs - The scope globs of the profile.
- * @param active - The active scope key of the session.
- * @returns The joined globs of the session.
- */
+/** @purpose Add the active scope key to the globs of one profile, so a session works in its own scope. */
 export function withActiveScope(
 	globs: readonly Glob[],
 	active: ScopeKey,
@@ -251,13 +216,7 @@ export function withActiveScope(
 // #endregion FUNC_withActiveScope
 
 // #region FUNC_visibleScopes
-/**
- * @purpose Filter the known scopes through the globs of one profile, so the profile sees its scopes only.
- * @invariants The result keeps the given order and holds each scope key that the profile lists.
- * @param globs - The scope globs of the profile.
- * @param scopes - Each known scope key, in store order.
- * @returns The listed scope keys, in the given order.
- */
+/** @purpose Filter the known scopes through the globs of one profile, so the profile sees its scopes only. */
 export function visibleScopes(
 	globs: readonly Glob[],
 	scopes: readonly ScopeKey[],
@@ -285,10 +244,7 @@ function selected(key: ScopeKey, source: AutomaticSource): AutomaticScope {
 /**
  * @purpose Take the scope key from one remote, so the automatic list names the project of the remote.
  * @invariants The forms `ssh://`, `scp`, and `https://` are accepted.
- * @invariants The key holds the path after the host, so a nested group stays complete.
  * @invariants A local remote gives no key, and a path with no organization gives no key.
- * @param remote - The origin URL of the repository.
- * @returns The `project:` key, or null when the remote gives no organization.
  */
 function remoteScope(remote: string): ScopeKey | null {
 	const text = remote.trim();

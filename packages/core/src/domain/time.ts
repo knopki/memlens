@@ -21,10 +21,7 @@ import { DAY } from "./day.js";
 const debug = debuglog("memlens:time");
 
 // #region FUNC_nowIso
-/**
- * @purpose Give the current time in ISO 8601 UTC with Z, so the log records one format.
- * @returns The current time as a string, for example 2026-11-10T17:44:58.000Z.
- */
+/** @purpose Give the current time in the stored form. */
 export function nowIso(): string {
 	const result = new Date().toISOString();
 	debug("Time now", { event: "now", result });
@@ -46,9 +43,7 @@ export function parseNoteTime(text: string): string | null {
 // #endregion FUNC_parseNoteTime
 
 // #region FUNC_toIso
-/**
- * @purpose Convert a Date or a number to ISO 8601 UTC with Z, so the store writes one format.
- */
+/** @purpose Give the stored form of a Date or a number. */
 export function toIso(d: Date | number): string {
 	const result =
 		typeof d === "number" ? new Date(d).toISOString() : d.toISOString();

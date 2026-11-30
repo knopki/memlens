@@ -11,7 +11,7 @@ import { dayOf } from "./day.js";
 
 // #region FUNC_dateSpan
 /**
- * @purpose Put one period into the date form of the view, so a range line names its span once.
+ * @purpose Put one period into the date form of the view.
  * @invariants Equal dates give one date. One year and month give 2026-11-01..02. One year gives
  * 2026-11-28..12-03. Another year gives the two complete dates. A time of day leaves the span.
  */

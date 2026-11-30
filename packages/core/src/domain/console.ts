@@ -2,7 +2,6 @@
  * #region moduleContract
  * @purpose Supply the display model of one console screen from selective store reads.
  * @scope Visible scopes, context, flat frontier lines, catalog, review, and maintenance counts.
- * @invariants Each answer holds only the requested screen data and the shared scope list.
  * @invariants The due list and the candidate list keep at most CONSOLE_LIST_LIMIT rows. A total
  * counts every row before its cap.
  * @keywords console, screen, frontier, catalog, review, selective
@@ -43,7 +42,6 @@ const debug = debuglog("memlens:console");
 export { CONSOLE_SCREENS, type ConsoleScreen } from "../types/primitives.js";
 
 // #region INTERFACE_ConsoleModel
-/** @purpose Carry shared scope facts and only the data of the requested screen. */
 export interface ConsoleModel {
 	readonly screen: ConsoleScreen;
 	readonly profile: string;
@@ -114,7 +112,7 @@ function scopePanels(
 // #region FUNC_readConsole
 /**
  * @purpose Read only the display data of one screen in one store transaction.
- * Keep the review kind and time independent of the requested screen.
+ * @invariants The review kind and time stay independent of the requested screen.
  */
 export async function readConsole(
 	store: Store,
@@ -295,8 +293,6 @@ function readReview(
 // #region FUNC_maintenance
 /**
  * @purpose Give build totals and counts by level without complete store rows.
- * @invariants The candidate list keeps at most CONSOLE_LIST_LIMIT rows. The candidate total counts
- *   every candidate.
  */
 function maintenance(
 	store: Store,

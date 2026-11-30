@@ -8,7 +8,6 @@
  * @invariants A commit that reports no success reports no value.
  * @invariants The wait of a lock blocks the event loop, so only another process can release the lock.
  * @invariants The truncating checkpoint is best effort. A busy or failed result is a state, not an error.
- * @dependencies USES API: node:sqlite
  * @keywords store, transaction, publish, clock, journal, checkpoint, close
  * #endregion moduleContract
  */
@@ -26,7 +25,6 @@ const debug = debuglog("memlens:store");
 // #region CLASS_Store
 /**
  * @purpose Hold one database handle and own every write transaction of the store.
- * @invariants Reads use the same handle with one statement or a short deferred transaction.
  * @invariants Close is idempotent, and every other call rejects after close.
  * @invariants A failed BEGIN reports a Data error for a lock. The call runs no work and does not repeat BEGIN.
  */
@@ -46,7 +44,6 @@ export class Store {
 	 * @invariants A change that writes no row writes no clock value, so a rejected build moves no epoch.
 	 * @invariants A lock result waits before the work starts, so the work of one attempt runs once.
 	 * @invariants The call reports its value after the commit only.
-	 * @returns The value of the work, and the version of the change.
 	 */
 	publish<T>(work: (tx: Tx) => T): { value: T; version: Version } {
 		this.requireOpen();
@@ -103,10 +100,7 @@ export class Store {
 	// #endregion METHOD_commit
 
 	// #region METHOD_abandon
-	/**
-	 * @purpose Drop the open transaction, if the connection still holds one.
-	 * @invariants The call reports whether a transaction was open, and throws nothing.
-	 */
+	/** @purpose Drop the open transaction, if the connection still holds one. */
 	private abandon(): boolean {
 		try {
 			this.db.exec("ROLLBACK");
@@ -122,7 +116,6 @@ export class Store {
 	// #region METHOD_meta
 	/**
 	 * @purpose Read one value from the meta table, so a caller reads the store facts through one call.
-	 * @returns The value text, or null when the table holds no such row.
 	 */
 	meta(key: string): string | null {
 		this.requireOpen();
@@ -150,9 +143,7 @@ export class Store {
 	// #region METHOD_truncate
 	/**
 	 * @purpose Move each committed frame into the database file and empty the write-ahead log.
-	 * @invariants The call runs outside a transaction. A busy result is a state, not an error.
-	 * @invariants A failed checkpoint is a state too, because the caller has committed its change.
-	 * @returns True when the log is empty, and false when the log stays full.
+	 * @invariants The call runs outside a transaction.
 	 */
 	truncate(): boolean {
 		this.requireOpen();
@@ -172,11 +163,7 @@ export class Store {
 	// #endregion METHOD_truncate
 
 	// #region METHOD_read
-	/**
-	 * @purpose Run one read in a deferred transaction, so each statement sees one state.
-	 * @invariants A lock result waits before the read starts, so each statement sees one state.
-	 * @invariants The call reports its value after the commit only.
-	 */
+	/** @purpose Run one read in a deferred transaction, so each statement sees one state. */
 	read<T>(work: (db: DatabaseSync) => T): T {
 		this.requireOpen();
 		beginTransaction(this.db, "DEFERRED");
@@ -262,8 +249,6 @@ export class Tx {
 	 * @purpose Append one content-free audit fact of this change.
 	 * @invariants The row holds the op, the target, the scope, and an optional reason, and no note
 	 *   text.
-	 * @invariants The time is the local clock of the call, and the store name is the identity of the
-	 *   store.
 	 */
 	journal(
 		op: string,

@@ -6,7 +6,6 @@
  *        NOT: the note write of an accepted payload, rendering, or transport.
  * @invariants One publish call writes each change. A closed row keeps no payload.
  * @invariants A closed or stale id changes no row.
- * @dependencies USES API: node:sqlite
  * @keywords proposal, propose, pending, accept, dismiss, expire, sweep, scope
  * #endregion moduleContract
  */
@@ -59,7 +58,6 @@ export interface ProposalInput {
  * @requires The scope is a scope key. The op is a proposal operation name.
  * @ensures The row is open, holds the payload as JSON text, and expires after thirty days.
  * @ensures The change appends one journal fact without payload content.
- * @returns The stored proposal.
  */
 export function propose(store: Store, input: ProposalInput): Proposal {
 	const id = input.id ?? ulid(Date.now());
@@ -108,7 +106,6 @@ export function propose(store: Store, input: ProposalInput): Proposal {
 /**
  * @purpose List each open proposal, so a screen or a command shows the pending work in age order.
  * @ensures The list holds open rows only, oldest first.
- * @returns The open proposals. The list is empty when no row is open.
  */
 export function pending(store: Store): readonly Proposal[] {
 	const rows = store.read((db) =>
@@ -131,7 +128,6 @@ export function pending(store: Store): readonly Proposal[] {
  * @invariants A repeated sweep closes nothing.
  * @invariants A check that finds no expired row writes nothing and takes no write lock.
  * @ensures One journal fact records the count. It holds no payload content.
- * @returns The count of closed rows.
  */
 export function sweep(store: Store): number {
 	const now = new Date().toISOString();
@@ -202,10 +198,6 @@ function openProposal(tx: Tx, id: string, opts: OpenProposalOpts): Proposal {
  * @requires The row is open, it is not past its expiry, and its scope is visible.
  * @invariants The apply call runs inside the transaction of the close. A thrown error rolls back both.
  * @ensures The row is closed as accepted and holds no payload.
- * @param store - The store that holds the proposal.
- * @param id - The proposal id.
- * @param apply - The caller work that writes the payload. It shares the transaction of the store.
- * @param visibleScopes - The scopes of the current profile.
  */
 export function accept(
 	store: Store,
@@ -240,9 +232,6 @@ export function accept(
  * @requires The row is open.
  * @invariants The row is closed as dismissed and holds no payload.
  * @ensures The reason is kept in the journal fact and cut to the journal limit.
- * @param store - The store that holds the proposal.
- * @param id - The proposal id.
- * @param reason - The operator text of the decision. It holds no payload content.
  */
 export function dismiss(store: Store, id: string, reason?: string): void {
 	store.publish((tx) => {

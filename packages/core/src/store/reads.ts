@@ -19,10 +19,7 @@ import type { Note } from "./types.js";
 const debug = debuglog("memlens:reads");
 
 // #region INTERFACE_DirectionLine
-/**
- * @purpose Give the caller one scope line of the directions block.
- * @invariants The summary stays null until the caller joins the top node line.
- */
+/** @purpose Give the caller one scope line of the directions block. */
 export interface DirectionLine {
 	/** The scope of the line. */
 	readonly scope: ScopeKey;
@@ -36,11 +33,7 @@ export interface DirectionLine {
 // #endregion INTERFACE_DirectionLine
 
 // #region INTERFACE_DirectionsData
-/**
- * @purpose Give the caller the lines inside the budget and the older scopes outside it.
- * @invariants The lines run from the oldest to the newest.
- * @invariants The rest list runs from the newest scope to the oldest.
- */
+/** @purpose Give the caller the lines inside the budget and the older scopes outside it. */
 export interface DirectionsData {
 	/** The budgeted scopes, from the oldest to the newest. */
 	readonly lines: readonly DirectionLine[];
@@ -53,8 +46,7 @@ export interface DirectionsData {
 // #region FUNC_byAddress
 /**
  * @purpose Read one note by its slot, so a numeric address maps to one row.
- * @invariants A null scope takes the first scope in key order. The row may be in any state.
- * @returns The note, or null when no row holds the slot.
+ * @invariants A null scope takes the first scope in key order.
  */
 export function byAddress(
 	store: Store,
@@ -87,7 +79,6 @@ export function byAddress(
 // #region FUNC_byId
 /**
  * @purpose Read one note by its cross-store identity, so a caller names it after an import.
- * @returns The note, or null when no row holds the id.
  */
 export function byId(store: Store, id: Ulid): Note | null {
 	const row = store
@@ -124,7 +115,7 @@ const scopeNarrow = (scopes: readonly ScopeKey[] | null): string =>
  * @invariants A note with no review time is never due. A review time equal to the given time is due.
  * A null scope list takes each scope of the store. An empty list gives no note.
  * A null kind keeps each kind. The order is the review time, then scope, then slot.
- * @returns The due notes, at most the given limit. A negative limit gives each due note.
+ * A negative limit gives each due note.
  */
 export function dueReviews(
 	store: Store,
@@ -160,12 +151,7 @@ export function dueReviews(
 // #endregion FUNC_dueReviews
 
 // #region FUNC_countDueReviews
-/**
- * @purpose Count the live notes whose review time has come, so the status needs no list.
- * @invariants A note with no review time is never due. A review time equal to the given time is due.
- * A null scope list counts each scope of the store. An empty list counts nothing.
- * @returns The count of the due notes of the given scopes.
- */
+/** @purpose Count the live notes whose review time has come, so the status needs no list. */
 export function countDueReviews(
 	store: Store,
 	scopes: readonly ScopeKey[] | null,
@@ -192,7 +178,6 @@ export function countDueReviews(
 /**
  * @purpose Count the live notes of each scope in one query.
  * @invariants A scope with no live note gives no entry.
- * @returns The count of each scope, in scope key order.
  */
 export function liveCounts(store: Store): Map<ScopeKey, number> {
 	const rows = store
@@ -227,7 +212,6 @@ export interface LiveMark {
  * @purpose Give the live count and the latest write of each scope in one query, so the scope list
  *   decodes no note row.
  * @invariants A scope with no live note gives no entry.
- * @returns The mark of each scope, in scope key order.
  */
 export function liveMarks(store: Store): Map<ScopeKey, LiveMark> {
 	const rows = store
@@ -248,11 +232,7 @@ export function liveMarks(store: Store): Map<ScopeKey, LiveMark> {
 // #endregion FUNC_liveMarks
 
 // #region FUNC_scopeNotes
-/**
- * @purpose Give each note row of one scope in slot order, as the raw material of the slice.
- * @invariants The rows may be in any state, because each row holds its slot.
- * @returns The notes from the first slot to the last.
- */
+/** @purpose Give each note row of one scope in slot order, as the raw material of the slice. */
 export function scopeNotes(store: Store, scope: ScopeKey): readonly Note[] {
 	const rows = store
 		.handle()
@@ -289,8 +269,6 @@ export function lastSlot(store: Store, scope: ScopeKey): number {
  * @invariants The read covers the live notes of the supplied scopes. A scope with no live note gives no entry.
  * @invariants The lines are the budget newest scopes, from the oldest to the newest. A scope ranks
  *   by the `ts` of its newest live note.
- * @invariants The rest list holds each older scope, from the newest to the oldest.
- * @invariants The summary is null, because the caller joins the top node line later.
  */
 export function directionsData(
 	store: Store,
@@ -378,7 +356,6 @@ export interface JournalRow {
  * @purpose List the newest journal events, so a user reads the audit trail of the store.
  * @invariants The answer runs from the oldest event of the set to the newest. The read holds no
  *   content of a note.
- * @returns The newest events, at most the given limit.
  */
 export function journalRows(
 	store: Store,

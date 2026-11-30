@@ -10,7 +10,6 @@
  *  another write of this import.
  * @invariants A tombstone travels with no content. A cleared row holds no content after the merge,
  *  and no proposal payload targets it.
- * @dependencies USES API: node:sqlite
  * @keywords transfer, jsonl, export, import, merge, row, slot, plan, index
  * #endregion moduleContract
  */
@@ -152,7 +151,6 @@ interface Plan {
  * @invariants The lines hold the note rows by `(scope, pos)`.
  * @invariants A deleted or cleared note travels as a tombstone with no content.
  * @ensures An import reproduces each note field of a full row.
- * @param scope - The one scope of the export. A null gives each scope.
  */
 export function exportLines(
 	store: Store,
@@ -193,8 +191,6 @@ export function exportLines(
  * @purpose Join one transfer file into the note rows of a store with the five merge channels.
  * @invariants The call validates the complete file before the first write.
  * @invariants The option as must hold one valid scope key, or the call writes nothing.
- * @invariants A dry run replays the plan phase in one read, and writes nothing.
- * @invariants A real run writes one publish.
  * @requires The store is open and trusts the file creator.
  * @ensures A repeated import of one file reports no applied and no merged row.
  */
@@ -247,11 +243,7 @@ function orderRows(rows: readonly ParsedRow[]): ParsedRow[] {
 }
 
 // #region FUNC_planImport
-/**
- * @purpose Replay one import in one read, and report the counts of a real import with no write.
- * @invariants The call runs in one deferred read transaction.
- * @invariants Each journal entry of the replay goes to a sink, so the call writes nothing.
- */
+/** @purpose Replay one import in one read, and report the counts of a real import with no write. */
 function planImport(store: Store, ordered: readonly ParsedRow[]): ImportResult {
 	return store.read(
 		(db) =>
@@ -264,8 +256,6 @@ function planImport(store: Store, ordered: readonly ParsedRow[]): ImportResult {
 // #region FUNC_applyRows
 /**
  * @purpose Write the merged note rows in one publish transaction.
- * @invariants The plan phase replays each slot event in key order, so each row takes its final slot
- *  once and no row-by-row tail shift runs.
  * @requires The rows come sorted by key, so the replay gives each slot that the SQL write gives.
  */
 function applyRows(
@@ -286,10 +276,6 @@ function applyRows(
 // #region FUNC_planRows
 /**
  * @purpose Replay each row of one import against the slot models, and queue each note write.
- * @invariants The phase writes no note and no proposal. Each journal entry goes to the journal
- *  writer of the phase, so a read phase writes nothing.
- * @invariants The phase reads each local row before the first note write, so no merge sees another
- *  write of this import.
  * @invariants An absent row takes its key rank in the model of its scope.
  * @invariants A winning scope change takes the row out of the source model and opens its destination
  *  rank.
@@ -434,7 +420,6 @@ function resolvePositions(plan: Plan): void {
 // #region FUNC_applyPlan
 /**
  * @purpose Write the planned rows in one pass.
- * @invariants A tombstone insert and a cleared merge remove the proposals of the note.
  * @invariants The vacate statements free each changed slot first, so no pair of slots clashes.
  * @invariants One range delete per touched scope covers each slot that an insert or a shift changed.
  * @invariants A changed row syncs the index row, and a moved row deletes the nodes over its vacated

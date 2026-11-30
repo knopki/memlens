@@ -4,8 +4,7 @@
  * @purpose Give the configuration and the data directories of the platform, so each frontend opens
  *   the same directories.
  * @scope The native directories, the home directory, and the tilde expansion. NOT: the layer load.
- * @invariants An absolute XDG root of the environment wins over the native root, so no store opens
- *  under the working directory.
+ * @invariants An absolute XDG root of the environment wins over the native root.
  * @keywords config, path, xdg, home, tilde, platform
  * #endregion moduleContract
  */
@@ -21,7 +20,6 @@ const debug = debuglog("memlens:config");
 // #region FUNC_expandTilde
 /**
  * @purpose Expand a leading `~/` or `~\` to the home directory, with the separator of the platform.
- * @invariants An unknown home directory raises an error, and no relative path leaves the call.
  */
 export function expandTilde(
 	path: Path,
@@ -59,7 +57,6 @@ export function nativeDirs(
 }
 // #endregion FUNC_nativeDirs
 
-/** The root of each directory, before the name `memlens`. */
 function nativeRoots(
 	env: Record<string, string | undefined>,
 	platform: NodeJS.Platform,
@@ -87,10 +84,7 @@ function nativeRoots(
 	};
 }
 
-/**
- * The home directory. A relative value is ignored. Windows reads `USERPROFILE` first, because a
- * shell sets `HOME` to a POSIX path.
- */
+/** Windows reads `USERPROFILE` before `HOME`. A relative value is ignored. */
 function homeDir(
 	env: Record<string, string | undefined>,
 	platform: NodeJS.Platform,
@@ -110,7 +104,7 @@ function homeDir(
 	return home;
 }
 
-/** The path rules of one platform, so a branch of another system runs in a test on any host. */
+/** The path rules of one platform, so a branch runs in a test on any host. */
 function pathRules(platform: NodeJS.Platform): typeof posix {
 	return platform === "win32" ? win32 : posix;
 }

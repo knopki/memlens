@@ -8,7 +8,6 @@
  * @invariants The replay applies each event of one import in key order, so it gives each slot that
  *  the row-by-row SQL write gives.
  * @invariants One entry holds one note row of the scope, in any state, at its current key and slot.
- * @dependencies USES API: node:sqlite
  * @keywords slot, model, replay, import, rank, shift, key, scope
  * #endregion moduleContract
  */
@@ -47,8 +46,6 @@ export interface SlotShift {
 /**
  * @purpose Replay the slot events of one scope in memory, so one import opens each slot without a
  * SQL tail shift per row.
- * @invariants The replay of one import gives each slot that the row-by-row SQL write gives, when
- * the caller applies each event in key order.
  * @invariants A vacated slot stays empty, and the rank lookup never reuses a slot below the tail.
  */
 export class ScopeSlots {
@@ -101,7 +98,6 @@ export class ScopeSlots {
 	/**
 	 * @purpose Insert one new key at its rank and move each later slot one place up.
 	 * @invariants A newest key shifts nothing. An older key lands between its neighbors.
-	 * @returns The open slot of the new note.
 	 */
 	openSlot(ts: string, id: string): number {
 		const rank = this.rankFor(ts, id);
@@ -124,7 +120,6 @@ export class ScopeSlots {
 	/**
 	 * @purpose Take one note out of the model, and leave its slot empty.
 	 * @requires The model holds the note.
-	 * @returns The entry with its slot at the time of the removal.
 	 */
 	remove(id: string): SlotEntry {
 		const entry = this.byId.get(id);
@@ -144,7 +139,6 @@ export class ScopeSlots {
 	 * @invariants A note that passes another note takes the rank of its new key, and each later slot
 	 *  moves one place up, as the SQL rank lookup gives.
 	 * @requires The model holds the note.
-	 * @returns The old slot and the new slot when the note moved, or null when it kept its slot.
 	 */
 	rekey(
 		id: string,
@@ -181,10 +175,7 @@ export class ScopeSlots {
 	// #endregion METHOD_posOf
 
 	// #region METHOD_shifted
-	/**
-	 * @purpose List each stored note of the scope whose slot changed during the replay.
-	 * @invariants The list holds no note that the import inserts, and no note that a move takes out.
-	 */
+	/** @purpose List each stored note of the scope whose slot changed during the replay. */
 	shifted(): SlotShift[] {
 		return this.entries
 			.filter((entry) => !entry.fresh && entry.pos !== entry.origin)

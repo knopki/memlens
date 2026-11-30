@@ -1,12 +1,9 @@
 /**
- * Address parsing.
- *
  * #region moduleContract
  * @modulecontract
  * @purpose Parse record addresses, so the tools and the CLI share one address grammar.
- * @scope
- *  - Parsing of pos, pos-pos, scope#pos, and scope#pos-pos.
- *  - NOT: pos allocation, scope resolution, or record lookup.
+ * @scope The parse of pos, pos-pos, scope#pos, and scope#pos-pos. NOT: pos allocation, scope
+ *   resolution, or record lookup.
  * @invariants
  *  - Positions are non-negative integers. A range end is not before its start.
  * @keywords address, pos, range, scope, addr, parse
@@ -20,7 +17,6 @@ import { validateScopeKey } from "./scope.js";
 
 const debug = debuglog("memlens:address");
 
-/** A parsed record address. */
 export type ParsedAddress =
 	| { readonly kind: "pos"; readonly pos: Pos; readonly scope: null }
 	| {
@@ -40,9 +36,7 @@ export type ParsedAddress =
 // #region FUNC_parseAddress
 /**
  * @purpose Parse a string address into its parts, so a tool call or CLI argument maps to a record.
- * @invariants Strip one leading # before the parse. Invalid address text gives null.
- * @param raw - The address string, with or without a leading #.
- * @returns The parsed address, or null when the input does not match the grammar.
+ * @invariants The parse strips one leading #. Invalid address text gives null.
  */
 export function parseAddress(raw: string): ParsedAddress | null {
 	const s = raw.startsWith("#") ? raw.slice(1) : raw;
@@ -89,7 +83,7 @@ export function parseAddress(raw: string): ParsedAddress | null {
 // #endregion FUNC_parseAddress
 
 // #region FUNC_parseRange
-/** Parse a string of the form N or N-M. Returns null on failure. */
+/** Parse a text of the form N or N-M. */
 function parseRange(s: string): { start: Pos; end: Pos | null } | null {
 	const dashIdx = s.indexOf("-");
 	if (dashIdx > 0) {

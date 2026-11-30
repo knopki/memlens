@@ -12,10 +12,6 @@
  *   confirmation. An unknown action gives a Usage error.
  * @invariants The one-transaction proposal approval applies an ordinary operation and closes the
  *   proposal together.
- * @invariants The view answer carries the host facts of one host. Each other read answer holds no
- *   host fact.
- * @usecases
- *  - Amend: user => gives one target and a body => gets the changed note
  * @keywords console, backend, action, route, compact, note, proposal, amend, forget, delete, view,
  *   search, open
  * #endregion moduleContract
@@ -71,8 +67,6 @@ import { alignedRangeOf } from "./tree.js";
 const debug = debuglog("memlens:console");
 
 // #region INTERFACE_ConsoleHost
-/** @purpose Give the backend one store, one resolved configuration, and the visible scopes of one
- *   host. */
 export interface ConsoleHost {
 	readonly store: Store;
 	readonly config: ResolvedConfig;
@@ -91,10 +85,8 @@ export function consoleHost(
 }
 // #endregion FUNC_consoleHost
 
-/** One request field map of a console transport. */
 export type Fields = Record<string, unknown>;
 
-/** The answer of one console action, by the action that gives it. */
 export type ConsoleActionAnswer =
 	| { duplicate: true }
 	| { id: string }
@@ -159,10 +151,8 @@ function targetRecord(
 	}
 }
 
-/** The transaction type that the store gives to one proposal handler. */
 type ProposalTx = Parameters<Parameters<typeof accept>[2]>[1];
 
-/** The payload of one pending proposal. */
 interface ProposalPayload {
 	readonly body?: string;
 	readonly kind?: NoteKind;
@@ -200,8 +190,6 @@ export function consoleAction(
 // #region FUNC_consoleCompact
 /**
  * @purpose Give one compaction job, or write one answer, so each host compacts in one way.
- * @invariants The answer applies only to a copy input of its job. A stale input counts as
- *   rejected.
  */
 export function consoleCompact(
 	host: ConsoleHost,
@@ -236,8 +224,6 @@ export function consoleCompact(
 /**
  * @purpose Route one console action of any host, so the compact dispatch and the delete permission
  *   live in one place.
- * @invariants A delete of one record or of one scope needs the delete permission of the host and
- *   confirmation.
  */
 export function consoleActionRoute(
 	host: ConsoleHost,
@@ -483,7 +469,6 @@ function amendRecord(host: ConsoleHost, record: Note, fields: Fields): void {
 // #endregion FUNC_amendRecord
 
 // #region INTERFACE_ConsoleViewAnswer
-/** @purpose Give the view answer of one console, before one host adds its own facts. */
 export interface ConsoleViewAnswer extends ConsoleModel {
 	readonly proposals?: readonly Proposal[];
 	readonly backend: string;
@@ -521,8 +506,6 @@ export async function consoleView(
 // #endregion FUNC_consoleView
 
 // #region INTERFACE_ConsoleHostFacts
-/** @purpose Give the view answer the facts of one host: the profile names, the store path, and the
- *   delete permission. */
 export interface ConsoleHostFacts {
 	readonly profiles: readonly string[];
 	readonly path: string;
@@ -572,10 +555,7 @@ function listField(fields: Fields, key: string): string[] {
 // #region FUNC_consoleSearch
 /**
  * @purpose Answer one search over the named scopes or each visible scope.
- * @invariants The fields are the fields of one find filter. A comma separates the values of the
- * lists `scopes` and `kinds`.
  * @invariants A scope outside the profile gives NotAllowed. An empty visible scope list gives no hit.
- * The limit must be a whole number from 0.
  */
 export function consoleSearch(
 	host: ConsoleHost,
@@ -615,7 +595,6 @@ export function consoleSearch(
 // #endregion FUNC_consoleSearch
 
 // #region INTERFACE_ConsoleEntry
-/** @purpose Give the console inspector and editor all fields of one opened note. */
 export interface ConsoleEntry extends OpenEntry {
 	readonly noteKind: NoteKind;
 	readonly state: NoteState;
@@ -627,7 +606,6 @@ export interface ConsoleEntry extends OpenEntry {
 // #endregion INTERFACE_ConsoleEntry
 
 // #region INTERFACE_ConsoleChildren
-/** @purpose Give the console the text and children of one selected range. */
 export interface ConsoleChildren extends OpenChildren {
 	readonly text: string;
 }

@@ -6,7 +6,6 @@
  *        NOT: the note rows, the schema, or the clock.
  * @invariants The scan runs in one read transaction. The fixes run in one publish call.
  * @invariants A clean store returns no action. The check changes no row of a clean store.
- * @dependencies USES API: node:sqlite, the view of each scope
  * @keywords repair, check, node, validity, fts, drift, journal, prune, retention
  * #endregion moduleContract
  */
@@ -70,9 +69,6 @@ interface Plan {
  * @invariants A difference between the index rows and the live notes rebuilds the index.
  * @invariants The journal keeps the newest rows inside the age limit and the row limit.
  * @ensures The check returns one short string for each applied action. A clean store gives none.
- * @param store - The open store.
- * @param opts - The journal retention limits.
- * @returns The applied actions and the quick check problems.
  */
 export function check(
 	store: Store,
@@ -113,11 +109,7 @@ interface PlannedAction {
 }
 
 // #region FUNC_plannedActions
-/**
- * @purpose Bind each fix of a plan to one text and one write, so the dry run and the repair agree.
- * @invariants The plan holds one snapshot of the rows, so each decision agrees.
- * @invariants The actions follow the order: the index, the invalid rows, the empty rows, the journal.
- */
+/** @purpose Bind each fix of a plan to one text and one write, so the dry run and the repair agree. */
 function plannedActions(
 	plan: Plan,
 	drift: boolean,
@@ -195,7 +187,6 @@ function scan(db: DatabaseSync, cutoff: string, max: number): Plan {
 // #region FUNC_quickCheck
 /**
  * @purpose Read each problem of the database file.
- * @returns The problem texts. The list is empty after the word ok.
  */
 function quickCheck(db: DatabaseSync): readonly string[] {
 	return db
@@ -235,7 +226,6 @@ function keyOf(node: Node): NodeKey {
 // #region FUNC_deleteNodes
 /**
  * @purpose Delete each named node row.
- * @returns The count of deleted rows.
  */
 function deleteNodes(db: DatabaseSync, keys: readonly NodeKey[]): number {
 	const stmt = db.prepare(
@@ -264,7 +254,6 @@ function rebuildIndex(db: DatabaseSync): void {
 // #region FUNC_pruneJournal
 /**
  * @purpose Delete the journal rows past the age limit and the row limit.
- * @returns The count of deleted rows.
  */
 function pruneJournal(db: DatabaseSync, cutoff: string, max: number): number {
 	const old = db.prepare("DELETE FROM journal WHERE at < ?").run(cutoff);
