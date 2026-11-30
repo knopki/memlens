@@ -4,7 +4,7 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Prove the clock order, the schema invariants, and the migration steps under the real SQLite engine.
- * @scope The clock rules, the open, the meta rows, the index flavor, the migration steps, and the kind check.
+ * @scope The clock rules, the open, the meta rows, the index flavor, the note column list, the migration steps, and the kind check.
  * @keywords test, clock, schema, migration, version, kind
  * #endregion moduleContract
  */
@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, describe, it } from "vitest";
 import { formatVersion, parseVersion, tick } from "../src/store/clock.js";
+import { NOTE_COLUMN_LIST } from "../src/store/rows.js";
 import { openDatabase, SCHEMA_VERSION } from "../src/store/schema.js";
 import { MemlensError } from "../src/types/errors.js";
 
@@ -148,6 +149,18 @@ describe("schema", () => {
 			store,
 		);
 		second.close();
+	});
+
+	it("keeps the note column list in step with the table", () => {
+		const db = openDatabase(storePath(), "en");
+		const columns = db
+			.prepare("PRAGMA table_info(notes)")
+			.all()
+			.map((row) => String(row.name));
+		db.close();
+		// A schema column that the list misses drops data on an import, so the test pins the two.
+		// A column move changes the physical order, so the test compares the sets.
+		assert.deepEqual([...columns].sort(), ["n", ...NOTE_COLUMN_LIST].sort());
 	});
 
 	it("rebuilds the index when the language key names another tokenizer", () => {

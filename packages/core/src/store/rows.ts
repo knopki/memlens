@@ -12,9 +12,39 @@
 import type { NoteKind, ScopeKey, Ulid } from "../types/primitives.js";
 import type { Node, Note, NoteState } from "./types.js";
 
-/** The columns of one note row, in the order of the note shape. */
-export const NOTE_COLUMNS =
-	"id, scope, pos, state, cleared, kind, body, longform, refs, superseded_by, ts, created_at, modified_at, review_at, reviewed_at, session, turn, preset, v, v_content, v_review";
+/**
+ * The columns of one note row, in the order of the note shape.
+ * Each list of note columns in the store SQL comes from this tuple.
+ */
+export const NOTE_COLUMN_LIST = [
+	"id",
+	"scope",
+	"pos",
+	"state",
+	"cleared",
+	"kind",
+	"body",
+	"longform",
+	"refs",
+	"superseded_by",
+	"ts",
+	"created_at",
+	"modified_at",
+	"review_at",
+	"reviewed_at",
+	"session",
+	"turn",
+	"preset",
+	"v",
+	"v_content",
+	"v_review",
+] as const;
+
+/** One column of the notes table. */
+export type NoteColumn = (typeof NOTE_COLUMN_LIST)[number];
+
+/** The note columns as one select list. */
+export const NOTE_COLUMNS = NOTE_COLUMN_LIST.join(", ");
 
 // #region FUNC_noteFromRow
 /**
