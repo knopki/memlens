@@ -21,6 +21,7 @@ import {
 	blocks,
 	checkedScope,
 	debug,
+	line,
 	type MemoryFindInput,
 	type MemoryFindOutput,
 	visibleScopeList,
@@ -136,13 +137,7 @@ export function findTool(memory: AgentMemory): ToolDefinition {
 			},
 			render: (_args, value) =>
 				blocks(
-					value.hits.length === 0
-						? "No hit."
-						: value.hits
-								.map(
-									(hit) => `${hit.addr}  ${hit.ts}  ${hit.kind}  ${hit.body}`,
-								)
-								.join("\n"),
+					value.hits.length === 0 ? "No hit." : value.hits.map(line).join("\n"),
 				),
 		},
 		async execute(args) {

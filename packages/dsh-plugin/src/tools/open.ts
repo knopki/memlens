@@ -22,6 +22,7 @@ import type { AgentMemory } from "../service.js";
 import {
 	blocks,
 	checkedScope,
+	line,
 	type MemoryOpenEntry,
 	type MemoryOpenInput,
 	type MemoryOpenOutput,
@@ -224,12 +225,7 @@ export function openTool(memory: AgentMemory): ToolDefinition {
 						? entryText(value)
 						: value.children.length === 0
 							? "The range holds no record."
-							: value.children
-									.map(
-										(line) =>
-											`${line.addr}  ${line.ts_from}..${line.ts_to}  ${line.text}`,
-									)
-									.join("\n"),
+							: value.children.map(line).join("\n"),
 				),
 		},
 		async execute(args) {

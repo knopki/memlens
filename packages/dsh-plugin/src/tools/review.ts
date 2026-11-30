@@ -14,6 +14,7 @@ import {
 	blocks,
 	checkedScope,
 	debug,
+	line,
 	type MemoryReviewInput,
 	type MemoryReviewOutput,
 	resolveTarget,
@@ -141,10 +142,7 @@ export function reviewTool(memory: AgentMemory): ToolDefinition {
 						: value.due.length === 0
 							? "No record is due."
 							: value.due
-									.map(
-										(row) =>
-											`${row.addr}  ${row.review_at ?? "never"}  ${row.kind}  ${row.body}`,
-									)
+									.map((row) => line({ ...row, ts: row.review_at ?? "never" }))
 									.join("\n"),
 				),
 		},

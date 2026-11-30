@@ -22,6 +22,7 @@ import {
 	blocks,
 	checkedScope,
 	debug,
+	line,
 	type MemoryDirectionLine,
 	type MemoryMapInput,
 	type MemoryMapOutput,
@@ -219,12 +220,7 @@ export function mapTool(memory: AgentMemory): ToolDefinition {
 										: `[${line.keys[0] ?? ""}]  ${line.ts_to}  ${line.text}`,
 								)
 								.join("\n")
-						: value.lines
-								.map(
-									(line) =>
-										`${line.addr}  ${line.ts_from}..${line.ts_to}  ${line.text}`,
-								)
-								.join("\n"),
+						: value.lines.map(line).join("\n"),
 				),
 		},
 		async execute(args) {

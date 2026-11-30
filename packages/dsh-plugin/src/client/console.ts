@@ -1,7 +1,7 @@
 /**
  * #region moduleContract
  * @purpose Wire one console to the plugin host over the Remote, so a surface holds a store, a
- *   controller, and a port with the identity of that surface.
+ *   controller, and a port with the identity of that surface, and reads it through one hook.
  * @scope The in-memory address, the Remote mount, the port, and the probe loop of a store that does
  *   not open.
  * NOT: the surface markup, the styles, and the host service.
@@ -28,7 +28,13 @@ import type {
 	Translate,
 	View,
 } from "@memlens/ui";
-import { createConsole, createLocalStorage, DEFAULT_ROUTE } from "@memlens/ui";
+import {
+	createConsole,
+	createLocalStorage,
+	DEFAULT_ROUTE,
+	useConsole,
+} from "@memlens/ui";
+import { useEffect, useState } from "react";
 import {
 	CONSOLE_NAMESPACE,
 	type ConsoleInputs,
@@ -284,13 +290,8 @@ export type Surface =
 // #endregion TYPE_Surface
 
 // #region FUNC_identityOf
-/**
- * @purpose Give the surface identity of one wire input.
- */
-function identityOf(
-	surface: Surface,
-	profile: string,
-): { readonly session: string } | { readonly profile: string } {
+/** @purpose Give the surface identity of one wire input. */
+function identityOf(surface: Surface, profile: string) {
 	return surface.kind === "session"
 		? { session: surface.session }
 		: { profile };
@@ -313,41 +314,33 @@ function screenOf(
  * @invariants The wire carries a position as text, as the host operations parse it.
  */
 function portOf(surface: Surface): StorePort {
+	const request = <M extends ConsoleMethod>(
+		method: M,
+		profile: string,
+		fields: ConsoleInputs[M],
+	) => call(method, { ...identityOf(surface, profile), ...fields });
 	return {
-		view: async (fields) =>
-			(await call("view", {
-				...identityOf(surface, fields.profile),
-				scope: fields.scope,
-				kind: fields.kind,
-				screen: screenOf(surface, fields.screen),
+		view: async ({ profile, screen, ...fields }) =>
+			(await request("view", profile, {
+				...fields,
+				screen: screenOf(surface, screen),
 			})) as unknown as View,
-		search: async (fields) =>
-			(await call("search", {
-				...identityOf(surface, fields.profile),
-				query: fields.query,
-				scopes: fields.scopes,
-				kinds: fields.kinds,
-				since: fields.since,
-				until: fields.until,
-				due: fields.due,
-				limit: fields.limit,
-			})) as unknown as readonly IndexHit[],
-		open: async (fields) =>
-			(await call("open", {
-				...identityOf(surface, fields.profile),
-				scope: fields.scope,
-				target: fields.target,
-			})) as unknown as OpenedTarget,
-		catalog: async (fields) =>
-			(await call("catalog", {
-				...identityOf(surface, fields.profile),
-				scope: fields.scope,
-				start: String(fields.start),
-				level: String(fields.level),
+		search: async ({ profile, ...fields }) =>
+			(await request(
+				"search",
+				profile,
+				fields,
+			)) as unknown as readonly IndexHit[],
+		open: async ({ profile, ...fields }) =>
+			(await request("open", profile, fields)) as unknown as OpenedTarget,
+		catalog: async ({ profile, start, level, ...fields }) =>
+			(await request("catalog", profile, {
+				...fields,
+				start: String(start),
+				level: String(level),
 			})) as unknown as readonly SliceLine[],
 		action: (name, fields) =>
-			call("action", {
-				...identityOf(surface, String(fields.profile ?? "")),
+			request("action", String(fields.profile ?? ""), {
 				scope: String(fields.scope ?? ""),
 				...fields,
 				action: name as ConsoleInputs["action"]["action"],
@@ -399,3 +392,28 @@ export function createProfileConsole(t: Translate): ConsoleApi {
 	return consoleOf({ kind: "profile" }, t);
 }
 // #endregion FUNC_createProfileConsole
+
+// #region FUNC_useSurfaceConsole
+/**
+ * @purpose Share console creation, route restore, and store retry between the page and the tab.
+ */
+export function useSurfaceConsole(create: () => ConsoleApi): {
+	readonly api: ConsoleApi;
+	readonly state: ConsoleState;
+} {
+	const [api] = useState(create);
+	const state = useConsole(api);
+	const retry = retryNeeded(state);
+	useEffect(() => {
+		void api.call.restore(DEFAULT_ROUTE);
+	}, [api]);
+	useEffect(() => {
+		if (!retry) return;
+		const timer = setInterval(() => {
+			void api.call.refresh();
+		}, RETRY_MS);
+		return () => clearInterval(timer);
+	}, [api, retry]);
+	return { api, state };
+}
+// #endregion FUNC_useSurfaceConsole

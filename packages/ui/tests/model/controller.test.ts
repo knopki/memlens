@@ -7,7 +7,13 @@
  * #endregion moduleContract
  */
 
-import type { BuildInput, IndexHit, NoteKind, ScopeKey } from "@memlens/core";
+import type {
+	BuildInput,
+	IndexHit,
+	NoteKind,
+	ScopeKey,
+	SliceLine,
+} from "@memlens/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConsoleRuntime, OpenedTarget } from "../../src/model/console.js";
 import { DEFAULT_ROUTE, routeOf } from "../../src/route.js";
@@ -75,6 +81,98 @@ describe("console controller guard", () => {
 		gate.resolve(entryOf("project:alpha", 1));
 		await open;
 		expect(h.state().selection).toBeUndefined();
+	});
+
+	it.each(["catalog", "edit"] as const)(
+		"drops a stale %s answer after a newer open",
+		async (kind) => {
+			const entry = deferred<OpenedTarget>();
+			const children = deferred<readonly SliceLine[]>();
+			const h = harness({
+				open: () => entry.promise,
+				catalog: () => children.promise,
+			});
+			const first =
+				kind === "catalog"
+					? h.call.openCatalog({ start: 0, level: 1 })
+					: h.call.editNote("project:alpha#1", false);
+			entry.resolve(entryOf("project:alpha", 2));
+			await h.call.openTarget("project:alpha#2");
+			const writes = h.writes.length;
+			children.resolve([]);
+			await first;
+			expect(h.state().selection?.target).toBe("project:alpha#2");
+			expect(h.state().dialog).toBeNull();
+			expect(h.writes).toHaveLength(writes);
+		},
+	);
+
+	it.each(["catalog", "edit", "search"] as const)(
+		"drops a stale %s answer after a view load",
+		async (kind) => {
+			const entry = deferred<OpenedTarget>();
+			const children = deferred<readonly SliceLine[]>();
+			const found = deferred<readonly IndexHit[]>();
+			const h = harness({
+				open: () => entry.promise,
+				catalog: () => children.promise,
+				search: () => found.promise,
+			});
+			const first =
+				kind === "catalog"
+					? h.call.openCatalog({ start: 0, level: 1 })
+					: kind === "edit"
+						? h.call.editNote("project:alpha#1", false)
+						: h.call.search({
+								query: "old",
+								kinds: [],
+								since: "",
+								until: "",
+								due: false,
+								limit: "10",
+								searchScope: null,
+							});
+			await h.call.reload();
+			const writes = h.writes.length;
+			entry.resolve(entryOf("project:alpha", 1));
+			children.resolve([]);
+			found.resolve([
+				{
+					addr: "project:alpha#1",
+					scope: "project:alpha",
+					pos: 1,
+					id: "id",
+					ts: "2026-11-14",
+					kind: "fact",
+					body: "old",
+					longformChars: 0,
+					review_at: null,
+				},
+			]);
+			await first;
+			expect(h.state().selection).toBeUndefined();
+			expect(h.state().dialog).toBeNull();
+			expect(h.state().hits).toEqual([]);
+			expect(h.writes).toHaveLength(writes);
+		},
+	);
+
+	it("keeps an open current across a search", async () => {
+		const gate = deferred<OpenedTarget>();
+		const h = harness({ open: () => gate.promise });
+		const open = h.call.openTarget("project:alpha#1");
+		await h.call.search({
+			query: "words",
+			kinds: [],
+			since: "",
+			until: "",
+			due: false,
+			limit: "10",
+			searchScope: null,
+		});
+		gate.resolve(entryOf("project:alpha", 1));
+		await open;
+		expect(h.state().selection?.target).toBe("project:alpha#1");
 	});
 
 	it("reports the error of a failed action and stays ready", async () => {

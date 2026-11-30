@@ -15,17 +15,14 @@
 
 import type { Table, Translate } from "@memlens/ui";
 import {
-	DEFAULT_ROUTE,
 	Failure,
 	NoteDialog,
 	SCREEN_COMPONENTS,
 	SCREENS,
 	StatusLine,
-	useConsole,
 } from "@memlens/ui";
 import type { JSX } from "react";
-import { useEffect, useState } from "react";
-import { createProfileConsole, RETRY_MS, retryNeeded } from "./console.js";
+import { createProfileConsole, useSurfaceConsole } from "./console.js";
 import { CONSOLE_CSS } from "./styles.js";
 
 // #region TYPE_MemoryPageProps
@@ -43,20 +40,8 @@ export type MemoryPageProps = {
  * @purpose Hold one console of the base file profiles and draw its controls and its screen.
  */
 export function MemoryPage({ t, title }: MemoryPageProps): JSX.Element {
-	const [api] = useState(() => createProfileConsole(t));
-	const state = useConsole(api);
+	const { api, state } = useSurfaceConsole(() => createProfileConsole(t));
 	const unavailable = state.runtime?.store?.ready === false;
-	const retry = retryNeeded(state);
-	useEffect(() => {
-		void api.call.restore(DEFAULT_ROUTE);
-	}, [api]);
-	useEffect(() => {
-		if (!retry) return;
-		const timer = setInterval(() => {
-			void api.call.refresh();
-		}, RETRY_MS);
-		return () => clearInterval(timer);
-	}, [api, retry]);
 	const model = state.model;
 	const Screen = SCREEN_COMPONENTS[state.screen];
 	const scopes = model?.scopes ?? [];

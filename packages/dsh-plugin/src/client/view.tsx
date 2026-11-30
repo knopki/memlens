@@ -12,10 +12,9 @@
  */
 
 import type { Translate } from "@memlens/ui";
-import { DEFAULT_ROUTE, Failure, StatusLine, useConsole } from "@memlens/ui";
+import { Failure, StatusLine } from "@memlens/ui";
 import type { JSX } from "react";
-import { useEffect, useState } from "react";
-import { createSessionConsole, RETRY_MS, retryNeeded } from "./console.js";
+import { createSessionConsole, useSurfaceConsole } from "./console.js";
 import { CONSOLE_CSS } from "./styles.js";
 
 // #region TYPE_MemoryViewProps
@@ -50,20 +49,10 @@ export function MemoryView({
  * @purpose Hold one session console and draw its state.
  */
 function SessionState({ sessionId, t, title }: MemoryViewProps): JSX.Element {
-	const [api] = useState(() => createSessionConsole(sessionId, t));
-	const state = useConsole(api);
+	const { api, state } = useSurfaceConsole(() =>
+		createSessionConsole(sessionId, t),
+	);
 	const unavailable = state.runtime?.store?.ready === false;
-	const retry = retryNeeded(state);
-	useEffect(() => {
-		void api.call.restore(DEFAULT_ROUTE);
-	}, [api]);
-	useEffect(() => {
-		if (!retry) return;
-		const timer = setInterval(() => {
-			void api.call.refresh();
-		}, RETRY_MS);
-		return () => clearInterval(timer);
-	}, [api, retry]);
 	const model = state.model;
 	const profile = model?.profile || state.profile;
 	const scopes = model?.scopes ?? [];
