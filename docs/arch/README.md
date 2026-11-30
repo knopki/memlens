@@ -122,8 +122,9 @@ to write memory`" .-> Agent
 
 ### Core components
 
-The engine of the memory. The domain holds the rules,
-the store holds the rows, the tree builds the summaries.
+The engine of the memory. The domain holds the rules. The config
+load validates and merges the three layers. The store holds the
+rows. The tree builds the summaries.
 
 ```mermaid
 ---
@@ -139,6 +140,7 @@ graph TB
   end
   subgraph MemlensCore["`@memlens/core`"]
     MemlensCore.Transfer@{ shape: rectangle, label: "Transfer" }
+    MemlensCore.Config@{ shape: rectangle, label: "Config load" }
     MemlensCore.Scope@{ shape: rectangle, label: "Scope context" }
     MemlensCore.Store@{ shape: rectangle, label: "Row store" }
     MemlensCore.Search@{ shape: rectangle, label: "Search index" }
@@ -150,13 +152,17 @@ graph TB
   MemlensCore.Store -. "`one transaction per write`" .-> MemlensDb
   MemlensCore.Search -. "`holds the FTS5 tables`" .-> MemlensDb
   MemlensPlugin.Worker -. "`collects dirty ranges`" .-> MemlensCore.Tree
+  MemlensCli -. "`loads the base file and
+resolves the layers`" .-> MemlensCore.Config
   MemlensCli -. "`resolves the directory scope`" .-> MemlensCore.Scope
+  MemlensPlugin -. "`loads the base file and
+resolves the layers`" .-> MemlensCore.Config
   MemlensPlugin -. "`resolves the session scope`" .-> MemlensCore.Scope
   MemlensPlugin.Tools -. "`calls the engine`" .-> MemlensCore
   MemlensCli.Commands -. "`calls the engine`" .-> MemlensCore
   classDef primary fill:#3b82f6,stroke:#2563eb,color:#eff6ff
-  class MemlensCore.Transfer,MemlensPlugin.Tools,MemlensCli.Commands,MemlensPlugin.Worker,MemlensCore.Scope,MemlensCore.Store,MemlensCore.Search,MemlensCore.Tree,MemlensCore.Domain,MemlensDb primary
-  linkStyle 0,1,2,3,4,5,6,7 stroke:#8D8D8D,stroke-dasharray:8 4
+  class MemlensCore.Transfer,MemlensPlugin.Tools,MemlensCli.Commands,MemlensPlugin.Worker,MemlensCore.Config,MemlensCore.Scope,MemlensCore.Store,MemlensCore.Search,MemlensCore.Tree,MemlensCore.Domain,MemlensDb primary
+  linkStyle 0,1,2,3,4,5,6,7,8,9 stroke:#8D8D8D,stroke-dasharray:8 4
 ```
 
 ### Plugin components
@@ -193,7 +199,7 @@ to write memory`" .-> Agent
   MemlensPlugin.Consoles -. "`builds the surfaces
 on the shared client`" .-> MemlensUi
   Dsh -. "`loads at start`" .-> MemlensPlugin
-  MemlensPlugin -. "`resolves the session scope`" .-> MemlensCore
+  MemlensPlugin -. "`[...]`" .-> MemlensCore
   classDef primary fill:#3b82f6,stroke:#2563eb,color:#eff6ff
   class MemlensPlugin.Nudge,MemlensPlugin.Tools,MemlensPlugin.Worker,MemlensPlugin.Context,MemlensPlugin.Consoles,MemlensCore,MemlensUi primary
   classDef muted fill:#64748b,stroke:#475569,color:#f8fafc
