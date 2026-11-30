@@ -67,7 +67,6 @@ export {
 	type ConsoleViewAnswer,
 	consoleActionRoute,
 	consoleCatalog,
-	consoleHost,
 	consoleOpen,
 	consoleSearch,
 	consoleViewAnswer,

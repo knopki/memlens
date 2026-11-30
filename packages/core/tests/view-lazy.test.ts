@@ -404,7 +404,14 @@ it("gives the summary of a built range and the date span of an unaligned range a
 	const scope: ScopeKey = "project:a";
 	addLive(store, scope, 4);
 	buildAll(store, scope, 4);
-	const host = { store, config: config(), scopes: [scope] };
+	const host = {
+		store,
+		config: config(),
+		scopes: [scope],
+		profiles: [],
+		path: "",
+		allowDelete: false,
+	};
 	expect(consoleOpen(host, { target: "project:a#0-1" }, scope)).toMatchObject({
 		kind: "children",
 		text: "note 0; note 1",

@@ -25,6 +25,7 @@ import {
 	type ConsoleChildren,
 	type ConsoleEntry,
 	type ConsoleHost,
+	type ConsoleHostFacts,
 	consoleAction,
 	consoleActionRoute,
 	consoleOpen,
@@ -272,9 +273,21 @@ function watchSql(store: Store): {
 
 const DAY_MS = 86_400_000;
 
+/** The host facts of one test host: no profile, no path, and no delete permission. */
+const BARE_FACTS: ConsoleHostFacts = {
+	profiles: [],
+	path: "",
+	allowDelete: false,
+};
+
 /** One host of the action tests. */
 function actionHost(store: Store): ConsoleHost {
-	return { store, config: config(), scopes: ["project:a" as ScopeKey] };
+	return {
+		store,
+		config: config(),
+		scopes: ["project:a" as ScopeKey],
+		...BARE_FACTS,
+	};
 }
 
 /** Open one note of the action tests. */
@@ -729,7 +742,12 @@ describe("console screens", () => {
 				"UPDATE notes SET longform = 'document zero', session = 'sess', preset = 'preset', superseded_by = 'id-project:a-1' WHERE pos = 0",
 			)
 			.run();
-		const host = { store, config: config(), scopes: ["project:a" as ScopeKey] };
+		const host = {
+			store,
+			config: config(),
+			scopes: ["project:a" as ScopeKey],
+			...BARE_FACTS,
+		};
 		const entry = consoleOpen(host, { target: "project:a#0" }, "project:a");
 		expect(entry).toMatchObject({
 			kind: "entry",
@@ -1024,7 +1042,6 @@ describe("action route", () => {
 					host,
 					{ action, target: "project:a#0", confirm: true },
 					"project:a",
-					{ allowDelete: false },
 				),
 			).toThrow(/delete permission/);
 		}
@@ -1036,14 +1053,13 @@ describe("action route", () => {
 
 	it("applies a delete with the permission and a confirmation", () => {
 		const store = newStore();
-		const host = actionHost(store);
+		const host = { ...actionHost(store), allowDelete: true };
 		addNote(store, { pos: 0, body: "gone" });
 		expect(
 			consoleActionRoute(
 				host,
 				{ action: "delete", target: "project:a#0", confirm: true },
 				"project:a",
-				{ allowDelete: true },
 			),
 		).toEqual({ ok: true });
 		const states = store.handle().prepare("SELECT state FROM notes").all() as {
@@ -1056,20 +1072,19 @@ describe("action route", () => {
 		const store = newStore();
 		const host = actionHost(store);
 		expect(
-			consoleActionRoute(host, { action: "compact" }, "project:a", {
-				allowDelete: false,
-			}),
+			consoleActionRoute(host, { action: "compact" }, "project:a"),
 		).toEqual({ inputs: [], job: "", copies: 0, joins: 0 });
 	});
 
 	it("answers the view with the host facts", async () => {
 		const store = newStore();
-		const host = actionHost(store);
-		const answer = await consoleViewAnswer(host, {}, "project:a", {
+		const host = {
+			...actionHost(store),
 			profiles: ["default"],
 			path: "/mem/store",
 			allowDelete: true,
-		});
+		};
+		const answer = await consoleViewAnswer(host, {}, "project:a");
 		expect(answer.backend).toBe("sqlite");
 		expect(answer.profiles).toEqual(["default"]);
 		expect(answer.path).toBe("/mem/store");
@@ -1201,7 +1216,7 @@ describe("selective SQL", () => {
 		addNote(store, { pos: 0, body: "needle here", longform: "document" });
 		const watch = watchSql(store);
 		const hits = consoleSearch(
-			{ store, config: config(), scopes: ["project:a"] },
+			{ store, config: config(), scopes: ["project:a"], ...BARE_FACTS },
 			{ query: "needle", limit: "5" },
 		);
 		expect(hits.map((hit) => hit.body)).toEqual(["needle here"]);
@@ -1234,6 +1249,7 @@ describe("selective SQL", () => {
 			store,
 			config: config(),
 			scopes: ["project:a", "project:b"],
+			...BARE_FACTS,
 		};
 		const bodies = (fields: Record<string, string>) =>
 			consoleSearch(host, fields).map((hit) => hit.body);
@@ -1260,7 +1276,10 @@ describe("selective SQL", () => {
 	it("gives no hit when the profile holds no visible scope", () => {
 		const store = newStore();
 		addNote(store, { pos: 0, body: "foreign fact" });
-		const hits = consoleSearch({ store, config: config(), scopes: [] }, {});
+		const hits = consoleSearch(
+			{ store, config: config(), scopes: [], ...BARE_FACTS },
+			{},
+		);
 		expect(hits).toEqual([]);
 	});
 });
