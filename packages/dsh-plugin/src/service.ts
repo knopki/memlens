@@ -5,19 +5,16 @@
  * @invariants The host owns the store. A preset owns only its configuration registration.
  * @invariants A preset cannot change the store path or expose its settings to another preset.
  * @invariants A valid base or host change affects the next configuration read of a live agent.
- * @invariants A successful base read resets the cached agent inputs, so a changed scope rule reaches
- *   each live agent with no restart.
  * @invariants The service starts once. A store that does not open keeps the service and each
  *   surface in place, with a stated error, and a bounded retry opens the store later.
  * @invariants The store opens from the layer of each base read. A broken configuration file never
  *   stops the open; it gives the default layer and a stated error.
- * @invariants A reload that resolves another store path closes the open handle and opens the new
- *   path, so a repaired file moves the store with no restart.
+ * @invariants A successful base read resets the cached agent inputs, so a changed scope rule
+ *   reaches each live agent with no restart.
  * @invariants Each harness layer that the core rule rejects gives the empty layer and enters the
  *   configuration error, so no layer fails unseen.
  * @invariants Each store read goes through one accessor. An unavailable store throws a Data error
  *   and never gives an empty store.
- * @dependencies USES API: @deepseek-ai/cordis, @deepseek-ai/dsh-scope, @memlens/core
  * @keywords memlens, service, preset, configuration, agent, lifecycle
  * #endregion moduleContract
  */
@@ -62,8 +59,6 @@ const debug = debuglog("memlens:plugin");
  * @purpose Re-read the merged harness row with the strict core rule.
  * @invariants A rejected row gives the empty layer, so one broken row blocks no session. The
  *   rejection text travels with the layer, so the caller states it.
- * @param patch - The merged row value of the harness.
- * @returns The validated patch layer and the text of a rejection, or null.
  */
 function safePatch(patch: PatchConfig): {
 	layer: PatchConfig;
@@ -85,9 +80,6 @@ function safePatch(patch: PatchConfig): {
 /**
  * @purpose Select the store directory, and fall back to the base directory when the patch gives
  * no usable path.
- * @param base - The validated base layer.
- * @param patch - The validated patch layer.
- * @returns The absolute store directory.
  */
 function safeStorePath(base: BaseConfig, patch: PatchConfig): string {
 	try {
@@ -118,8 +110,6 @@ const RETRY_LOCK_MS = 5_000;
 /**
  * @purpose Tell a lost lock from a failure that another attempt cannot change.
  * @invariants The read uses the error text of the driver, because the store raises no error code.
- * @param error - The caught failure of one open attempt.
- * @returns True when a writer holds the store or the driver reports a busy file.
  */
 function locked(error: unknown): boolean {
 	const text = (
@@ -165,9 +155,6 @@ export interface AgentMemory {
  * its own scope.
  * @invariants The join adds the literal key of the active scope when no profile glob matches it.
  * @invariants The join writes no configuration file and applies to each configuration read.
- * @param config - The resolved layers of the agent.
- * @param scope - The active scope key of the agent.
- * @returns The resolved configuration with the joined scope list.
  */
 function withSessionScope(
 	config: ResolvedConfig,
@@ -273,8 +260,6 @@ export class Memlens extends Service {
 	// #region METHOD_store
 	/**
 	 * @purpose Give the open store, so each consumer reads one handle.
-	 * @invariants An unavailable store throws a Data error that names the last failure. The read
-	 *   never gives an empty store.
 	 */
 	get store(): Store {
 		if (this.handle === null)
@@ -289,7 +274,6 @@ export class Memlens extends Service {
 	// #region METHOD_storeState
 	/**
 	 * @purpose State whether the store is open, and the last failure of the open or the layers.
-	 * @invariants The read writes no field and starts no attempt.
 	 */
 	storeState(): StoreState {
 		return {
@@ -304,8 +288,6 @@ export class Memlens extends Service {
 	 * @purpose Notify a consumer when the store opens or a base read keeps the open store, so the
 	 *   consumer starts or refreshes its store work.
 	 * @invariants A listener runs while the handle is set, so it reads the store.
-	 * @param listener - The callback that builds the work of the open store.
-	 * @returns A function that removes the callback.
 	 */
 	onStoreChange(listener: () => void): () => void {
 		this.storeListeners.add(listener);
@@ -316,8 +298,6 @@ export class Memlens extends Service {
 	// #region METHOD_retry
 	/**
 	 * @purpose Attempt the open now, so a repaired path opens without the timer.
-	 * @invariants A disposed host and an open store make no attempt. A base or host change calls this,
-	 *   so a correction of the path or the configuration applies at once.
 	 */
 	retry(): void {
 		if (this.closed || this.handle !== null) return;
@@ -331,12 +311,6 @@ export class Memlens extends Service {
 	 * @purpose Open the store from the layer of one base read, or record the failure and arm the
 	 *   next attempt.
 	 * @invariants The open runs in one step, so a disposer cannot overlap it and leave a handle.
-	 * @invariants A configuration failure never holds the open: the read gives the default layer
-	 *   and its error, and the store opens from that layer.
-	 * @invariants A success clears the open error, resets the wait, and notifies each store
-	 *   listener.
-	 * @invariants A failure keeps the service and every surface, so no session stops.
-	 * @param read - The base read of the attempt. A caller with no read takes a fresh one.
 	 */
 	private open(read: BaseRead = readPluginBase(process.env)): void {
 		if (this.closed || this.handle !== null) return;
@@ -362,7 +336,6 @@ export class Memlens extends Service {
 	// #region METHOD_fail
 	/**
 	 * @purpose Record one failed attempt and arm the next one.
-	 * @param error - The caught failure of the attempt.
 	 */
 	private fail(error: unknown): void {
 		this.openError = error instanceof Error ? error.message : String(error);
@@ -395,9 +368,6 @@ export class Memlens extends Service {
 	// #region METHOD_arm
 	/**
 	 * @purpose Arm the one retry timer.
-	 * @invariants One timer waits at any time.
-	 * @invariants The timer holds no process open, so a host that exits stops with no wait.
-	 * @param wait - The delay in milliseconds.
 	 */
 	private arm(wait: number): void {
 		if (this.closed) return;
@@ -430,7 +400,6 @@ export class Memlens extends Service {
 	// #region METHOD_watchBase
 	/**
 	 * @purpose Watch the base file, so a corrected file applies with no restart.
-	 * @invariants A broken root or a refused watch keeps the service and starts no timer.
 	 */
 	private watchBase(): void {
 		try {
@@ -456,8 +425,6 @@ export class Memlens extends Service {
 	 *   another path.
 	 * @invariants A read that names another path closes the open handle first, so the open takes
 	 *   the new path.
-	 * @invariants A read that keeps the path refreshes each store listener, so a changed scope rule
-	 *   reaches each live surface.
 	 */
 	reloadBase(): void {
 		if (this.closed) return;
@@ -498,7 +465,6 @@ export class Memlens extends Service {
 	// #region METHOD_updatePatch
 	/**
 	 * @purpose Apply the harness layer without replacing the open store.
-	 * @param patch - The new host layer.
 	 */
 	updatePatch(patch: PatchConfig): void {
 		const read = safePatch(patch);
@@ -513,8 +479,6 @@ export class Memlens extends Service {
 	// #region METHOD_onConfigChange
 	/**
 	 * @purpose Notify a consumer when a configuration layer changes.
-	 * @param listener - The callback that refreshes the consumer state.
-	 * @returns A function that removes the callback.
 	 */
 	onConfigChange(listener: () => void): () => void {
 		this.listeners.add(listener);
@@ -543,8 +507,6 @@ export class Memlens extends Service {
 	// #region METHOD_onPresetChange
 	/**
 	 * @purpose Notify the host when one preset scope changes.
-	 * @param listener - The callback that receives the preset scope.
-	 * @returns A function that removes the callback.
 	 */
 	onPresetChange(listener: (scope: RegistrationScope) => void): () => void {
 		this.presetListeners.add(listener);
@@ -555,8 +517,6 @@ export class Memlens extends Service {
 	// #region METHOD_registerPreset
 	/**
 	 * @purpose Bind one validated configuration to the caller's preset scope.
-	 * @param config - The preset layer with its required profile.
-	 * @returns The disposer owned by the preset plugin.
 	 */
 	registerPreset(config: PresetConfig): () => void {
 		const scope = scopeOf(this.ctx);
@@ -607,8 +567,6 @@ export class Memlens extends Service {
 	// #region METHOD_configFor
 	/**
 	 * @purpose Resolve a preset profile without opening a store or reading the session directory.
-	 * @param agent - The agent whose DSH scope selects the preset layer.
-	 * @returns The resolved layers with the actual host store path.
 	 */
 	configFor(agent: Agent): ResolvedConfig {
 		if (this.closed)
@@ -625,8 +583,6 @@ export class Memlens extends Service {
 	// #region METHOD_profiles
 	/**
 	 * @purpose List the profile names that the console offers, so the switcher always holds one name.
-	 * @invariants The list follows the base file order. The list ends with the default profile name
-	 *   when the base file does not name it.
 	 */
 	profiles(): string[] {
 		return profileNames(this.base, this.resolved.defaultProfile);
@@ -660,12 +616,6 @@ export class Memlens extends Service {
 	/**
 	 * @purpose Resolve the shared memory inputs of one named profile, so the console reads and
 	 *   writes that profile with no agent.
-	 * @invariants An absent profile uses the default values of the base file, so the console
-	 *   answers and holds no failure.
-	 * @invariants The fallback scope is the default scope key of the base file, and the profile
-	 *   lists that key.
-	 * @param name - The profile name of the request.
-	 * @returns The store, the resolved configuration, and the fallback scope of the profile.
 	 */
 	forProfile(name: string): AgentMemory {
 		if (this.closed)
@@ -687,11 +637,6 @@ export class Memlens extends Service {
 	// #region METHOD_forAgent
 	/**
 	 * @purpose Resolve shared memory inputs once for each agent without changing another agent's configuration.
-	 * @invariants Each configuration read joins the active scope key into the scope list of the profile.
-	 * @param agent - The live agent with its preset scope and session directory.
-	 * @param workspace - The workspace id, when the host has a workspace registry.
-	 * @param workspaceName - The workspace title, when the host has a workspace registry.
-	 * @returns The store, resolved configuration, and active scope of the agent.
 	 */
 	forAgent(
 		agent: Agent,

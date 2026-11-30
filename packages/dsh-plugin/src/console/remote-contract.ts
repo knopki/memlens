@@ -16,9 +16,6 @@
  *   so a screen answer carries no document of another screen.
  * @invariants The wire input of each method holds the surface identity, because the transport
  *   carries no query string.
- * @usecases
- *  - Mount: client => mounts the contribution => gets `remote.memlens` with six methods
- * @dependencies USES API: @deepseek-ai/dsh-typert-protocol, zod
  * @keywords remote, typert, descriptor, schema, strict, console, method, table
  * #endregion moduleContract
  */
@@ -140,10 +137,6 @@ export const CONSOLE_METHODS: readonly ConsoleMethod[] = [
 /**
  * @purpose Give the strict wire input of each console method, so the Gateway rejects a request of
  *   another shape before the operation runs.
- * @invariants Each input names its surface: the session id of a session surface, or the profile
- *   name of a profile surface.
- * @invariants A field that the console carries as text on the wire stays text, so the operations
- *   keep their parse rules.
  */
 const inputs = {
 	view: z.strictObject({
@@ -220,8 +213,6 @@ const inputs = {
 /**
  * @purpose Give the strict result of each console method, so the host encodes only a value of the
  *   declared shape and the client decodes the same shape.
- * @invariants The view result holds the console model and the host fields of the plugin.
- * @invariants The action result is the union of the answer of each action.
  */
 const proposal = z.strictObject({
 	id: z.string(),
@@ -529,8 +520,6 @@ export const consoleResultSchemas: {
 /**
  * @purpose Decode one wire input through its strict schema, so the Gateway rejects an unknown
  *   field with `gateway/input-invalid` before the operation runs.
- * @param method - The console method of the codec.
- * @param schema - The strict input schema of that method.
  */
 function inputCodec(method: ConsoleMethod, schema: z.ZodType): TypertCodec {
 	return {
@@ -545,9 +534,6 @@ function inputCodec(method: ConsoleMethod, schema: z.ZodType): TypertCodec {
 /**
  * @purpose Validate one result at both faces, so a drifted shape fails as a Remote error and not
  *   as a broken screen.
- * @invariants The Gateway encodes through `encode`, and the client decodes through `decode`.
- * @param method - The console method of the codec.
- * @param schema - The strict result schema of that method.
  */
 function resultCodec(method: ConsoleMethod, schema: z.ZodType): TypertCodec {
 	const parse = (value: unknown): unknown => schema.parse(value);

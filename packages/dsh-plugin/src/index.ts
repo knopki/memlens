@@ -4,18 +4,12 @@
  * @scope The host entry, patch schema, service registration, context, nudge, and worker.
  * @invariants The host owns one store and at most one worker. The preset entry supplies only scoped
  *   configuration.
- * @invariants The host and the agent both own the memory surface of the agent.
  * @invariants A store that is not open gives the stated context and the tools that answer errors.
  *  That surface gets no nudge, because the nudge asks for a memory write. The respawn adds it at
  *  the open.
- * @invariants A host restart restores the memory surface of each live agent.
- * @invariants A store that opens after the start starts the worker and respawns the surface of each
- *  live agent, so a session that began on an unavailable store gets its memory later.
  * @invariants A respawn removes the old surface first, because the host registries reject a second
  *  registration of one name. A failed attach repeats a bounded count of times, so a transient
  *  failure costs no memory surface. A respawn that exhausts its attempts logs the loss.
- * @invariants The plugin checks no model metadata. A model that holds no memory is a configuration error of the user.
- * @dependencies USES API: @deepseek-ai/cordis, @deepseek-ai/dsh-agent, @memlens/core
  * @keywords dsh, plugin, memlens, configuration, registration, context, nudge, worker
  * #endregion moduleContract
  */
@@ -64,9 +58,6 @@ export const inject = ["llm"];
 // #region FUNC_apply
 /**
  * @purpose Register the shared store, the worker, and the memory surface of each agent.
- * @invariants A memory error skips the memory surface of that agent and blocks no session.
- * @param ctx - The host plugin context.
- * @param config - The validated patch layer.
  */
 export async function apply(ctx: Context, config: Config = {}): Promise<void> {
 	const memlens = new Memlens(ctx, config);

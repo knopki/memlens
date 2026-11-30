@@ -13,8 +13,6 @@
  *  - A store that is not open registers the context only when the history holds a saved section.
  *    The model learns the state from the tool errors, and the surface shows the state.
  *  - An `off` subagent gets no registration.
- *  - The registration ends with the agent context.
- * @dependencies USES API: @deepseek-ai/cordis, @deepseek-ai/dsh-agent, @deepseek-ai/dsh-system-prompt, @memlens/core
  * @keywords context, snapshot, runtime-context, restore, compaction, subagent
  * #endregion moduleContract
  */
@@ -49,11 +47,7 @@ const CONTEXT_ORDER = 220;
 /**
  * @purpose Give one agent its memory slice as required runtime context, and refresh the text
  * at the accepted trigger.
- * @invariants The registration takes no snapshot table and writes no row.
  * @invariants A refresh with the same text keeps the old text.
- * @invariants A store that is not open and a history without a saved section give no
- *   registration. The respawn at the open adds it.
- * @returns The function that removes the context and its listener.
  */
 export function registerMemoryContext(
 	agent: Agent,
@@ -199,8 +193,6 @@ function sectionText(source: SnapshotSource): string | null {
  * @purpose Tell a successful harness compaction from a failed attempt in the session log.
  * @invariants The event type `compaction/end` closes one compaction transaction, and the
  * field `error` marks a failed attempt.
- * @param event - One session event. The compaction types come from the compaction package.
- * @returns True only for the close event without an error.
  */
 function compactionSucceeded(event: {
 	readonly type: string;

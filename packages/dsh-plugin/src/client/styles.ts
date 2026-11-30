@@ -8,8 +8,6 @@
  *   outside a surface and no page rule reaches inside it.
  * @invariants Each colour is a harness alias token of the family `--dsw-alias-*`. The sheet holds no
  *   literal colour.
- * @invariants The sheet states the border box inside the surface, so a control of the page and a
- *   control of the surface keep one size.
  * @invariants A result line holds four fixed tracks, so each row starts its columns at one place.
  *   A long address cuts the scope prefix and keeps the position.
  * @invariants A caption of the page head shares the baseline of its value, so the head reads as one

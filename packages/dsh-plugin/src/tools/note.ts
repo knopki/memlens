@@ -4,9 +4,6 @@
  * @scope The memory_note schema, the scope choice, the supersede targets, the note time, the review time, and
  *  the proposal payload, the target echoes, and the moved addresses.
  *  NOT: the row rules, the proposal table, and the console.
- * @invariants A child gives a proposal with its session id. A supersede target outside the profile gives NotAllowed.
- * @invariants A call may name the moment of the note, and the store ranks the note by that time.
- * @dependencies USES API: @memlens/core, @deepseek-ai/dsh-tools
  * @keywords memlens, tool, note, write, supersede, proposal, review
  * #endregion moduleContract
  */
@@ -41,8 +38,6 @@ import {
 // #region FUNC_noteAnswer
 /**
  * @purpose Write one note, or store one proposal when the child or the profile cannot write it.
- * @invariants A child writes a proposal with its session id, and the store makes no record.
- * @invariants A write outside the profile scopes gives a proposal. A supersede target outside them gives NotAllowed.
  */
 function noteAnswer(
 	agent: Agent,

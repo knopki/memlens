@@ -2,12 +2,9 @@
  * #region moduleContract
  * @purpose Route one console action of the tab to the shared backend, so a user curates the store
  *   from the harness GUI.
- * @scope
- *  - The delete permission of the plugin host, granted through the harness Remote service.
- *  - NOT: the edit rules, the action dispatch, the reads, the transport, and the compaction job
- *    code.
- * @invariants A delete still needs confirmation.
- * @dependencies USES API: @memlens/core
+ * @scope The delete permission of the plugin host, granted through the harness Remote service.
+ *   NOT: the edit rules, the action dispatch, the reads, the transport, and the compaction job
+ *   code.
  * @keywords console, action, route, delete, compact
  * #endregion moduleContract
  */

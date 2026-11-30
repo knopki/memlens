@@ -14,7 +14,6 @@
  *  - The object branch declares each field with permissive leaves. It states the shape for the
  *    settings page and never rejects a value.
  *  - The service re-reads the merged result with the strict core rule and drops a rejected layer.
- * @dependencies USES API: @deepseek-ai/schemastery, @memlens/core
  * @keywords dsh, plugin, config, schema, patch, preset, schemastery
  * #endregion moduleContract
  */
@@ -33,7 +32,6 @@ const debug = debuglog("memlens:plugin:config");
 // #region FUNC_withoutEmptyDefault
 /**
  * @purpose Give the field no value when the row omits it, so the layer keeps the field absent.
- * @invariants The call edits the schema that it receives, and gives the same object.
  */
 function withoutEmptyDefault<T extends { meta: { default?: unknown } }>(
 	schema: T,
@@ -68,9 +66,6 @@ const nudgeFields = withoutEmptyDefault(
 // #region FUNC_readPatchLayer
 /**
  * @purpose Validate the raw row value with the strict patch rule of the core.
- * @invariants A rejected row value gives the empty layer, so one broken row blocks no session.
- * @param value - The raw `config` of the bundle row.
- * @returns The patch layer. Each omitted key stays absent.
  */
 function readPatchLayer(value: unknown): PatchConfig {
 	try {
@@ -93,10 +88,6 @@ function readPatchLayer(value: unknown): PatchConfig {
 // #region FUNC_PatchConfigSchema
 /**
  * @purpose Expose host settings and give the plugin one layer that no row value rejects.
- * The schema of the bundle row.
- *
- * The transform branch validates the raw value with the core rule and drops a rejected layer.
- * The object branch declares the fields for the harness with permissive leaves.
  */
 export const PatchConfigSchema: z<PatchConfig> = z.intersect([
 	z.transform(z.any(), readPatchLayer),
@@ -115,9 +106,6 @@ export const PatchConfigSchema: z<PatchConfig> = z.intersect([
 // #region FUNC_readPresetLayer
 /**
  * @purpose Validate the raw preset value with the strict preset rule of the core.
- * @invariants A rejected preset value gives the empty layer, so one broken row blocks no session.
- * @param value - The raw `config` of the preset row.
- * @returns The preset layer. The key `profile` is optional.
  */
 function readPresetLayer(value: unknown): PresetConfig {
 	try {
@@ -140,10 +128,6 @@ function readPresetLayer(value: unknown): PresetConfig {
 // #region FUNC_PresetConfigSchema
 /**
  * @purpose Expose preset settings and give the preset one layer that no row value rejects.
- * The schema of the preset entry.
- *
- * The branches follow the rule of the bundle row. The `profile` field is optional: an absent
- * profile selects the default profile of the base layer. The preset declares no compaction field.
  */
 export const PresetConfigSchema: z<PresetConfig> = z.intersect([
 	z.transform(z.any(), readPresetLayer),

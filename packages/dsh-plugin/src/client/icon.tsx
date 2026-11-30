@@ -4,9 +4,6 @@
  *   entry.
  * @scope The one glyph, its stroke, and its two presentation values. NOT: the sidebar row, its
  *   label, and the page.
- * @invariants The glyph takes the text colour of the row, so the theme tokens colour it.
- * @invariants A selected panel draws a thicker stroke. The size is the square edge of the row.
- * @dependencies USES API: react
  * @keywords client, icon, panel, sidebar, glyph, stroke
  * #endregion moduleContract
  */
@@ -17,7 +14,6 @@ import type { PanelIconProps } from "./context.js";
 // #region COMPONENT_MemoryPanelIcon
 /**
  * @purpose Draw the lens glyph of the memory page.
- * @param props - The square edge and the selection state of the panel row.
  */
 export function MemoryPanelIcon({ size, active }: PanelIconProps): JSX.Element {
 	const stroke = active ? 2.2 : 1.8;

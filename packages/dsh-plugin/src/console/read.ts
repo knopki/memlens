@@ -7,9 +7,6 @@
  *  - NOT: the action route, the transport, and the read rules.
  * @invariants The answer fields and the defaults match the standalone console.
  * @invariants The plugin host permits the delete action through the harness Remote service.
- * @usecases
- *  - View: tab => asks for one scope => gets the console model
- * @dependencies USES API: @memlens/core
  * @keywords console, view, search, open, catalog, read
  * #endregion moduleContract
  */

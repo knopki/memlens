@@ -3,8 +3,6 @@
  * @purpose Give the due records, or set the next review time of the given records.
  * @scope The memory_review schema, the due list, the target read, and the review write.
  *  NOT: the review rows, the due rule, and the console.
- * @invariants A numeric target needs a scope. A target outside the profile gives NotAllowed.
- * @dependencies USES API: @memlens/core, @deepseek-ai/dsh-tools
  * @keywords memlens, tool, review, due, next, scope
  * #endregion moduleContract
  */
@@ -26,8 +24,6 @@ import {
 // #region FUNC_reviewAnswer
 /**
  * @purpose Give the due records of the profile, or set the next review time of each target.
- * @invariants A numeric target needs a scope. A target outside the profile scopes gives NotAllowed.
- * @invariants The answer names the count and the next time, or gives no such field.
  */
 function reviewAnswer(
 	memory: AgentMemory,

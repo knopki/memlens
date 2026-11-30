@@ -8,7 +8,6 @@
  *   tab name.
  * @invariants A refused registration gives the English table, so the tab still draws its text.
  * @invariants The translate function reads the active language at call time.
- * @dependencies USES API: @memlens/ui
  * @keywords client, locale, namespace, dictionary, tab, fallback, text
  * #endregion moduleContract
  */
@@ -54,17 +53,12 @@ export const TAB_NAMES: Readonly<Record<Lang, string>> = {
 /**
  * @purpose Name the panel in each language of the console, so the sidebar row and the page head
  * show a short name.
- * @invariants Each name follows the word of the console title of the same language.
  */
 export const PANEL_NAMES: Readonly<Record<Lang, string>> = TAB_NAMES;
 // #endregion CONST_PANEL_NAMES
 
 // #region FUNC_dictionaries
-/**
- * @purpose Build the dictionary of each language for one register call.
- * @invariants Each dictionary holds every key of its message table, the panel name, and the tab
- *   name.
- */
+/** @purpose Build the dictionary of each language for one register call. */
 export function dictionaries(): Record<string, Record<string, string>> {
 	const all: Record<string, Record<string, string>> = {};
 	for (const code of LANGS)
@@ -97,8 +91,6 @@ function english(
 /**
  * @purpose Register the dictionaries and give the translate function of the tab.
  * @invariants The effect owns the registration, so the plugin disposal removes the dictionaries.
- * @invariants A refused registration gives the English table, and the tab still draws its text.
- * @param ctx - The client plugin context that holds the locale service.
  */
 export function consoleMessage(ctx: ClientContext): Message {
 	let message: Message = english;

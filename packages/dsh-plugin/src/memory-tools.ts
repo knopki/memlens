@@ -8,12 +8,8 @@
  * @invariants
  *  - The main agent gets six tools. A propose child gets four, a read child gets three, and an off child gets none.
  *  - No child gets memory_forget or memory_review.
- *  - Each registration unwinds with the agent context, and a late report reads no closed store.
+ *  - A late report reads no closed store.
  *  - Each time of an answer is a day in the zone of the process.
- * @usecases
- *  - Child write: subagent => gives one note => gets a proposal id for its parent
- *  - Parent report: child disposal => reads its open proposals => injects one line for each into the parent
- * @dependencies USES API: node:util, @deepseek-ai/dsh-agent, @deepseek-ai/dsh-llm, @deepseek-ai/dsh-tools, @memlens/core; READS: agent.session.header; WRITES: the parent inbox
  * @keywords memlens, tools, subagent, proposal, report, scope, registration
  * #endregion moduleContract
  */
@@ -82,7 +78,6 @@ function inDays(definition: ToolDefinition): ToolDefinition {
 // #region FUNC_payloadOf
 /**
  * @purpose Read the JSON payload of one proposal as a record of unknown fields.
- * @invariants A payload that is not a JSON object gives an empty record.
  */
 function payloadOf(proposal: Proposal): Record<string, unknown> {
 	try {
@@ -99,9 +94,6 @@ function payloadOf(proposal: Proposal): Record<string, unknown> {
 // #region FUNC_reportProposals
 /**
  * @purpose Send the open proposals of one child to its parent, so the parent decides each next write.
- * @invariants Each line holds the session tag, the proposal id, and the body.
- * @invariants An absent parent, a closed store, or a proposal with no body gives no error.
- * @param child - True for a subagent. A main agent sends no report.
  */
 function reportProposals(
 	agent: Agent,
@@ -151,11 +143,6 @@ function reportProposals(
 // #region FUNC_toolNames
 /**
  * @purpose Give the tool set of one agent from its subagent state and its mode.
- * @invariants The main agent gets all six tools. A read child gets three, and an off child gets none.
- * @invariants No child gets memory_forget or memory_review.
- * @param child - True for a subagent.
- * @param mode - The subagent mode of the profile.
- * @returns The tool names of the agent, in the order of the tool types.
  */
 function toolNames(child: boolean, mode: SubagentMode): readonly ToolName[] {
 	if (!child) return TOOL_NAMES;
@@ -169,8 +156,6 @@ function toolNames(child: boolean, mode: SubagentMode): readonly ToolName[] {
 // #region FUNC_toolOf
 /**
  * @purpose Build one tool definition with its schema, its answer, and its renderer.
- * @param child - True for a subagent, whose write is a proposal.
- * @returns The definition to register in the scope of the agent.
  */
 function toolOf(
 	name: ToolName,
@@ -198,11 +183,6 @@ function toolOf(
 // #region FUNC_registerMemoryTools
 /**
  * @purpose Give one agent its memory tools inside the agent scope.
- * @requires The agent context holds the tools service.
- * @ensures Each registration unwinds with the agent context.
- * @ensures A child subagent sends its open proposals to its parent when it ends.
- * @param report - True when tool removal must report child proposals.
- * @returns The function that removes the tools and reports child proposals.
  */
 export function registerMemoryTools(
 	agent: Agent,

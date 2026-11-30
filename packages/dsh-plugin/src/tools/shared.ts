@@ -4,8 +4,6 @@
  * @scope The input and output types of the tools, the profile check, the target read, the note time,
  *  the review time, and the target echoes.
  *  NOT: the full tool schemas, the registration, and the parent report.
- * @invariants A scope field of an input is key text, and the helper normalizes it before the profile check.
- * @dependencies USES API: @memlens/core, @deepseek-ai/dsh-llm
  * @keywords memlens, tool, type, scope, profile, target, review, address
  * #endregion moduleContract
  */
@@ -205,21 +203,14 @@ export function renderEcho(row: NoteEcho): string {
 // #endregion FUNC_renderEcho
 
 // #region FUNC_listedInProfile
-/**
- * @purpose Report whether the globs of the profile show one scope key.
- */
+/** @purpose Report whether the globs of the profile show one scope key. */
 export function listedInProfile(memory: AgentMemory, scope: ScopeKey): boolean {
 	return listed(memory.config.profile.scopes, scope);
 }
 // #endregion FUNC_listedInProfile
 
 // #region FUNC_checkedScope
-/**
- * @purpose Give one visible scope key, or refuse the scope with NotAllowed.
- * @param memory - The store, the profile, and the active scope of the agent.
- * @param raw - The scope text of the tool call.
- * @returns The normalized key of the scope.
- */
+/** @purpose Give one visible scope key, or refuse the scope with NotAllowed. */
 export function checkedScope(memory: AgentMemory, raw: string): ScopeKey {
 	const scope = normalizeScopeKey(raw) as ScopeKey;
 	if (!listedInProfile(memory, scope))
@@ -231,7 +222,6 @@ export function checkedScope(memory: AgentMemory, raw: string): ScopeKey {
 // #region FUNC_visibleScopeList
 /**
  * @purpose List each scope that the profile shows and the store holds a live note in.
- * @invariants The order comes from the store, and the profile globs add their literal keys.
  */
 export function visibleScopeList(memory: AgentMemory): ScopeKey[] {
 	const known = [...liveCounts(memory.store).keys()];
@@ -254,8 +244,6 @@ export function resolveTarget(
 // #region FUNC_reviewTime
 /**
  * @purpose Give the next review time of one note from its period or its kind.
- * @invariants `never` gives null. An absent period gives the days of the kind.
- * @invariants A count above MAX_ADD_DAYS gives a Usage error, so the date stays inside its range.
  */
 export function reviewTime(
 	memory: AgentMemory,
@@ -284,10 +272,8 @@ export function reviewTime(
 // #region FUNC_noteTime
 /**
  * @purpose Give the time of one note in the stored form, so a call names the moment of the note.
- * @invariants An absent value gives undefined, and the store takes the write time.
- * @invariants A value that is not a date gives a Usage error.
- * @param ts - The time of the tool call as ISO 8601 text, a day as YYYY-MM-DD, or none.
- * @returns The time as ISO 8601 UTC with Z, or undefined.
+ * @invariants The value is ISO 8601 text or one day as YYYY-MM-DD. An absent value gives undefined,
+ *   and the store takes the write time.
  */
 export function noteTime(ts: string | undefined): string | undefined {
 	if (ts === undefined) return undefined;

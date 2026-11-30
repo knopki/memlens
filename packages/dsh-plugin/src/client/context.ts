@@ -67,7 +67,6 @@ export interface SlotRegistration {
 // #region INTERFACE_SlotService
 /**
  * @purpose Register one entry for the lifetime of the slot declaration.
- * @invariants The register call takes the component that draws the entry.
  */
 export interface SlotService {
 	/** Run the callback for each declaration lifetime of the slot. */
@@ -82,10 +81,7 @@ export interface SlotService {
 // #endregion INTERFACE_SlotService
 
 // #region TYPE_PanelIconProps
-/**
- * @purpose Hold the presentation that the sidebar gives one panel icon.
- * @invariants The size is the square edge in pixels. The active flag marks the selected panel.
- */
+/** @purpose Hold the presentation that the sidebar gives one panel icon. */
 export type PanelIconProps = {
 	readonly size: number;
 	readonly active: boolean;
@@ -93,10 +89,7 @@ export type PanelIconProps = {
 // #endregion TYPE_PanelIconProps
 
 // #region INTERFACE_RemoteFailure
-/**
- * @purpose Carry the code and the message of one failed Remote call.
- * @invariants The code names the failure kind. The message is the cause text for the status line.
- */
+/** @purpose Carry the code and the message of one failed Remote call. */
 export interface RemoteFailure {
 	readonly code?: string;
 	readonly message?: string;
@@ -104,20 +97,14 @@ export interface RemoteFailure {
 // #endregion INTERFACE_RemoteFailure
 
 // #region TYPE_RemoteEnvelope
-/**
- * @purpose Hold one Remote answer: the value of a success or the failure of a refusal.
- * @invariants The Remote face resolves every call with one of the two branches.
- */
+/** @purpose Hold one Remote answer: the value of a success or the failure of a refusal. */
 export type RemoteEnvelope =
 	| { readonly ok: true; readonly value: unknown }
 	| { readonly ok: false; readonly error: RemoteFailure };
 // #endregion TYPE_RemoteEnvelope
 
 // #region TYPE_RemoteNamespace
-/**
- * @purpose Give the six console methods of the mounted namespace, each one call with one object.
- * @invariants A method absent from the namespace reads as absent, so the port reports it.
- */
+/** @purpose Give the six console methods of the mounted namespace, each one call with one object. */
 export type RemoteNamespace = Readonly<
 	Record<string, (input: object) => Promise<RemoteEnvelope>>
 >;
@@ -154,10 +141,7 @@ export interface RemoteService {
 // #endregion INTERFACE_RemoteService
 
 // #region INTERFACE_RemoteScope
-/**
- * @purpose Hold the namespace services that one inject call gives.
- * @invariants A key of the form `remote.memlens` gives the service under `remote.memlens`.
- */
+/** @purpose Hold the namespace services that one inject call gives. */
 export interface RemoteScope {
 	readonly remote: Readonly<Record<string, RemoteNamespace>>;
 }
