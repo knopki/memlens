@@ -8,7 +8,6 @@
  * #endregion moduleContract
  */
 
-import type { DatabaseSync } from "node:sqlite";
 import { parseVersion } from "./clock.js";
 import type { LocalRow, Row } from "./transfer-format.js";
 import type { NoteState } from "./types.js";
@@ -59,28 +58,41 @@ export interface Decision {
 // #region FUNC_mergeRow
 /**
  * @purpose Join the five channels of one present note with its incoming copy.
+ * @invariants Each field takes one value: the base spread of the content winner, or its channel
+ *  rule below. No later write repeats a field of the base.
  * @invariants Lifecycle takes the greater rank, and cleared latches to true.
  * @invariants The content group follows the greater v_content and skips a deleted or cleared row.
  * @invariants The review group follows the greater v_review. The first supersede link stays.
  * @invariants Each later version field takes the text maximum. The earlier created_at stays.
  * @invariants The later modified_at stays, because a lifecycle write also stamps it.
+ * @invariants Each lost or kept flag compares one side with the merged row, so the report and the
+ *  row come from one write.
  */
 export function mergeRow(local: LocalRow, incoming: Row): Decision {
-	const merged: Row = { ...local };
-	merged.state =
+	const state =
 		STATE_RANK[incoming.state] > STATE_RANK[local.state]
 			? incoming.state
 			: local.state;
-	merged.cleared = local.cleared || incoming.cleared;
-	merged.v = maxText(local.v, incoming.v);
-	merged.v_content = maxText(local.v_content, incoming.v_content);
-	merged.v_review = maxReview(local.v_review, incoming.v_review);
-	merged.created_at = minText(local.created_at, incoming.created_at);
-	merged.modified_at = maxText(local.modified_at, incoming.modified_at);
-	merged.superseded_by = local.superseded_by ?? incoming.superseded_by;
-	const content = mergeContent(merged, local, incoming);
-	const review = mergeReview(merged, local, incoming);
-	if (merged.cleared) {
+	const cleared = local.cleared || incoming.cleared;
+	const contentOpen = state !== "deleted" && !cleared;
+	const contentWins = contentOpen && incoming.v_content > local.v_content;
+	const reviewWins =
+		incoming.v_review !== null &&
+		(local.v_review === null || incoming.v_review > local.v_review);
+	const merged: Row = {
+		...(contentWins ? incoming : local),
+		state,
+		cleared,
+		superseded_by: local.superseded_by ?? incoming.superseded_by,
+		created_at: minText(local.created_at, incoming.created_at),
+		modified_at: maxText(local.modified_at, incoming.modified_at),
+		v: maxText(local.v, incoming.v),
+		v_content: maxText(local.v_content, incoming.v_content),
+		v_review: maxReview(local.v_review, incoming.v_review),
+		review_at: reviewWins ? incoming.review_at : local.review_at,
+		reviewed_at: reviewWins ? incoming.reviewed_at : local.reviewed_at,
+	};
+	if (cleared) {
 		merged.state = "deleted";
 		merged.body = "";
 		merged.longform = null;
@@ -88,59 +100,21 @@ export function mergeRow(local: LocalRow, incoming: Row): Decision {
 	return {
 		merged,
 		changed: rowDiffers(local, merged),
-		contentLost: content.lost,
-		contentKept: content.kept,
-		reviewLost: review.lost,
-		reviewKept: review.kept,
+		contentLost: contentWins && contentDiffers(local, merged),
+		contentKept:
+			contentOpen &&
+			local.v_content > incoming.v_content &&
+			contentDiffers(incoming, merged),
+		reviewLost:
+			reviewWins && local.v_review !== null && reviewDiffers(local, merged),
+		reviewKept:
+			local.v_review !== null &&
+			incoming.v_review !== null &&
+			local.v_review > incoming.v_review &&
+			reviewDiffers(incoming, merged),
 	};
 }
 // #endregion FUNC_mergeRow
-
-// #region FUNC_mergeContent
-/** @purpose Apply the content channel of one merge, and report which side won. */
-function mergeContent(
-	merged: Row,
-	local: LocalRow,
-	incoming: Row,
-): { readonly lost: boolean; readonly kept: boolean } {
-	if (merged.state === "deleted" || merged.cleared)
-		return { lost: false, kept: false };
-	if (incoming.v_content > local.v_content) {
-		const lost = contentDiffers(local, incoming);
-		copyContent(merged, incoming);
-		return { lost, kept: false };
-	}
-	if (local.v_content > incoming.v_content && contentDiffers(local, incoming))
-		return { lost: false, kept: true };
-	return { lost: false, kept: false };
-}
-// #endregion FUNC_mergeContent
-
-// #region FUNC_mergeReview
-/** @purpose Apply the review channel of one merge, and report which side won. */
-function mergeReview(
-	merged: Row,
-	local: LocalRow,
-	incoming: Row,
-): { readonly lost: boolean; readonly kept: boolean } {
-	const won =
-		incoming.v_review !== null &&
-		(local.v_review === null || incoming.v_review > local.v_review);
-	if (won) {
-		const lost = local.v_review !== null && reviewDiffers(local, incoming);
-		merged.review_at = incoming.review_at;
-		merged.reviewed_at = incoming.reviewed_at;
-		return { lost, kept: false };
-	}
-	if (
-		incoming.v_review !== null &&
-		local.v_review !== null &&
-		local.v_review > incoming.v_review
-	)
-		return { lost: false, kept: reviewDiffers(local, incoming) };
-	return { lost: false, kept: false };
-}
-// #endregion FUNC_mergeReview
 
 // #region FUNC_foldClock
 /**
@@ -157,28 +131,6 @@ export function foldClock(
 	return greatest;
 }
 // #endregion FUNC_foldClock
-
-// #region FUNC_setClock
-/** @purpose Write the clock text of one imported file into the meta table. */
-export function setClock(db: DatabaseSync, value: string): void {
-	db.prepare(
-		"INSERT INTO meta (key, value) VALUES ('clock', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-	).run(value);
-}
-// #endregion FUNC_setClock
-
-function copyContent(target: Row, source: Row): void {
-	for (const field of CONTENT_FIELDS) copyField(target, source, field);
-}
-
-/** Copy one field of one row. */
-function copyField<K extends keyof Row>(
-	target: Row,
-	source: Row,
-	field: K,
-): void {
-	target[field] = source[field];
-}
 
 function contentDiffers(left: Row, right: Row): boolean {
 	return (

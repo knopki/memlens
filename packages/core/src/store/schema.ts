@@ -430,6 +430,15 @@ export function create(db: DatabaseSync, language: string): void {
 }
 // #endregion FUNC_create
 
+// #region FUNC_setMeta
+/** @purpose Upsert one meta value, so each writer of the table shares one statement text. */
+export function setMeta(db: DatabaseSync, key: string, value: string): void {
+	db.prepare(
+		"INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+	).run(key, value);
+}
+// #endregion FUNC_setMeta
+
 // #region FUNC_seedMeta
 /** @purpose Seed the rows that name the schema, the store, and the index. */
 function seedMeta(db: DatabaseSync, tokenizer: string): void {

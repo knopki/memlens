@@ -18,7 +18,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { debuglog } from "node:util";
 import { MemlensError } from "../types/errors.js";
 import { type ClockState, parseVersion, tick, type Version } from "./clock.js";
-import { beginTransaction, openDatabase } from "./schema.js";
+import { beginTransaction, openDatabase, setMeta } from "./schema.js";
 
 const debug = debuglog("memlens:store");
 
@@ -60,7 +60,7 @@ export class Store {
 				const folded = this.meta("clock");
 				const final =
 					folded !== null && folded > next.version ? folded : next.version;
-				this.setMeta("clock", final);
+				setMeta(this.db, "clock", final);
 				this.commit();
 				debug("Publish", { event: "publish", version: final });
 			} else {
@@ -217,14 +217,6 @@ export class Store {
 		);
 	}
 	// #endregion METHOD_clock
-
-	private setMeta(key: string, value: string): void {
-		this.db
-			.prepare(
-				"INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-			)
-			.run(key, value);
-	}
 
 	private requireOpen(): void {
 		if (this.closed) throw new MemlensError("Data", "The store is closed.");
