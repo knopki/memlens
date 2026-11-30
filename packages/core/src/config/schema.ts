@@ -68,18 +68,17 @@ function storeSection(defaultPath: Path) {
 	}) satisfies z.ZodType<StoreConfig>;
 }
 
-function patchStoreSection() {
-	return z.strictObject({
-		path: z.string().exactOptional(),
-		idle: count().exactOptional(),
-	});
-}
-
-function budgetPartial() {
-	return z.strictObject({
-		here: count().exactOptional(),
-		directions: count().exactOptional(),
-	});
+/** Keep patch keys absent and retain each field validator. */
+function partialSection<S extends Record<string, z.ZodDefault<z.ZodType>>>(
+	schema: z.ZodObject<S>,
+) {
+	const shape = Object.fromEntries(
+		Object.entries(schema.shape).map(([key, field]) => [
+			key,
+			field.removeDefault(),
+		]),
+	) as { [K in keyof S]: ReturnType<S[K]["removeDefault"]> };
+	return z.strictObject(shape).exactPartial();
 }
 
 function budgetFull() {
@@ -139,14 +138,6 @@ function nudgeFull() {
 	}) satisfies z.ZodType<NudgeConfig>;
 }
 
-function nudgePartial() {
-	return z.strictObject({
-		tool_calls: count().exactOptional(),
-		turns: count().exactOptional(),
-		text: nudgeTextSection().exactOptional(),
-	});
-}
-
 function compactionFull() {
 	return z.strictObject({
 		provider: z.string().default(DEFAULT_COMPACTION.provider),
@@ -155,17 +146,6 @@ function compactionFull() {
 		batch: count().default(DEFAULT_COMPACTION.batch),
 		maxCallsPerHour: count().default(DEFAULT_COMPACTION.maxCallsPerHour),
 	}) satisfies z.ZodType<CompactionConfig>;
-}
-
-/** The compaction fields of a patch layer, so the preset holds no route. */
-function compactionPartial() {
-	return z.strictObject({
-		provider: z.string().exactOptional(),
-		model: z.string().exactOptional(),
-		effort: z.string().exactOptional(),
-		batch: count().exactOptional(),
-		maxCallsPerHour: count().exactOptional(),
-	});
 }
 
 function reviewSection() {
@@ -199,19 +179,19 @@ export function baseSchema(defaultStorePath: Path): z.ZodType<BaseConfig> {
 // #endregion FUNC_baseSchema
 
 export const patchSchema = z.strictObject({
-	store: patchStoreSection().exactOptional(),
+	store: partialSection(storeSection("")).exactOptional(),
 	defaultProfile: z.string().exactOptional(),
-	budget: budgetPartial().exactOptional(),
-	compaction: compactionPartial().exactOptional(),
-	nudge: nudgePartial().exactOptional(),
+	budget: partialSection(budgetFull()).exactOptional(),
+	compaction: partialSection(compactionFull()).exactOptional(),
+	nudge: partialSection(nudgeFull()).exactOptional(),
 	customPrompt: z.string().exactOptional(),
 	customPromptAppend: z.string().exactOptional(),
 }) satisfies z.ZodType<PatchConfig>;
 
 export const presetSchema = z.strictObject({
 	profile: z.string().exactOptional(),
-	budget: budgetPartial().exactOptional(),
-	nudge: nudgePartial().exactOptional(),
+	budget: partialSection(budgetFull()).exactOptional(),
+	nudge: partialSection(nudgeFull()).exactOptional(),
 	customPrompt: z.string().exactOptional(),
 	customPromptAppend: z.string().exactOptional(),
 }) satisfies z.ZodType<PresetConfig>;
