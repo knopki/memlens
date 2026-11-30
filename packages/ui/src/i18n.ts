@@ -252,10 +252,7 @@ export function messages(code: string): Table {
 /**
  * @purpose Replace each {name} placeholder in one message.
  */
-export function fill(
-	text: string,
-	values: Record<string, string | number>,
-): string {
+export function fill(text: string, values: Record<string, unknown>): string {
 	return text.replace(/\{(\w+)\}/g, (_, name: string) =>
 		name in values ? String(values[name]) : "",
 	);
