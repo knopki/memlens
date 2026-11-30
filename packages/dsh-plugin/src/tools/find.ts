@@ -4,8 +4,6 @@
  * @purpose Answer a find call from the index, so the model reads the notes that match its words.
  * @scope The memory_find schema, the scope choice, the filters, and the hit answer.
  *  NOT: the index rules, the profile check, and the registration.
- * @invariants A scope outside the profile gives NotAllowed, and the profile hides each other scope.
- * @dependencies USES API: @memlens/core, @deepseek-ai/dsh-tools
  * @keywords memlens, tool, find, search, scope, hit
  * #endregion moduleContract
  */
@@ -31,9 +29,6 @@ import {
 // #region FUNC_findAnswer
 /**
  * @purpose Answer a find call from the index of each selected scope.
- * @invariants The profile hides each scope that the call does not name, and a named foreign scope gives NotAllowed.
- * @invariants An absent scope list takes each visible scope, and an empty visible list gives no hit.
- * Each filter of the call cuts the rows before the limit.
  */
 function findAnswer(
 	memory: AgentMemory,

@@ -6,9 +6,7 @@
  * job that a human or an agent answers without a model.
  *  NOT: the line text, the prompts, the triggers, the timers, the model service, and the
  *  transports of one host.
- * @invariants The host owns the trigger, the timer, the loop, and the model service.
- * @invariants Failed attempts wait 10, 60, then 300 seconds. The waits and in-flight work are local
- * state, and a restart clears them: candidates always derive from the current tree.
+ * @invariants Failed attempts wait 10, 60, then 300 seconds.
  * @invariants A partial, malformed, or rejected batch answer keeps its good lines and retries each
  * unresolved range in a batch half the size, down to one range. A range that still fails stays dirty.
  * @invariants A job publishes each copy and each fitting join with no model call. The answer of a
@@ -53,7 +51,6 @@ const debug = debuglog("memlens:compaction");
 /** The local waits between failed compaction attempts, in seconds. A restart clears them. */
 export const RETRY_WAITS: readonly number[] = [10, 60, 300];
 
-/** The greatest count of merge inputs of one job. */
 export const DEFAULT_JOB_INPUTS = 50;
 
 /** The counts of one compaction pass. */
@@ -81,11 +78,8 @@ export function retryDelay(failures: number): number {
 // #region CLASS_RateWindow
 /**
  * @purpose Keep one hour of model call times, so a compaction at the limit defers its calls.
- * @invariants The window keeps the timestamps of the last hour. tryAcquire records a call and
- * returns false at the limit. The window holds no durable state.
  * @invariants A pass calls the model at most max times in one hour. A pass at the limit defers
  * its calls, while the affected ranges stay dirty.
- * @invariants setLimit keeps the recorded calls of the hour and applies the new limit to them.
  */
 export class RateWindow {
 	private calls: number[] = [];
@@ -103,8 +97,6 @@ export class RateWindow {
 	// #region METHOD_setLimit
 	/**
 	 * @purpose Apply a new call limit without a lost count of the calls of this hour.
-	 * @invariants The recorded calls stay. A lower limit can deny the next call at once.
-	 * @param max - The call limit of one hour.
 	 */
 	setLimit(max: number): void {
 		this.limit = max;
@@ -124,7 +116,6 @@ export class RateWindow {
 }
 // #endregion CLASS_RateWindow
 
-/** The resolved settings of one compaction pass. */
 export interface CompactionRun {
 	readonly batch: number;
 }
@@ -132,14 +123,9 @@ export interface CompactionRun {
 // #region FUNC_compactionPass
 /**
  * @purpose Build and publish the next batch of dirty lines of one tree.
- * @invariants A pass takes at most `batch` ready inputs, ten by default, with no upper limit. The
- *   batch is a whole number above 0.
- * @invariants Inputs without a longform publish a copy or
- * fitting join with no model call. A batch makes one model call. The pass publishes each good line
- * of the answer, and asks again for each unresolved range in a batch half the size, down to one
- * range. A range that no attempt builds stays dirty. Each result checks its captured keys under the
- * write lock. A pass stores no state and starts no timers.
- * @returns The counts of the pass: built, rejected, failed, and calls.
+ * @invariants A pass takes at most `batch` ready inputs, and the batch is a whole number above 0.
+ * @invariants Inputs without a longform publish a copy or fitting join with no model call. Each
+ * result checks its captured keys under the write lock. A pass starts no timers.
  */
 export async function compactionPass(
 	store: Store,
@@ -230,7 +216,7 @@ export async function compactionPass(
 // #endregion FUNC_compactionPass
 
 // #region FUNC_callBatch
-/** Ask for the lines of one batch. A rejected call gives an empty answer. */
+/** A rejected call gives an empty answer. */
 async function callBatch(
 	batch: readonly BuildInput[],
 	model: MergeModel,
@@ -251,9 +237,7 @@ async function callBatch(
 // #region FUNC_runBatch
 /**
  * Publish the good lines of one batch call, then retry the unresolved ranges in halved batches.
- *
  * @invariants Each range with a good line publishes at once, whatever else the answer holds.
- * An absent line, a line that fails the shrink check, and an empty line leave a range unresolved.
  * A batch of two or more ranges retries its unresolved ranges in batches of half the size, so the
  * retries stop. A batch of one range records the failure of that range; the range stays dirty.
  */
@@ -288,9 +272,7 @@ async function runBatch(
 /**
  * @purpose Publish the copies and joins of one round from one view, so a big store compacts
  * without a view load per range.
- * @invariants One view load serves each read and each publish of the round. The write lock holds
- * during the round, so each publish keeps its captured keys and dates.
- * @returns The ready entries of the round and the counts of the accepted publishes.
+ * @invariants The write lock holds during the round, so each publish keeps its captured keys.
  */
 export function publishRound(
 	store: Store,
@@ -301,17 +283,12 @@ export function publishRound(
 	readonly joined: number;
 } {
 	const result = store.publish((tx) => {
-		// One view for the whole round: each read comes from it, and each publish
-		// keeps the keys of that read. No other writer can change a key in between.
 		const entries = captureRound(loadView(tx.db, scope));
 		let published = 0;
 		let joined = 0;
 		for (const { range, read, input } of entries) {
 			const [left, right] = input.children;
-			// Two children join when the whole pair fits the line.
 			const line = left && right ? joinBuild(input) : null;
-			// One child copies when it fits. A pair above the limit stays for the
-			// merge job of the caller and returns in `pending`.
 			let summary: string | null = null;
 			if (line !== null && read.fits) {
 				summary = joinText(read.aText ?? "", read.bText ?? "").text;
@@ -345,21 +322,13 @@ export function publishRound(
 }
 // #endregion FUNC_publishRound
 
-/** The job of one compaction run: the merge inputs that remain and the publication counts. */
 export interface CompactionJob {
-	/** The merge inputs of the job, in candidate order. */
 	readonly inputs: readonly BuildInput[];
-
-	/** The task text, with one block for each input. Empty when no input waits. */
 	readonly job: string;
-
-	/** The copy and join inputs that the first round held. */
 	readonly found: number;
-
-	/** The nodes that the rounds published. */
 	readonly published: number;
 
-	/** The joins that the store accepted. This count is part of the published count. */
+	/** The joins that the store accepted. `joined` also counts in `published`. */
 	readonly joined: number;
 }
 
@@ -379,9 +348,8 @@ export interface JobOptions {
 /**
  * @purpose Publish the copies and joins of one tree and give the merge inputs that remain, so each
  * host starts one job with one rule set.
- * @invariants One round loads the view once. The rounds repeat until a round publishes nothing, so
- * one run completes each join chain. The merge inputs come from the last round. A dry run reads one
- * round and publishes nothing. The job text strips the input block tags, so a human reads the id.
+ * @invariants The rounds repeat until a round publishes nothing, so one run completes each join
+ * chain. A dry run reads one round and publishes nothing.
  */
 export function prepareJob(
 	store: Store,
@@ -432,7 +400,6 @@ export function prepareJob(
 }
 // #endregion FUNC_prepareJob
 
-/** One parsed answer line of a job: the range, its address, and the answer text. */
 export interface Answer {
 	readonly addr: string;
 	readonly range: { readonly start: number; readonly level: number };
@@ -443,7 +410,7 @@ export interface Answer {
 /**
  * @purpose Turn the answer lines of one job into aligned ranges, so each host reads one form.
  * @invariants Each line needs the form "#a-b: text", and the range must be aligned at its level.
- * A blank line is skipped. A duplicate address and an answer with no line give a Data error.
+ * A duplicate address and an answer with no line give a Data error.
  */
 export function parseAnswerText(text: string): readonly Answer[] {
 	const answers: Answer[] = [];
@@ -481,7 +448,7 @@ export function parseAnswerText(text: string): readonly Answer[] {
 }
 // #endregion FUNC_parseAnswerText
 
-/** Render one build input with sorted keys, so an input check ignores the field order. */
+/** Render one build input with sorted keys. */
 function canonical(value: unknown): string {
 	return JSON.stringify(value, (_key, item) =>
 		item !== null && typeof item === "object" && !Array.isArray(item)
@@ -509,7 +476,6 @@ function builtRange(
 }
 // #endregion FUNC_builtRange
 
-/** One rejected answer of a job: its address, and why the store refused it. */
 export interface AnswerReject {
 	readonly addr: string;
 
@@ -522,8 +488,7 @@ export interface AnswerReject {
  * @purpose Turn the answers of one job into built nodes through one rule set for each host.
  * @invariants The store checks the exact input under the write lock. A changed input, an input
  * outside `copied` when the caller gives it, and a range that already holds a valid node count
- * as rejected with its address and its reason. An empty answer gives a Data error. A dry run
- * counts the nodes and writes nothing.
+ * as rejected with its address and its reason. A dry run counts the nodes and writes nothing.
  */
 export function applyAnswers(
 	store: Store,

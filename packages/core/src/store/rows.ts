@@ -19,8 +19,6 @@ export const NOTE_COLUMNS =
 // #region FUNC_noteFromRow
 /**
  * @purpose Build one note in one place, so each read gives the same note shape.
- * @param row - One row of the notes table.
- * @returns The note with the refs as a list of strings.
  */
 export function noteFromRow(row: Record<string, unknown>): Note {
 	return {
@@ -52,8 +50,6 @@ export function noteFromRow(row: Record<string, unknown>): Note {
 // #region FUNC_nodeFromRow
 /**
  * @purpose Build one node in one place, so the slice reads one node shape.
- * @param row - One row of the nodes table.
- * @returns The node. The two half keys stay null when the half holds no live note.
  */
 export function nodeFromRow(row: Record<string, unknown>): Node {
 	return {

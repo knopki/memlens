@@ -1,6 +1,4 @@
 /**
- * Command input and output surface.
- *
  * #region moduleContract
  * @modulecontract
  * @purpose Give each command the shared flags, the value readers, and one answer shape, so no
@@ -13,10 +11,6 @@
  *  - Each command body runs inside withRuntime, which closes the runtime, including on a failure.
  *  - A command rejects a positional value outside its signature.
  *  - A short flag has one meaning in each command.
- * @usecases
- *  - Open: command => gives its io and its store flag => withRuntime opens the runtime, runs the
- *    body, and closes the runtime
- * @dependencies USES API: @memlens/core, commander
  * @keywords command, io, flag, scope, runtime, answer, json, input file
  * #endregion moduleContract
  */
@@ -63,7 +57,6 @@ export interface CommandAnswer {
 /**
  * @purpose Make one command of the binary, so each command rejects a positional value outside its
  *   signature and throws its errors instead of the exit of the process.
- * @invariants The signature holds the name and the positional values, in the form of commander.
  */
 export function command(signature: string, description: string): Command {
 	const [, name = "", args = ""] = /^(\S+) *(.*)/.exec(signature) ?? [];
@@ -171,10 +164,7 @@ export function noteTime(value: string): string {
 }
 
 // #region FUNC_day
-/**
- * @purpose Read the day of one flag, so a command refuses a text that is not a day of the calendar.
- * @ensures The result is a day of the calendar, or the read throws an argument error.
- */
+/** @purpose Read the day of one flag, so a command refuses a text that is not a day of the calendar. */
 export function day(value: string): string {
 	const result = parseDay(value);
 	if (result === null)
@@ -246,10 +236,7 @@ export const REASON = new Option(
 );
 
 // #region FUNC_scopeList
-/**
- * @purpose Give each scope key of one scope list, so the read commands share one reader.
- * @invariants No flag gives an empty list.
- */
+/** @purpose Give each scope key of one scope list, so the read commands share one reader. */
 export function scopeList(raw: readonly string[]): ScopeKey[] {
 	return raw.map((key) => normalizeScopeKey(key) as ScopeKey);
 }
@@ -279,7 +266,6 @@ export function print(value: unknown): string {
 /**
  * @purpose Run one command body on one opened runtime, so each command closes the runtime that
  *   it opens, including on a failure.
- * @invariants The body takes the opened runtime and gives the answer of the command.
  */
 export async function withRuntime<T>(
 	io: Pick<CommandIo, "env">,
@@ -297,10 +283,7 @@ export async function withRuntime<T>(
 // #endregion FUNC_withRuntime
 
 // #region FUNC_openCommandRuntime
-/**
- * @purpose Open the runtime of one command, so each command reads the store path in one place.
- * @invariants A profile that the base file does not name uses the default profile values.
- */
+/** @purpose Open the runtime of one command, so each command reads the store path in one place. */
 async function openCommandRuntime(
 	io: Pick<CommandIo, "env">,
 	store: string | undefined,

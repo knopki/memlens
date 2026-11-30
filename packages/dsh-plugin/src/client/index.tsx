@@ -8,8 +8,6 @@
  *   the same id opens it.
  * @invariants The tab mounts in the slot `conversation.view` with a session id and a translate
  *   function.
- * @invariants The client entry imports no harness client package. It holds its own contracts.
- * @dependencies USES API: @memlens/ui
  * @keywords client, plugin, panel, tab, sidebar, slot, memory, locale, remote
  * #endregion moduleContract
  */
@@ -46,9 +44,6 @@ export const inject = ["slots", "locale", "remote"];
 // #region FUNC_apply
 /**
  * @purpose Mount the Remote and register the page, its sidebar row, and the session tab.
- * @invariants The page registration carries the translate function to the page.
- * @invariants The tab registration carries the session id and the translate function to the tab.
- * @param ctx - The client plugin context.
  */
 export function apply(ctx: ClientContext): void {
 	console.debug("Register the memory surfaces", {

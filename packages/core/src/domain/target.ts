@@ -3,6 +3,8 @@
  * @modulecontract
  * @purpose Resolve one note target through the scope policy of its caller.
  * @scope Note addresses and numeric positions. NOT: range reads or address grammar.
+ * @invariants The scope policy applies to the fallback scope too. A caller can permit an outside
+ *   scope, so the read of that scope gives a proposal.
  * #endregion moduleContract
  */
 
@@ -19,8 +21,6 @@ const debug = debuglog("memlens:target");
 // #region FUNC_resolveTarget
 /**
  * @purpose Read one target note with the scope policy of its host.
- * @invariants The scope policy runs before the row read, including for the fallback scope.
- *   The caller can permit an outside scope to create a proposal.
  */
 export function resolveTarget(
 	store: Store,

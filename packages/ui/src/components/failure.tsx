@@ -3,7 +3,6 @@
  * @purpose State one failed screen read with its retry, so each host draws one failure from one
  *   component.
  * @scope The failure block. NOT: the status line, the screens, and the transport.
- * @invariants The retry reads the view of the current screen again.
  * @keywords failure, error, retry, reload, read
  * #endregion moduleContract
  */
@@ -20,7 +19,6 @@ export interface FailureProps {
 // #region COMPONENT_Failure
 /**
  * @purpose State the text of one failed screen read and offer its retry.
- * @invariants The retry reads the view of the current screen again.
  */
 export function Failure({ api, text }: FailureProps): JSX.Element {
 	return (

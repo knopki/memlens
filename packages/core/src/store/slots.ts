@@ -17,10 +17,7 @@ import type { ScopeKey } from "../types/primitives.js";
 const debug = debuglog("memlens:slots");
 
 // #region FUNC_nextSlot
-/**
- * @purpose Give the next free tail slot of a scope.
- * @invariants The value is one above the greatest slot in use, so a vacated tail slot is reused.
- */
+/** @purpose Give the next free tail slot of a scope. */
 export function nextSlot(db: DatabaseSync, scope: ScopeKey): number {
 	const row = db
 		.prepare(
@@ -36,7 +33,7 @@ export function nextSlot(db: DatabaseSync, scope: ScopeKey): number {
 // #region FUNC_rankFor
 /**
  * @purpose Give the slot after the preceding key, so a gap cannot change the key order.
- * @invariants Each state holds its slot. A gap before the preceding key stays empty.
+ * @invariants A gap before the preceding key stays empty.
  */
 export function rankFor(
 	db: DatabaseSync,
@@ -57,7 +54,6 @@ export function rankFor(
 /**
  * @purpose Move each row of a scope at or above one slot one slot higher.
  * @invariants The shift runs as one negative band, so no row meets the slot of another row on the way.
- * @returns The count of moved rows.
  */
 function shiftFrom(db: DatabaseSync, scope: ScopeKey, from: number): number {
 	db.prepare(
@@ -75,7 +71,6 @@ function shiftFrom(db: DatabaseSync, scope: ScopeKey, from: number): number {
 /**
  * @purpose Compute the slot of a new key and open it with one tail shift.
  * @invariants A newest key shifts nothing. An older key lands between its neighbors.
- * @returns The open slot of the new note.
  */
 export function insertSlot(
 	db: DatabaseSync,

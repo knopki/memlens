@@ -3,16 +3,13 @@
  * @modulecontract
  * @purpose Validate the three configuration layers against their types, so a type drift fails the
  *   build and a wrong file value fails at load.
- * @scope
- *  - The zod schemas of the base, the patch, and the preset layers, with one builder per section.
- *  - NOT: reading a file, filling the default store path, and merging the layers.
+ * @scope The zod schemas of the base, the patch, and the preset layers, with one builder per
+ *   section. NOT: reading a file, filling the default store path, and merging the layers.
  * @invariants
- *  - Each layer schema produces one complete layer: an absent section or field gives its default
- *    value, and the patch and the preset keep each key absent when the row gives none.
+ *  - An absent section or field of the base gives its default value. The patch and the preset keep
+ *    each key absent when the row gives none.
  *  - A key outside the layer type is an error. A count is a whole number above 0.
- *  - A scope key follows the grammar, and the {repo} placeholder stays inside a git_remote rule.
- *  - Each nudge text holds the part {n}.
- * @dependencies USES API: zod
+ *  - The {repo} placeholder stays inside a git_remote rule.
  * @keywords config, schema, zod, layer, base, patch, preset, validate
  * #endregion moduleContract
  */
@@ -36,10 +33,9 @@ import {
 import { validateScopeKey } from "../domain/scope.js";
 import type { ScopeKey } from "../types/primitives.js";
 
-/** One count: a whole number above 0. */
 const count = () => z.number().int().min(1);
 
-/** One scope key. The {repo} placeholder is legal only inside a git_remote rule. */
+/** The {repo} placeholder is legal only inside a git_remote rule. */
 function scopeKey(allowRepo: boolean) {
 	return z
 		.string()
@@ -58,7 +54,6 @@ function scopeKey(allowRepo: boolean) {
 		.transform((key) => key as ScopeKey);
 }
 
-/** One nudge line. The text must hold the part {n}. */
 const nudgeLine = () =>
 	z.string().superRefine((line, ctx) => {
 		if (!line.includes("{n}")) {
@@ -66,7 +61,6 @@ const nudgeLine = () =>
 		}
 	});
 
-/** The store section of the base layer. */
 function storeSection(defaultPath: Path) {
 	return z.strictObject({
 		path: z.string().default(defaultPath),
@@ -74,7 +68,6 @@ function storeSection(defaultPath: Path) {
 	}) satisfies z.ZodType<StoreConfig>;
 }
 
-/** The store section of a patch layer. Each key stays absent when the row gives none. */
 function patchStoreSection() {
 	return z.strictObject({
 		path: z.string().exactOptional(),
@@ -82,7 +75,6 @@ function patchStoreSection() {
 	});
 }
 
-/** The budget fields of a patch or a preset layer. */
 function budgetPartial() {
 	return z.strictObject({
 		here: count().exactOptional(),
@@ -90,7 +82,6 @@ function budgetPartial() {
 	});
 }
 
-/** The complete budget of one profile. */
 function budgetFull() {
 	return z.strictObject({
 		here: count().default(DEFAULT_BUDGET.here),
@@ -98,7 +89,6 @@ function budgetFull() {
 	}) satisfies z.ZodType<Budget>;
 }
 
-/** One profile of the base layer. */
 function profileEntry() {
 	return z.strictObject({
 		scopes: z.array(z.string()).default(["*"]),
@@ -107,7 +97,6 @@ function profileEntry() {
 	});
 }
 
-/** One scope rule of the base layer. */
 function ruleSection() {
 	return z.discriminatedUnion("match", [
 		z.strictObject({
@@ -128,7 +117,6 @@ function ruleSection() {
 	]);
 }
 
-/** The scope rules section of the base layer. */
 function scopeDefaultSection() {
 	return z.strictObject({
 		rules: z.array(ruleSection()).default([]),
@@ -136,7 +124,6 @@ function scopeDefaultSection() {
 	});
 }
 
-/** The nudge text section. An absent counter keeps its default line. */
 function nudgeTextSection() {
 	return z.strictObject({
 		tool_calls: nudgeLine().default(NUDGE_TEXTS.tool_calls),
@@ -144,7 +131,6 @@ function nudgeTextSection() {
 	}) satisfies z.ZodType<NudgeConfig["text"]>;
 }
 
-/** The nudge section of the base layer. */
 function nudgeFull() {
 	return z.strictObject({
 		tool_calls: count().default(10),
@@ -153,7 +139,6 @@ function nudgeFull() {
 	}) satisfies z.ZodType<NudgeConfig>;
 }
 
-/** The nudge fields of a patch or a preset layer. */
 function nudgePartial() {
 	return z.strictObject({
 		tool_calls: count().exactOptional(),
@@ -162,7 +147,6 @@ function nudgePartial() {
 	});
 }
 
-/** The compaction section of the base layer. */
 function compactionFull() {
 	return z.strictObject({
 		provider: z.string().default(DEFAULT_COMPACTION.provider),
@@ -184,7 +168,6 @@ function compactionPartial() {
 	});
 }
 
-/** The review section of the base layer. An absent kind keeps its default period. */
 function reviewSection() {
 	return z.strictObject({
 		decision: count().default(DEFAULT_REVIEW_DAYS.decision),
@@ -200,7 +183,6 @@ function reviewSection() {
 /**
  * @purpose Validate the base layer and fill each absent section with its default, so one parse
  *   gives one complete layer.
- * @param defaultStorePath - The store path when the file gives none.
  */
 export function baseSchema(defaultStorePath: Path): z.ZodType<BaseConfig> {
 	return z.strictObject({
@@ -216,7 +198,6 @@ export function baseSchema(defaultStorePath: Path): z.ZodType<BaseConfig> {
 }
 // #endregion FUNC_baseSchema
 
-/** The patch layer of the harness row. Each key stays absent when the row gives none. */
 export const patchSchema = z.strictObject({
 	store: patchStoreSection().exactOptional(),
 	defaultProfile: z.string().exactOptional(),
@@ -227,7 +208,6 @@ export const patchSchema = z.strictObject({
 	customPromptAppend: z.string().exactOptional(),
 }) satisfies z.ZodType<PatchConfig>;
 
-/** The preset layer of an agent. The preset holds no compaction section. */
 export const presetSchema = z.strictObject({
 	profile: z.string().exactOptional(),
 	budget: budgetPartial().exactOptional(),

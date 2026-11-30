@@ -6,8 +6,7 @@
  *  - The open of one note and of one range, the due review list, and the scope list.
  *  - NOT: the address grammar, the index storage, the locks, the tool schemas, and the find filters.
  * @invariants
- *  - Reads use the supplied rows through store/reads.ts and store/view.ts, with no log scan and
- *    no wait for a compaction.
+ *  - A read uses the supplied rows with no log scan and no wait for a compaction.
  * @keywords open, longform, range, review, due, scopes, reads, store
  * #endregion moduleContract
  */
@@ -32,10 +31,8 @@ import { alignedRangeOf, cutAtWord, LINE_LIMIT, noteText } from "./tree.js";
 
 const debug = debuglog("memlens:reads");
 
-/** A read source: the rows of one store. */
 export type ReadSource = Store;
 
-/** The fields of one note that an open reads. */
 export type OpenSubject = Pick<
 	Note,
 	| "id"
@@ -48,16 +45,12 @@ export type OpenSubject = Pick<
 	| "refs"
 >;
 
-/** The character count of the head of a longform. */
 export const LONGFORM_HEAD = 2048;
 
-/** The character count of a complete longform answer. */
 export const LONGFORM_ALL = 16_384;
 
-/** The longform mode of an open. */
 export type LongformMode = "none" | "head" | "all";
 
-/** One open note with the visible part of its document. */
 export interface OpenEntry {
 	readonly kind: "entry";
 	readonly addr: string;
@@ -75,7 +68,6 @@ export interface OpenEntry {
 	readonly refs: readonly string[];
 }
 
-/** One child line of an open range. */
 export interface OpenLine {
 	readonly addr: string;
 	readonly ts_from: string;
@@ -85,7 +77,6 @@ export interface OpenLine {
 	readonly chars: number;
 }
 
-/** The children of an open range. */
 export interface OpenChildren {
 	readonly kind: "children";
 	readonly children: readonly OpenLine[];
@@ -95,9 +86,8 @@ export interface OpenChildren {
 /**
  * @purpose Give one note with the visible part of its document.
  * @invariants The mode head gives 2048 characters at most, and all gives 16384.
- * The offset cuts the document from its start. A negative offset reads from zero.
- * The answer reports the next offset and the rest flag.
- * The mode none omits the document text and keeps the full length.
+ * A negative offset reads from zero. The mode none omits the document text and keeps the full
+ * length.
  */
 export function openNote(
 	scope: ScopeKey,
@@ -163,8 +153,6 @@ export function openRange(
 }
 // #endregion FUNC_openRange
 
-// #region FUNC_unalignedChildren
-/** @purpose Give one line for a range that matches no node geometry. */
 function unalignedChildren(
 	scope: ScopeKey,
 	view: View,
@@ -194,9 +182,7 @@ function unalignedChildren(
 					],
 	};
 }
-// #endregion FUNC_unalignedChildren
 
-/** Give the text of a list of live notes, as one range line shows it. */
 function notesText(notes: readonly Note[], limit: number): string {
 	return cutAtWord(
 		notes.map((note) => noteText(note.body, note.longform, limit)).join("; "),
@@ -204,8 +190,6 @@ function notesText(notes: readonly Note[], limit: number): string {
 	);
 }
 
-// #region FUNC_halfChildren
-/** @purpose Give one line for each non-empty half of an aligned range. */
 function halfChildren(
 	scope: ScopeKey,
 	view: View,
@@ -228,10 +212,7 @@ function halfChildren(
 	}
 	return children;
 }
-// #endregion FUNC_halfChildren
 
-// #region FUNC_recordLine
-/** @purpose Render one live note as a record line. */
 function recordLine(scope: ScopeKey, note: Note): OpenLine {
 	return {
 		addr: renderAddress(scope, note.pos, null),
@@ -242,10 +223,7 @@ function recordLine(scope: ScopeKey, note: Note): OpenLine {
 		chars: note.body.length,
 	};
 }
-// #endregion FUNC_recordLine
 
-// #region FUNC_nodeLine
-/** @purpose Render one half as its clean node, or as a temporary line with the text of its children. */
 function nodeLine(
 	scope: ScopeKey,
 	view: View,
@@ -270,9 +248,7 @@ function nodeLine(
 		chars: node.summary.length,
 	};
 }
-// #endregion FUNC_nodeLine
 
-/** One due record of a review. */
 export interface DueRecord {
 	readonly addr: string;
 	readonly scope: ScopeKey;
@@ -287,8 +263,7 @@ export interface DueRecord {
 /**
  * @purpose List the due records of the supplied scopes, so a review answers without a log scan.
  * @invariants A record is due when its review time is now or earlier. A null scope list takes each scope
- * of the source. A record with no review value is never due. A null kind keeps each kind.
- * Order by the review value, then the scope, then the position.
+ * of the source. A record with no review value is never due.
  */
 export function dueRecords(
 	source: ReadSource,
@@ -310,7 +285,6 @@ export function dueRecords(
 }
 // #endregion FUNC_dueRecords
 
-/** One scope line of the scope list. */
 export interface ScopeLine {
 	readonly key: ScopeKey;
 	readonly notes: number;
@@ -348,7 +322,6 @@ function period(notes: readonly { readonly ts: string }[]): {
 	return { from: first?.ts ?? "", to: last?.ts ?? "" };
 }
 
-/** Give one line without a summary, with its dates and an optional text. */
 function line(
 	scope: ScopeKey,
 	dates: { from: string; to: string },
@@ -371,8 +344,6 @@ function line(
 // #region FUNC_loadRangeView
 /**
  * @purpose Read the view of one scope for an open of a range.
- * @invariants The view loads each note row and each node row of the scope on the first read of a row.
- * The caller keeps its read open until the last accessor.
  */
 export function loadRangeView(store: Store, scope: ScopeKey): View {
 	return loadView(store.handle(), scope);

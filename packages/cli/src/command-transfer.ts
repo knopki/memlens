@@ -1,6 +1,4 @@
 /**
- * Transfer commands.
- *
  * #region moduleContract
  * @modulecontract
  * @purpose Move the memory between stores and give a readable copy, so a user keeps a backup or
@@ -8,9 +6,6 @@
  * @scope
  *  - The commands export and import.
  *  - NOT: the Markdown format and the store rules.
- * @usecases
- *  - Export: user => gives a format and a directory => gets one written file for each scope
- * @dependencies USES API: @memlens/core, commander; WRITES: the export directory
  * @keywords export, import, markdown, jsonl, transfer, cli
  * #endregion moduleContract
  */
@@ -77,8 +72,6 @@ export function commands(run: Run): Command[] {
 
 // #region FUNC_exportCommand
 /**
- * Export the store to files.
- *
  * @purpose Write one md file for each scope, or the jsonl transfer copy, so a user keeps a
  *   readable view or moves a store.
  * @invariants The flags --format and --out are required. With no --scope, the md format writes one
@@ -132,8 +125,6 @@ function encodeStem(scope: ScopeKey): string {
 
 // #region FUNC_importCommand
 /**
- * Import notes from one JSONL file.
- *
  * @purpose Join the notes of one file into the store by id, so a user moves or merges a store.
  * @invariants The import joins by id and applies the erasure evidence of both sides. The flag
  *   --dry-run validates and counts the change and writes nothing. The flag --as must hold one

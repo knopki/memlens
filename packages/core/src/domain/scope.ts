@@ -28,10 +28,8 @@ const debug = debuglog("memlens:scope");
 /** The catalog key prefix. The agent never sees this in the view. */
 export const CATALOG_PREFIX = "__catalog__:";
 
-/** The kind grammar: starts with [a-z0-9], continues with [a-z0-9._/-]. */
 const KIND_RE = /^[a-z0-9][a-z0-9._/-]*$/;
 
-/** The forbidden name signs: whitespace, control and format characters, #, comma, brackets. */
 const FORBIDDEN_SOURCE = "[\\s#,\\[\\],\\p{Cc}\\p{Cf}]";
 
 /** One test of the forbidden set, without the global flag. */
@@ -41,14 +39,7 @@ const FORBIDDEN_TEST = new RegExp(FORBIDDEN_SOURCE, "u");
 const FORBIDDEN_ALL = new RegExp(FORBIDDEN_SOURCE, "gu");
 
 // #region FUNC_normalizeScopeKey
-/**
- * @purpose Normalize one scope key before writing, so one composition and one kind case give one
- * scope.
- * @invariants The text composes to NFC. The part before the first colon lowercases, and the name
- * keeps its case and script.
- * @param raw - The scope key as supplied by the caller.
- * @returns The normalized key text.
- */
+/** @purpose Normalize one scope key before writing, so one composition and one kind case give one scope. */
 export function normalizeScopeKey(raw: string): string {
 	const nfc = raw.normalize("NFC");
 	const colon = nfc.indexOf(":");
@@ -60,14 +51,7 @@ export function normalizeScopeKey(raw: string): string {
 // #endregion FUNC_normalizeScopeKey
 
 // #region FUNC_sanitizeName
-/**
- * @purpose Replace each forbidden sign of one derived name with one underscore, so one directory
- * or workspace name always gives one valid name.
- * @invariants The text composes to NFC first. Each forbidden sign becomes one underscore, and each
- * other character keeps its form and length.
- * @param name - The derived name text.
- * @returns The name with each forbidden sign replaced.
- */
+/** @purpose Replace each forbidden sign of one derived name with one underscore, so one directory or workspace name always gives one valid name. */
 export function sanitizeName(name: string): string {
 	const result = name.normalize("NFC").replaceAll(FORBIDDEN_ALL, "_");
 	debug("Name sanitized", { event: "sanitize", name, result });
@@ -76,13 +60,7 @@ export function sanitizeName(name: string): string {
 // #endregion FUNC_sanitizeName
 
 // #region FUNC_validateScopeKey
-/**
- * @purpose Reject a key that does not match the scope grammar, so no invalid key enters the store.
- * @invariants The kind matches the kind grammar, and the name holds at least one allowed
- * character.
- * @param key - The normalized key.
- * @returns True when the key matches the grammar.
- */
+/** @purpose Reject a key that does not match the scope grammar, so no invalid key enters the store. */
 export function validateScopeKey(key: string): key is ScopeKey {
 	const colonIdx = key.indexOf(":");
 	if (colonIdx < 1) {
@@ -109,11 +87,7 @@ export function concreteScopeKey(key: string): key is ScopeKey {
 // #endregion FUNC_concreteScopeKey
 
 // #region FUNC_isCatalogKey
-/**
- * @purpose Keep a hidden key out of the view, so the agent names the scopes of its profile only.
- * @param key - The scope key to test.
- * @returns True when the key carries the hidden prefix.
- */
+/** @purpose Keep a hidden key out of the view, so the agent names the scopes of its profile only. */
 export function isCatalogKey(key: ScopeKey): boolean {
 	return key.startsWith(CATALOG_PREFIX);
 }

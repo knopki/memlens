@@ -7,7 +7,6 @@
  * @invariants The address decides the first place of a visit.
  * @invariants The stored language and theme survive a reload. A blocked storage gives the browser
  *   language and the system theme.
- * @dependencies USES API: react-dom
  * @keywords entry, standalone, bootstrap, console, port, restore
  * #endregion moduleContract
  */

@@ -1,6 +1,4 @@
 /**
- * Console request transport.
- *
  * #region moduleContract
  * @modulecontract
  * @purpose Move one request and one answer between the loopback client and the host, so the route
@@ -10,9 +8,6 @@
  *    error answer, and the backend context of one runtime.
  *  - NOT: routing, scope rules, and action semantics.
  * @invariants A request from a foreign host or origin gives NotAllowed.
- * @usecases
- *  - Answer: host => gives one value => writes one JSON response
- * @dependencies USES API: @memlens/core
  * @keywords ui, http, body, header, answer, trust, json, host
  * #endregion moduleContract
  */
@@ -56,8 +51,6 @@ export function hostOf(runtime: Runtime): ConsoleHost {
 
 // #region FUNC_requestUrl
 /**
- * Read the URL of one trusted request.
- *
  * @purpose Reject a request outside the loopback origin, so a page of another site cannot act on
  *   the memory.
  * @invariants The host header names the loopback port. A present origin is the same origin.
@@ -103,8 +96,6 @@ export function methodAllowed(
 
 // #region FUNC_readBody
 /**
- * Read the body of one write request.
- *
  * @purpose Reject a malformed or oversized action payload before the host opens a store.
  * @invariants The content type is application/json. A body that is not JSON object text, or is over
  *   2 MiB, gives a Usage error.
@@ -150,12 +141,7 @@ export function send(
 // #endregion FUNC_send
 
 // #region FUNC_respondError
-/**
- * Answer one failed request.
- *
- * @purpose Map each command error to one HTTP status, so the client shows one message.
- * @invariants A policy refusal gives 403, a usage error gives 400, and a data error gives 422.
- */
+/** @purpose Map each command error to one HTTP status, so the client shows one message. */
 export function respondError(response: ServerResponse, error: unknown): void {
 	const status =
 		error instanceof MemlensError

@@ -5,12 +5,8 @@
  * @scope
  *  - The request type, the request scope, and the backend context of one memory.
  *  - NOT: the transport, the reads, the actions, the status, and the listed scope check.
- * @invariants An invalid scope key gives Usage. A scope outside the profile of the request gives
- *   NotAllowed.
  * @invariants The session supplies the active scope and the profile of a session request. A profile
  *   request names its profile, and the host file gives its fallback scope.
- * @invariants A request whose store is not open resolves its scope from no row.
- * @dependencies USES API: @memlens/core
  * @keywords console, scope, profile, request, field, host
  * #endregion moduleContract
  */

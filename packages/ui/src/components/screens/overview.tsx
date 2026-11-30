@@ -4,7 +4,6 @@
  * @scope The scope card, the counts, and the slice quote. NOT: the open calls, the address, and the
  *   lines of one scope.
  * @invariants Quote the whole slice as text. The slice holds no height limit and no inner scroll.
- * @invariants The slice budget shows only when the read holds it.
  * @keywords overview, scope, card, slice, budget, react
  * #endregion moduleContract
  */
@@ -18,8 +17,6 @@ import { useConsole } from "../use-console.js";
 /**
  * @purpose Show each visible scope as one card and the assembled slice below.
  * @invariants Keep a card for a scope with no live note. The card reads no line of the scope.
- * @invariants Quote the whole slice as text: the page scrolls, and the slice holds no height limit
- *   and no inner scroll.
  */
 export function Overview({ api }: ScreenProps): JSX.Element | null {
 	const state = useConsole(api);

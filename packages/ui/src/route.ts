@@ -36,7 +36,6 @@ export type Screen = (typeof SCREENS)[number];
  * reads every visible scope. An empty text means that the field holds its default. The field `s`
  * holds `*` for every visible scope, a scope key for one scope, and no field for the selected
  * scope.
- * @invariants The field `kinds` holds a comma-separated list of kinds, and the field `due` holds `1`.
  */
 export type Route = {
 	screen: Screen;
@@ -80,8 +79,6 @@ export const DEFAULT_ROUTE: Route = {
 // #region FUNC_routeOf
 /**
  * @purpose Turn a place of the console into the query text of the page address.
- * @invariants Write the keys `screen`, `profile`, `scope`, `target`, `q`, `s`, `kinds`, `since`,
- * `until`, `due`, `limit`, and `rkind`. Leave out a key that holds its default value.
  */
 export function routeOf(route: Route): string {
 	const params = new URLSearchParams();
@@ -120,8 +117,6 @@ const kindsOf = (raw: string): readonly NoteKind[] =>
 // #region FUNC_readRoute
 /**
  * @purpose Turn the query text of the page address into a place of the console.
- * @invariants Keep each value inside the closed set of its field. A missing or rejected value gives
- * the default of that field.
  */
 export function readRoute(search: string): Route {
 	const params = new URLSearchParams(search);

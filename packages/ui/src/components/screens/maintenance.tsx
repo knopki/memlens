@@ -12,7 +12,6 @@
  *   read holds them.
  * @invariants The live refresh starts on mount and stops on cleanup, so another screen holds no
  *   timer. The refresh reads the runtime state only, so it reloads no view.
- * @invariants The merge panel states the shown candidates and the count before the cap.
  * @keywords maintenance, budget, candidate, level, runtime, snapshot, compaction, journal, refresh
  * #endregion moduleContract
  */
@@ -32,7 +31,6 @@ import { CompactionPanel } from "./compaction.js";
 /**
  * @purpose Show the build state, the budgets, the compaction job, and the host runtime state.
  * @invariants The standalone host gives no runtime, so the runtime panel stays out.
- * @invariants The runtime watch runs only while this screen is mounted.
  */
 export function Maintenance({ api }: ScreenProps): JSX.Element | null {
 	const { t, state } = api;
@@ -127,8 +125,6 @@ function bar(
 /**
  * @purpose Show the host runtime fields that hold a value.
  * @invariants A field without a value renders no row.
- * @param api - The console API of the page.
- * @param runtime - The runtime state of the host.
  */
 function runtimePanel(api: ConsoleApi, runtime: ConsoleRuntime): JSX.Element {
 	const { t } = api;

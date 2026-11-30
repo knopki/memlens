@@ -1,6 +1,4 @@
 /**
- * Command line frontend of memlens.
- *
  * #region moduleContract
  * @modulecontract
  * @purpose Run one command line of the binary memlens and map the result to one exit code, so a
@@ -14,9 +12,7 @@
  *    refusal.
  *  - commander writes each error of the usage and the help text. The flags --help and --version
  *    give the exit code 0.
- * @usecases
- *  - Command: user => runs the binary => gets the help text or a result
- * @dependencies USES API: @memlens/core, commander
+ *  - A command error writes its message to the error stream before the return.
  * @keywords cli, terminal, memlens, dispatch, usage, help, exit code
  * #endregion moduleContract
  */
@@ -74,8 +70,6 @@ function createProgram(run: Run): Command {
 
 // #region FUNC_main
 /**
- * Run one command line.
- *
  * @purpose Turn one command line into one exit code, so the binary has one testable entry.
  * @invariants The command runs with the environment of the process. A command error writes its
  *   message to the error stream before the return. An error of the usage gives the exit code 2.

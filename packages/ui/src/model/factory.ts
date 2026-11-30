@@ -7,7 +7,6 @@
  * @invariants A host that gives no first state gets the first state of the package.
  * @invariants A host that gives no text function gets the message table of the current language, so
  *   a language change reaches each later message.
- * @dependencies USES API: ../i18n.js, ./controller.js, ./state.js, ./store.js
  * @keywords console, factory, api, store, controller, text, first state
  * #endregion moduleContract
  */
@@ -50,8 +49,6 @@ export interface ConsoleFacts {
 /**
  * @purpose Build one console: its store, its text function, its controller, and its api.
  * @invariants The api state reads the current snapshot, so the screen store stays stable.
- * @param facts - The port, the storage, the first state, the text function, and the route pair of
- *   the host.
  */
 export function createConsole(facts: ConsoleFacts): ConsoleApi {
 	const store = createConsoleStore(facts.initial ?? INITIAL_STATE);

@@ -1,11 +1,8 @@
 /**
- * Each target echo names the action as hidden or proposed.
- *
  * #region moduleContract
  * @purpose Hide each target of the profile, or store one hide proposal for an invisible scope.
  * @scope The memory_forget schema, the target read, the hide, and the hide proposal.
  *  NOT: the row rules and the console decision.
- * @dependencies USES API: @memlens/core, @deepseek-ai/dsh-tools
  * @keywords memlens, tool, forget, hide, proposal, scope
  * #endregion moduleContract
  */

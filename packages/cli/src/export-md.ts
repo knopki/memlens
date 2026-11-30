@@ -1,6 +1,4 @@
 /**
- * Markdown export format.
- *
  * #region moduleContract
  * @modulecontract
  * @purpose Give each exported scope one readable Markdown file with a safe filename, so a human
@@ -9,9 +7,6 @@
  *  - The scope filename encoding, the file header, and one section for each record.
  *  - NOT: an import of Markdown, node rows, or the JSONL transfer format.
  * @invariants The format is export-only: a rebuild gives the tree, so the export holds no node row.
- * @usecases
- *  - Export: caller => gives one scope and its records => gets one Markdown text
- * @dependencies USES API: @memlens/core
  * @keywords export, markdown, md, filename, encoding, scope, record
  * #endregion moduleContract
  */
@@ -38,8 +33,6 @@ const SUFFIX_ROOM = ".jsonl".length;
 
 // #region FUNC_encodeScopeFilename
 /**
- * Encode one scope key into one safe filename stem.
- *
  * @purpose Map each normalized scope key to one distinct filename, so the export writes no path
  *   outside the export directory.
  * @invariants The encoding keeps a-z, 0-9, underscore, and hyphen. Every other UTF-8 byte of the
@@ -77,8 +70,6 @@ function stemWithinLimit(stem: string): string {
 
 // #region FUNC_renderScopeMarkdown
 /**
- * Render one scope and its records as one Markdown text.
- *
  * @purpose Give the human view of one scope, so the export needs no store open.
  * @invariants The header holds the scope key and the format marker. The records appear in
  *   position order. Each record is one section ## #<pos> with a YAML block and its body, and a

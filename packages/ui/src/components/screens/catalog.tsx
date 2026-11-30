@@ -6,8 +6,6 @@
  * and the address.
  * @invariants A range line opens its two halves in the panel beside the list. A line over one scope
  * opens the tree of that scope.
- * @invariants The list takes the legend of the two kinds that a catalog line can hold. The budget
- *   shows only when the read holds it.
  * @keywords catalog, direction, range, scope, budget, children, react
  * #endregion moduleContract
  */
@@ -86,8 +84,6 @@ function catalogName(scopes: readonly ScopeKey[], range: Range): string {
 // #region COMPONENT_Catalog
 /**
  * @purpose Show the direction lines of the visible scopes with their budget.
- * @invariants The list holds one line for each catalog range of the model. The detail panel holds
- * the two halves of the open range. It holds the hint text when no range is open.
  */
 export function Catalog({ api }: ScreenProps): JSX.Element | null {
 	const state = useConsole(api);

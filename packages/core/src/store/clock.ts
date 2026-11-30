@@ -5,7 +5,6 @@
  * @scope The version text, the store identity, and the tick of a local write.
  * @invariants A version is `physical|counter|store_id`. Text comparison gives the order, and the clock never decreases.
  * @invariants Store id comparison breaks a tie, so two stores never issue the same version.
- * @dependencies USES API: node:crypto
  * @keywords clock, version, hlc, tick, receive, store id
  * #endregion moduleContract
  */
@@ -50,10 +49,7 @@ export function formatVersion(state: ClockState): Version {
 // #endregion FUNC_formatVersion
 
 // #region FUNC_parseVersion
-/**
- * @purpose Read one version text into its parts.
- * @returns The parts, or null when the text is not a version.
- */
+/** @purpose Read one version text into its parts. */
 export function parseVersion(value: string): ClockState | null {
 	const match = /^(\d{13})\|(\d{6})\|(.+)$/.exec(value);
 	if (!match?.[1] || !match[2] || !match[3]) return null;
@@ -69,7 +65,6 @@ export function parseVersion(value: string): ClockState | null {
 /**
  * @purpose Give a local write a version greater than each version the store has seen.
  * @invariants The physical part never decreases, so a backward clock jump changes no order.
- * @returns The new clock state and its version text.
  */
 export function tick(
 	state: ClockState,

@@ -5,11 +5,8 @@
  * @scope
  *  - The session snapshot facts, the local snapshot tracker, and the compaction state read.
  *  - NOT: the render of the slice, the snapshot publication, and the compaction rules.
- * @invariants The tracker reads live session events only. A resumed session gives no
- *   materialization time until its next snapshot.
  * @invariants The saved state comes from the derived history. The materialization time comes from
  *   the event time. The plugin sets, starts, or changes no timer.
- * @dependencies USES API: @memlens/core, @deepseek-ai/cordis
  * @keywords console, status, snapshot, materialization, trigger, compaction, backoff
  * #endregion moduleContract
  */
@@ -78,8 +75,6 @@ const states = new WeakMap<object, SnapshotState>();
 // #region FUNC_snapshotChars
 /**
  * @purpose Give the character count of the Memlens section of one message source, or null.
- * @invariants A source with another producer, another form, or no section gives null.
- * @param source - The source of one derived session message.
  */
 function snapshotChars(source: unknown): number | null {
 	if (typeof source !== "object" || source === null) return null;
@@ -93,10 +88,6 @@ function snapshotChars(source: unknown): number | null {
 // #region FUNC_trackSnapshots
 /**
  * @purpose Keep the event time of each session, so the tab states when its snapshot was made.
- * @invariants The tracker ends with the context that owns it. A session object that no request
- *   names costs no memory.
- * @param ctx - The context that owns the listener.
- * @returns The disposer of the listener.
  */
 export function trackSnapshots(ctx: Context): () => void {
 	debug("Snapshot tracker start", { event: "track" });
@@ -112,8 +103,6 @@ export function trackSnapshots(ctx: Context): () => void {
 // #region FUNC_savedSnapshot
 /**
  * @purpose Read the Memlens section of the last runtime-context message in the session history.
- * @invariants The read takes the derived history, so a replaced message gives no text.
- * @param agent - The live agent of the request.
  */
 function savedSnapshot(agent: Agent): { saved: boolean; chars: number } {
 	const messages = agent.session.deriveMessages();
@@ -128,13 +117,6 @@ function savedSnapshot(agent: Agent): { saved: boolean; chars: number } {
 // #region FUNC_statusAnswer
 /**
  * @purpose Answer the snapshot and compaction state of one session.
- * @invariants The answer names the session of the request and the scope that the transport
- *   resolved. The compaction state reads the local worker only.
- * @invariants An absent worker gives no compaction state, so the answer claims no build of a store
- *   that is not open. The store state is always present.
- * @param request - The resolved console request.
- * @param worker - The background compaction worker of the host, or undefined while the store is
- *   not open.
  */
 export function statusAnswer(
 	request: ConsoleRequest,

@@ -13,9 +13,6 @@
  *   did.
  * @invariants The tree screen and the search screen hold the inspector. The shell adds no second
  * inspector.
- * @usecases
- *  - Screen: human => presses a number key => gets the screen of that key
- *  - Theme: human => selects the system theme => gets the palette of the system setting
  * @keywords shell, standalone, chrome, rail, header, footer, shortcut, theme, status
  * #endregion moduleContract
  */
@@ -66,7 +63,6 @@ export interface AppProps {
 // #region COMPONENT_App
 /**
  * @purpose Draw the chrome and the current screen from the state of one console.
- * @invariants The theme attribute and the page text follow the state.
  * @invariants The number keys open the seven screens, unless a dialog is open, a field holds the
  *   focus, or a modifier is held. A held modifier leaves the key to the browser.
  */
@@ -168,8 +164,6 @@ interface HeaderProps {
 /**
  * @purpose Show the profile, the language, the theme, the here budget of the read, and the create
  * action.
- * @invariants The profile list comes from the view. The dirty count and the budget show only when
- *   the read holds them, so the header forces no read of a screen that shows neither.
  */
 function Header({ api, model }: HeaderProps): JSX.Element {
 	const { t } = api;
@@ -266,7 +260,6 @@ interface RailProps {
 // #region COMPONENT_Rail
 /**
  * @purpose Show the seven screens and the scope list of the view.
- * @invariants The live screen and the live scope take the class on.
  */
 function Rail({ api, model }: RailProps): JSX.Element {
 	const { t } = api;

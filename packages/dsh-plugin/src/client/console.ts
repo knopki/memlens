@@ -12,9 +12,7 @@
  * @invariants The address stays in memory. A surface reads and writes no page address and no
  *   history.
  * @invariants The API state reads the current snapshot, so the screen store stays stable.
- * @invariants A refused call rejects with an error that carries the cause text of its failure.
  * @invariants A missing namespace rejects each call, so no call falls back to a second transport.
- * @dependencies USES API: @memlens/core, @memlens/ui
  * @keywords client, console, port, store, controller, session, address, storage, remote
  * #endregion moduleContract
  */
@@ -125,8 +123,6 @@ async function ready(): Promise<RemoteNamespace> {
 // #region FUNC_failureOf
 /**
  * @purpose Turn one Remote failure into an error that the status line can show.
- * @invariants The text is the message of the cause. The code stays on the error for a caller.
- * @param failure - The failure branch of one answer.
  */
 function failureOf(failure: RemoteFailure): Error {
 	const error = new Error(
@@ -143,10 +139,6 @@ function failureOf(failure: RemoteFailure): Error {
 // #region FUNC_call
 /**
  * @purpose Call one Remote method and unwrap its answer.
- * @invariants The port passes one object with the session field of the tab.
- * @invariants A refused answer rejects, so the controller shows the cause text.
- * @param method - The name of the console method.
- * @param input - The named wire input of the method.
  */
 async function call<M extends ConsoleMethod>(
 	method: M,
@@ -167,8 +159,6 @@ async function call<M extends ConsoleMethod>(
 /**
  * @purpose Mount the Remote contribution of the host for the lifetime of the client plugin.
  * @invariants A failed mount settles the wait with no namespace, so each call reports it.
- * @invariants The disposer withdraws the namespace service and the contribution.
- * @param ctx - The client plugin context.
  */
 export function mountConsole(ctx: ClientContext): void {
 	ctx.effect(() => {
@@ -248,8 +238,6 @@ export function mountConsole(ctx: ClientContext): void {
 // #region FUNC_statusOf
 /**
  * @purpose Read the host runtime state of one surface, so the maintenance screen shows it.
- * @invariants A missing field stays absent, so the screen renders no empty row.
- * @param profile - The profile of the request. A session surface ignores it.
  */
 async function statusOf(
 	surface: Surface,
@@ -298,8 +286,6 @@ export type Surface =
 // #region FUNC_identityOf
 /**
  * @purpose Give the surface identity of one wire input.
- * @invariants A session surface sends the session id. A profile surface sends the profile name,
- *   which the host reads as the default profile when it is empty.
  */
 function identityOf(
 	surface: Surface,
@@ -312,11 +298,7 @@ function identityOf(
 // #endregion FUNC_identityOf
 
 // #region FUNC_screenOf
-/**
- * @purpose Give the screen of one view request.
- * @invariants A session surface reads the session screen only. A profile surface reads the screen
- *   of the request, and the overview when the request names none.
- */
+/** @purpose Give the screen of one view request. */
 function screenOf(
 	surface: Surface,
 	screen: ConsoleScreen | undefined,
@@ -328,8 +310,6 @@ function screenOf(
 // #region FUNC_portOf
 /**
  * @purpose Build the store port of one surface from the mounted namespace.
- * @invariants Each input carries the identity of the surface, because the transport carries no
- *   query.
  * @invariants The wire carries a position as text, as the host operations parse it.
  */
 function portOf(surface: Surface): StorePort {
@@ -379,12 +359,6 @@ function portOf(surface: Surface): StorePort {
 // #region FUNC_consoleOf
 /**
  * @purpose Build the console of one surface from its identity and its translate function.
- * @invariants The port sends the identity of the surface in the input of each method.
- * @invariants The route pair keeps the address in memory, so the harness page keeps its own address.
- * @invariants The runtime read names the profile of the current state, so the maintenance screen
- *   follows the profile of the surface.
- * @param surface - The session or the profile surface of the console.
- * @param t - The translate function of the surface.
  */
 function consoleOf(surface: Surface, t: Translate): ConsoleApi {
 	const port = portOf(surface);
@@ -406,10 +380,7 @@ function consoleOf(surface: Surface, t: Translate): ConsoleApi {
 
 // #region FUNC_createSessionConsole
 /**
- * @purpose Build the console of one session, so the tab shows the state of that session.
- * @invariants The port sends the session id in the input of each method.
- * @param sessionId - The session id that the slot inject gives.
- * @param t - The translate function of the tab.
+ * @purpose Build the console of one session, so the tab shows that state.
  */
 export function createSessionConsole(
 	sessionId: string,
@@ -423,7 +394,6 @@ export function createSessionConsole(
 /**
  * @purpose Build the console of the profiles of the base file, so the page reads each profile.
  * @invariants The console starts on the default profile of the base file.
- * @param t - The translate function of the page.
  */
 export function createProfileConsole(t: Translate): ConsoleApi {
 	return consoleOf({ kind: "profile" }, t);

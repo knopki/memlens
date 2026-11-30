@@ -4,9 +4,7 @@
  *   without a host prompt.
  * @scope The prepare button, the job fields, the typed answers, and the apply step.
  *   NOT: the merge rules, the store writes, the address, and the styles.
- * @invariants A job without a merge input states that fact and shows no answer form.
  * @invariants The job text and the answers go into text nodes.
- * @invariants The component holds no style, no transport, and no address.
  * @keywords compaction, job, answer, summary, range, merge, component
  * #endregion moduleContract
  */
@@ -20,7 +18,6 @@ import { Button, Field, Panel, TextArea } from "../primitives.js";
 // #region COMPONENT_CompactionPanel
 /**
  * @purpose Show the compaction job of this page, or the button that prepares one.
- * @invariants A job without a merge input states that fact and shows no answer form.
  * @invariants A job of another profile or scope shows the apply button as disabled.
  * @invariants The typed answers stay local to the component and clear for a new job.
  */

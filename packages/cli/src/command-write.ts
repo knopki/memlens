@@ -1,6 +1,4 @@
 /**
- * Write commands.
- *
  * #region moduleContract
  * @modulecontract
  * @purpose Save, correct, hide, redact, and review notes from the terminal, so a user curates the
@@ -15,7 +13,6 @@
  *    command restore takes each valid scope, because only the CLI restores.
  *  - Each address of --supersedes and --mark must resolve before the first write, so a wrong
  *    address changes nothing.
- * @dependencies USES API: @memlens/core, commander; WRITES: the store directory
  * @keywords note, amend, forget, restore, redact, review, write, cli
  * #endregion moduleContract
  */
@@ -170,13 +167,7 @@ export function commands(run: Run): Command[] {
 // #endregion FUNC_commands
 
 // #region FUNC_noteCommand
-/**
- * Write one note.
- *
- * @purpose Save one curated note from the terminal, so a user records a fact without a session.
- * @invariants The body and the longform file content go to the store as given, and the store
- *   normalizes and splits them. The kind is note without the flag.
- */
+/** @purpose Save one curated note from the terminal, so a user records a fact without a session. */
 export async function noteCommand(
 	input: {
 		body: string;
@@ -235,10 +226,7 @@ function resolveRowTarget(
 }
 
 // #region FUNC_forgetCommand
-/**
- * Hide one record.
- *
- * @purpose Remove one note from the view and keep it in the store, so a user curates without loss.
+/** @purpose Remove one note from the view and keep it in the store, so a user curates without loss.
  */
 export async function forgetCommand(
 	input: { target: string; scope?: string; reason?: string; store?: string },
@@ -290,11 +278,9 @@ export async function restoreCommand(
 
 // #region FUNC_reviewCommand
 /**
- * List the due records, or mark records as reviewed.
- *
  * @purpose Give the review list or set the next review date, so a user keeps the memory current.
  * @invariants The list uses each visible scope with no --scope. The mark sets the date --for days
- *   from today, or the period of the kind of the record.
+ *   from today.
  */
 export async function reviewCommand(
 	input: {
@@ -346,8 +332,6 @@ async function reviewMark(
 
 // #region FUNC_redactCommand
 /**
- * Erase the content of one record.
- *
  * @purpose Remove the content of one note from the store for good, so a user answers a request to
  *   be forgotten.
  * @invariants The command asks for a confirmation. The flag --yes skips the question.
@@ -395,8 +379,6 @@ export async function redactCommand(
 
 // #region FUNC_amendCommand
 /**
- * Change the content or the scope of one record.
- *
  * @purpose Apply one correction to a record, so a user fixes a note without a new note.
  * @invariants The address scope gives the current scope of the record. The flag --scope gives the
  *   destination scope, and it also names the current scope when the address holds none.

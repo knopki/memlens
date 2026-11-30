@@ -7,8 +7,6 @@
  * @invariants The payload text goes into a text node. The session column reads the session of the
  *   payload, and a payload without one shows the empty message.
  * @invariants A decision calls the API intent and holds no state of its own.
- * @invariants The table lists the proposals of the view scope only, so the list follows the
- *   selected scope. A line below the table states the count of the other scopes.
  * @keywords proposal, waiting, accept, dismiss, decision, react
  * #endregion moduleContract
  */
@@ -26,7 +24,6 @@ import { useConsole } from "../use-console.js";
 // #region COMPONENT_Decision
 /**
  * @purpose Show the accept and dismiss actions of one proposal.
- * @invariants Each action names the proposal of its row.
  */
 interface DecisionProps {
 	readonly api: ConsoleApi;
@@ -53,7 +50,6 @@ function Decision({ api, item }: DecisionProps): JSX.Element {
 // #region FUNC_sessionOf
 /**
  * @purpose Give the session of one proposal, or the empty message when the payload holds none.
- * @invariants A payload that is not a JSON object gives the empty message.
  */
 function sessionOf(t: Translate, item: Proposal): string {
 	try {
@@ -72,9 +68,6 @@ function sessionOf(t: Translate, item: Proposal): string {
 // #region COMPONENT_Proposals
 /**
  * @purpose Show each pending proposal of the view scope with its decision.
- * @invariants The table states the count of its rows. An empty table states that fact.
- * @invariants A proposal of another scope stays out of the table, and a line below the table
- *   states its count.
  */
 export function Proposals({ api }: ScreenProps): JSX.Element | null {
 	const state = useConsole(api);

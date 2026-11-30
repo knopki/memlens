@@ -8,15 +8,10 @@
  * @invariants All trigger state, retry counts, and rate counts stay local. A restart clears them.
  * @invariants A denied rate slot fails the call, so the affected ranges stay dirty for the next pass.
  *  The first denial of a pass stops the other calls of that pass, so a split asks no denied call.
- * @invariants A stopped stream keeps its complete answer lines, and a range without a line stays
- *  dirty. A pass reports the error text of its calls, and a recovered call leaves no error.
  * @invariants A disposed worker calls no model, keeps no late answer, and writes no store row.
  * @invariants A read of the store never waits for this work. The pass writes only through the core.
- * @invariants The host replaces the inputs at run time. A pass uses the inputs of its start, and an
- *  update keeps the call times of the hour and the armed retry wait.
  * @invariants The journal holds the last hundred events in local state, and the host log mirrors each
  *  entry. A restart clears the journal.
- * @dependencies USES API: node:util, @deepseek-ai/cordis, @deepseek-ai/dsh-llm, @memlens/core
  * @keywords worker, compaction, background, timer, idle, dirty, retry, rate, llm
  * #endregion moduleContract
  */
@@ -209,7 +204,6 @@ export class MemoryWorker {
 	// #region METHOD_onMemoryTool
 	/**
 	 * @purpose Record one memory tool call of any agent, then check the dirty threshold.
-	 * @param name - The tool name. A call of any memory tool marks activity.
 	 */
 	onMemoryTool(name: string): void {
 		if (!name.startsWith("memory_")) return;
@@ -223,7 +217,6 @@ export class MemoryWorker {
 	 * @purpose Give the local compaction state to the console, so the tab states what the worker
 	 *   does now.
 	 * @invariants The read writes no store row and starts no pass.
-	 * @returns The local counts and the count of dirty merge ranges.
 	 */
 	status(): WorkerStatus {
 		const backoff =
@@ -253,7 +246,6 @@ export class MemoryWorker {
 	 * @invariants A running pass keeps the inputs and the call limit of its start. An armed retry
 	 *  keeps its wait.
 	 * @invariants A changed idle time re-arms the idle timer, unless a pass runs or a retry waits.
-	 * @param inputs - The resolved inputs of the new layer.
 	 */
 	updateInputs(inputs: WorkerInputs): void {
 		const idleChanged = inputs.store.idle !== this.inputs.store.idle;
@@ -276,7 +268,6 @@ export class MemoryWorker {
 	// #region METHOD_sweepAndCheck
 	/**
 	 * @purpose Close each expired proposal, then check the dirty threshold.
-	 * @invariants An armed retry keeps its wait. A running pass keeps its own pacing.
 	 */
 	private sweepAndCheck(): void {
 		sweep(this.store);
@@ -289,7 +280,6 @@ export class MemoryWorker {
 	// #region METHOD_scheduleIdle
 	/**
 	 * @purpose Arm the idle check of the store, so one pass starts after the idle time.
-	 * @invariants An expired wait counts as activity, so no zero-delay timer repeats.
 	 */
 	private scheduleIdle(): void {
 		this.retryAt = 0;
@@ -401,9 +391,6 @@ export class MemoryWorker {
 	// #region METHOD_paceNext
 	/**
 	 * @purpose Pace the next attempt from the counts of the pass that just ended.
-	 * @invariants A failed pass waits the retry delay. A pass that built a node starts the next pass
-	 *  at once while work waits, so a backlog drains in one run of passes. A pass that built nothing
-	 *  waits one idle time, so rejected or unchanged ranges make no spin.
 	 */
 	private paceNext(built: number, failed: number): void {
 		if (failed > 0) {
@@ -426,11 +413,6 @@ export class MemoryWorker {
 	/**
 	 * @purpose Run the batch model call of one pass, with one rate slot and the route of the given
 	 *   inputs, and keep the complete lines of an answer that stops.
-	 * @invariants The worker starts no call after its disposal, and it returns no late answer.
-	 * @invariants The first denied call of a pass records the denial, and the other calls of that pass
-	 *  fail at once with no slot and no model call.
-	 * @invariants A stopped stream gives its complete lines only. The cut last part stays out, and the
-	 *  reason of the stop goes to the journal and to the pass.
 	 */
 	private modelFor(inputs: WorkerInputs, scope: string): MergeModel {
 		return async (system, task) => {
@@ -534,8 +516,6 @@ export class MemoryWorker {
 	// #region METHOD_arm
 	/**
 	 * @purpose Arm the one timer of the worker.
-	 * @invariants Each call replaces the former timer. The recorded fire time gives the status.
-	 * @param wait - The delay in milliseconds. A negative delay fires at once.
 	 */
 	private arm(wait: number): void {
 		if (this.disposed) return;
@@ -559,9 +539,6 @@ export class MemoryWorker {
 	// #region METHOD_record
 	/**
 	 * @purpose Add one event to the journal, mirror it to the host log, and keep the newest entries.
-	 * @invariants The journal holds at most one hundred entries. The host log holds each entry.
-	 * @param kind - The class of the event.
-	 * @param text - The event text in Simplified Technical English.
 	 */
 	private record(kind: WorkerEvent["kind"], text: string): void {
 		this.journal.push({ at: toIso(Date.now()), kind, text });

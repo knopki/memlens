@@ -15,10 +15,6 @@
  * @invariants A Memlens error keeps its message and becomes one Remote error of the request.
  * @invariants The status answer states the store, so a surface that cannot read the store reports
  *   the cause and no build of a store that is not open.
- * @usecases
- *  - View: tab => calls memlens.view => gets the console model
- *  - Action: user => calls memlens.action => gets the changed note
- * @dependencies USES API: @deepseek-ai/cordis, @deepseek-ai/dsh-agent, @deepseek-ai/dsh-session, @deepseek-ai/dsh-typert-protocol, @deepseek-ai/dsh-typert-registry, @memlens/core
  * @keywords console, remote, typert, service, descriptor, session, action, result
  * #endregion moduleContract
  */
@@ -64,7 +60,6 @@ const EMPTY_MODEL = { services: [], events: [], objects: [] } as const;
  *   faces cannot drift.
  * @invariants The plugin contributes no schema factory, because each descriptor codec holds its
  *   schema.
- * @returns The contribution that the Typert registry accepts.
  */
 function hostContribution(): TypertContribution {
 	return {
@@ -90,10 +85,6 @@ export class ConsoleRemote extends TypertRemoteService {
 	private readonly worker: () => MemoryWorker | undefined;
 	private readonly methods: Readonly<Record<ConsoleMethod, Handler>>;
 
-	/**
-	 * @param worker - Gives the background compaction worker of the host, or undefined while the
-	 *   store is not open.
-	 */
 	constructor(
 		ctx: Context,
 		memlens: Memlens,
@@ -159,8 +150,6 @@ export class ConsoleRemote extends TypertRemoteService {
 	 * @purpose Resolve the session and run the method.
 	 * @invariants A session that the host does not hold gives a request error.
 	 * @invariants A Memlens error becomes one request error with its message.
-	 * @param method - The console method of the call.
-	 * @param input - The checked input of the call.
 	 */
 	private async answer<M extends ConsoleMethod>(
 		method: M,
@@ -199,7 +188,6 @@ export class ConsoleRemote extends TypertRemoteService {
 	 * @invariants Without a session, the profile field names the profile of a profile surface, and
 	 *   an empty field names the default profile of the base file.
 	 * @invariants The host holds no other profile and no other store.
-	 * @param input - The input object of the call.
 	 */
 	private request<M extends ConsoleMethod>(
 		input: ConsoleInputs[M],
@@ -247,11 +235,6 @@ export class ConsoleRemote extends TypertRemoteService {
 /**
  * @purpose Register the console Remote service and its descriptors for the session that owns the
  *   tab.
- * @invariants A host without the Typert service registers nothing and throws no error.
- * @invariants The disposer ends the descriptors, the service, and the snapshot tracker.
- * @param worker - Gives the background compaction worker of the host, or undefined while the
- *   store is not open.
- * @returns The disposer that ends the console namespace.
  */
 export function registerConsoleRemote(
 	ctx: Context,

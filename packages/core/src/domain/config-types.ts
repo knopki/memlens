@@ -4,7 +4,6 @@
  * @purpose Name each configuration layer and its default values, so the readers and the merge share one shape.
  * @scope The layer types, the rule types, the resolved shape, and the default texts and periods.
  *  NOT: reading a layer and merging the layers.
- * @invariants The review period is a count of days for each note kind.
  * @keywords config, type, layer, rule, budget, review, nudge, defaults
  * #endregion moduleContract
  */
@@ -18,29 +17,27 @@ export type Days = number;
 /** A path on the machine. A leading tilde is the home directory. */
 export type Path = string;
 
-/** A glob over the whole key. The part `*` matches any text. */
+/** A glob over the whole key. */
 export type Glob = string;
 
-/** The memory that a subagent gets. */
 export type SubagentMode = "propose" | "read" | "off";
 
 export interface StoreConfig {
 	path: Path;
 
-	/** The time without an event that starts the background compaction, in seconds. */
+	/** The idle time that starts the background compaction, in seconds. */
 	idle: number;
 }
 
 export interface Budget {
-	/** The maximum count of lines of the tree of the active scope. */
+	/** The line limit of the tree of the active scope. */
 	here: Lines;
 
-	/** The maximum count of lines of the tree of the catalog. */
+	/** The line limit of the tree of the catalog. */
 	directions: Lines;
 }
 
 export interface ProfileConfig {
-	/** The scopes that the profile sees. A key is a glob. */
 	scopes: Glob[];
 	budget: Budget;
 	subagents?: SubagentMode;
@@ -77,7 +74,6 @@ export interface ScopeDefault {
 }
 
 export interface NudgeConfig {
-	/** The counters run at the same time. */
 	tool_calls: number;
 	turns: number;
 
@@ -90,7 +86,7 @@ export interface CompactionConfig {
 	model: string;
 	effort: string;
 
-	/** The maximum count of inputs of one pass. */
+	/** The input limit of one pass. */
 	batch: number;
 	maxCallsPerHour: number;
 }
@@ -98,9 +94,8 @@ export interface CompactionConfig {
 /** The review period of each kind of a note, in days. */
 export type ReviewConfig = Record<NoteKind, Days>;
 
-/** The base file, `config.toml` in the configuration directory of the platform. */
+/** The base layer. */
 export interface BaseConfig {
-	/** One value for the store. It selects the tokenizer of the index. */
 	language: string;
 	defaultProfile: string;
 	store: StoreConfig;
@@ -134,7 +129,6 @@ export interface PresetConfig {
 	customPromptAppend?: string;
 }
 
-/** The configuration that the code uses, after the merge and the defaults. */
 export interface ResolvedConfig extends Omit<BaseConfig, "profile"> {
 	profile: ProfileConfig;
 	budget: Budget;
@@ -142,7 +136,6 @@ export interface ResolvedConfig extends Omit<BaseConfig, "profile"> {
 	customPromptAppend: string | null;
 }
 
-/** The default texts of the nudge counters. */
 export const NUDGE_TEXTS: Record<"tool_calls" | "turns", string> = {
 	tool_calls:
 		"[memory] {n} tool calls passed. Write a note only for what a later session needs and cannot find in one minute. If nothing qualifies, ignore this reminder.",
@@ -150,7 +143,6 @@ export const NUDGE_TEXTS: Record<"tool_calls" | "turns", string> = {
 		"[memory] {n} turns passed. Write a note only for what a later session needs and cannot find in one minute. If nothing qualifies, ignore this reminder.",
 };
 
-/** The default review period of each kind, in days. */
 export const DEFAULT_REVIEW_DAYS: ReviewConfig = {
 	decision: 90,
 	preference: 180,
@@ -160,13 +152,10 @@ export const DEFAULT_REVIEW_DAYS: ReviewConfig = {
 	note: 180,
 };
 
-/** The default budget of a profile that states no complete budget. */
 export const DEFAULT_BUDGET: Budget = { here: 20, directions: 10 };
 
-/** The default count of inputs of one compaction pass. A configuration can state more. */
 export const DEFAULT_COMPACTION_BATCH = 10;
 
-/** The default compaction route and limits of a base file that states none. */
 export const DEFAULT_COMPACTION: CompactionConfig = {
 	provider: "",
 	model: "",
@@ -175,7 +164,6 @@ export const DEFAULT_COMPACTION: CompactionConfig = {
 	maxCallsPerHour: 120,
 };
 
-/** The default scope rules of a base file that states no `[scope_default]` section. */
 export const DEFAULT_SCOPE_DEFAULT: ScopeDefault = {
 	rules: [],
 	default: "project:misc",

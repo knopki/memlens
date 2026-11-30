@@ -52,11 +52,7 @@ type ReviewRow = Pick<
 >;
 
 // #region FUNC_reviewRows
-/**
- * @purpose Read due notes and the next review dates without documents or summary rows.
- * @invariants The due list keeps at most CONSOLE_LIST_LIMIT rows. Each total counts every row of
- * its list before the cap.
- */
+/** @purpose Read due notes and the next review dates without documents or summary rows. */
 export function reviewRows(
 	store: Store,
 	scope: ScopeKey,

@@ -5,7 +5,6 @@
  * @invariants The base read never throws. An absent or rejected file gives the default layer, and a
  *   rejected file states its error text.
  * @invariants The patch store path wins over the environment and the base file. An empty selected path is an error.
- * @dependencies USES API: node:fs, node:path, @memlens/core
  * @keywords plugin, configuration, scope, git, store, paths
  * #endregion moduleContract
  */
@@ -50,14 +49,6 @@ function errorText(error: unknown): string {
 /**
  * @purpose Load the shared base file, state whether the path held something, and state the failure
  * of a read that gave no layer.
- * @invariants The read never throws, so no configuration failure stops a session.
- * @invariants The presence comes from the read outcome, so no second check of the path runs beside
- *   the read and no absence can hide behind a check.
- * @invariants An absent file gives the default layer. A present file that no read can parse or take
- *   gives the default layer and the error text, so the caller opens a store and states the failure.
- * @invariants An unknown root gives the default layer with an empty store path and the error text.
- *   The empty path fails the open of the store, so no store starts under the working directory.
- * @param env - The environment that supplies the native roots and the home directory.
  */
 export function readPluginBase(
 	env: Record<string, string | undefined>,
@@ -111,10 +102,6 @@ export function readPluginBase(
 // #region FUNC_pluginStorePath
 /**
  * @purpose Select the same store directory for the host and every preset.
- * @param base - The validated base layer.
- * @param patch - The validated host layer.
- * @param env - The environment that supplies the optional store path and home directory.
- * @returns The absolute store directory.
  */
 export function pluginStorePath(
 	base: BaseConfig,
@@ -134,12 +121,6 @@ export function pluginStorePath(
 // #region FUNC_pluginActiveScope
 /**
  * @purpose Select the write scope through ordered rules and the working context.
- * @invariants A Git worktree uses the main repository name.
- * @param base - The base layer that supplies the scope rules.
- * @param cwd - The session working directory.
- * @param workspace - The workspace id, when the harness supplies one.
- * @param workspaceName - The workspace title, when the harness supplies one.
- * @returns The active scope key.
  */
 export function pluginActiveScope(
 	base: BaseConfig,

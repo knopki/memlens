@@ -5,8 +5,6 @@
  * @scope The theme attribute of the document root and the system setting listener. NOT: the theme
  * choice rules, the storage, and the markup.
  * @invariants The attribute holds the resolved theme, light or dark.
- * @invariants A system change calls the theme step again without a page reload.
- * @dependencies READS: the system color scheme; WRITES: the attribute `data-theme`
  * @keywords theme, dark, light, system, matchmedia, attribute
  * #endregion moduleContract
  */
@@ -14,11 +12,7 @@
 import type { Choice } from "../types.js";
 
 // #region FUNC_applyTheme
-/**
- * @purpose Put one theme choice on the page and resolve the system setting.
- * @invariants The attribute holds the resolved theme, so the stylesheet needs two palettes only.
- * @param choice - The theme choice of the page.
- */
+/** @purpose Put one theme choice on the page and resolve the system setting. */
 export function applyTheme(choice: Choice): void {
 	const dark =
 		choice === "dark" ||
@@ -30,10 +24,7 @@ export function applyTheme(choice: Choice): void {
 // #endregion FUNC_applyTheme
 
 // #region FUNC_watchSystemTheme
-/**
- * @purpose Call one step for each change of the system color scheme.
- * @invariants The returned function removes the listener.
- */
+/** @purpose Call one step for each change of the system color scheme. */
 export function watchSystemTheme(onChange: () => void): () => void {
 	const media = window.matchMedia("(prefers-color-scheme: dark)");
 	media.addEventListener("change", onChange);

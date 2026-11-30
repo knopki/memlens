@@ -3,11 +3,13 @@
  * @modulecontract
  * @purpose Provide pure range and text helpers for store views.
  * @scope Search the sorted positions, fold positions, calculate ranges, and limit text.
+ * @keywords range, fold, position, limit, text
  * #endregion moduleContract
  */
+
 import type { Lines, Pos, Range } from "../types/tree.js";
 
-/** The greatest character count of one line of the view. */
+/** The character limit of one view line. */
 export const LINE_LIMIT = 640;
 
 const contains = (range: Range, pos: Pos) =>
@@ -16,8 +18,6 @@ const contains = (range: Range, pos: Pos) =>
 // #region FUNC_cutAtWord
 /**
  * @purpose Keep one text within a character limit and end it at a word boundary.
- * @invariants A text at or below the limit stays unchanged. A longer text cuts at its last space
- * before the limit, or at the limit when it holds no space.
  */
 export function cutAtWord(text: string, limit: number): string {
 	if (text.length <= limit) return text;
@@ -41,8 +41,7 @@ export function noteText(
 // #region FUNC_topRangeOf
 /**
  * @purpose Keep the root extent tied to all assigned positions, without a tree.
- * @invariants Positive total gives start 0 and level max(1, ceil(log2(total))). Zero total gives null.
- * Total includes hidden and deleted positions. The root has no fixed depth limit.
+ * @invariants The total includes hidden and deleted positions. The root has no fixed depth limit.
  */
 export function topRangeOf(total: Pos): Range | null {
 	return total > 0
@@ -54,8 +53,8 @@ export function topRangeOf(total: Pos): Range | null {
 // #region FUNC_alignedRangeOf
 /**
  * @purpose Give the node range that one slot span selects, or null when the span matches no node geometry.
- * @invariants The level is max(1, ceil(log2(span))). A span of `2^level` slots that starts at a multiple
- * of its width gives one aligned range. Each other span gives null.
+ * @invariants A span of `2^level` slots that starts at a multiple of its width gives one aligned range.
+ * Each other span gives null.
  */
 export function alignedRangeOf(start: Pos, end: Pos): Range | null {
 	const span = end - start + 1;
@@ -85,7 +84,7 @@ type MergePick = {
 /**
  * @purpose Select the next pair without a full frontier scan after each merge.
  * @invariants The heap orders pairs by neighbour cost, then the existing candidate priority.
- * A block owns its current pick. A replaced pick stays in the heap until the next pop discards it.
+ * A block owns its current pick. A new pick replaces the old pick of that block.
  */
 class MergeQueue {
 	private readonly heap: MergePick[] = [];
@@ -139,7 +138,7 @@ class MergeQueue {
 // #endregion CLASS_MergeQueue
 
 // #region FUNC_lowerBound
-/** @purpose Give the index of the first live position at or above one slot, so a caller finds a range edge. */
+/** @purpose Give the index of the first live position at or above one slot. */
 export function lowerBound(positions: readonly Pos[], pos: Pos): number {
 	let start = 0;
 	let end = positions.length;
@@ -156,7 +155,7 @@ export function lowerBound(positions: readonly Pos[], pos: Pos): number {
 /**
  * @purpose Tile empty gaps without allocating every assigned position.
  * @invariants Blocks tile [0, total) in position order with no gap or overlap.
- * Every block start is a multiple of 2^level. Each live position gives a leaf. Empty gaps need no dense prefix.
+ * Every block start is a multiple of 2^level.
  */
 function sparseBlocks(positions: readonly Pos[], total: Pos): Range[] {
 	const blocks: Range[] = [];
@@ -184,7 +183,6 @@ function sparseBlocks(positions: readonly Pos[], total: Pos): Range[] {
  * @purpose Refresh one sibling pair after a merge changes a block or an outer neighbour.
  * @invariants A pair has adjacent blocks of equal level and a start divisible by the parent width.
  * No pair covers the greatest live position. Node readiness does not restrict a merge.
- * The cost is the sum of max(0, parentLevel - 1 - neighbourLevel) over existing outer neighbours.
  */
 function queueMerge(
 	queue: MergeQueue,
@@ -220,12 +218,9 @@ function queueMerge(
 // #region FUNC_foldPositions
 /**
  * @purpose Fold selected pairs until the rendered count fits, then evict excess oldest lines.
- * @scope A pure frontier over one sorted list of live positions and the assigned extent.
- * @requires The supplied positions are sorted and distinct.
- * @invariants Merge one pair only while the live line count exceeds the supplied line budget. Stop as soon as it fits.
+ * @invariants Merge one pair only while the live line count exceeds the supplied line budget.
  * Empty blocks never render or count against the budget. No range appears beside its descendants.
- * When no pair remains, evict the oldest excess lines. Preserve at least the greatest live leaf, even at budget zero.
- * @returns The frontier ranges from the oldest to the newest.
+ * When no pair remains, evict the oldest excess lines. Preserve at least the greatest live leaf.
  */
 export function foldPositions(
 	positions: readonly Pos[],
@@ -276,9 +271,7 @@ export function foldPositions(
 // #region FUNC_joinBody
 /**
  * @purpose Join the two half texts of one range within the limit of a line.
- * @invariants A short pair joins whole. Above the limit, each half keeps a share of the room in
- * proportion to its own length, and a half below its share keeps its whole text.
- * A half at the limit stands for a longer text, so the other half keeps its whole text.
+ * @invariants A short pair joins whole.
  */
 export function joinBody(first: string, rest: string, limit: number): string {
 	if (!first) return rest.slice(0, limit);
@@ -301,8 +294,7 @@ export function joinBody(first: string, rest: string, limit: number): string {
 // #region FUNC_due
 /**
  * @purpose Rank a pair by its age relative to the assigned extent.
- * @invariants Due is (total - (start + 2^(level+1) - 1)) / 2^level, where level is the child level.
- * Total counts assigned positions, so an import that changes total also changes due.
+ * @invariants Total counts assigned positions, so an import that changes total also changes due.
  */
 export function due(total: Pos, range: Range): number {
 	return (

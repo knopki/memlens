@@ -126,7 +126,6 @@ export function rowLine(row: Record<string, unknown>): string {
  * @purpose Read and validate the complete file before the store sees one write.
  * @invariants The header names format 1. Each later line holds one note.
  * @invariants One file holds at most 200000 note lines and no duplicate id.
- * @returns The note rows in file order, and each version that the clock must receive.
  */
 export function parseTransfer(input: readonly string[]): ParsedFile {
 	const lines = [...input];

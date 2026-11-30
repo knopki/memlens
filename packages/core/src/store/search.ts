@@ -9,7 +9,6 @@
  *  - A hidden, deleted, or cleared row gives no hit.
  *  - Each filter cuts the rows before the limit.
  *  - No log holds the query text or a note text.
- * @dependencies USES API: node:sqlite
  * @keywords search, find, filter, fts5, match, prefix, exclusion, trigram, literal, scan, rank, hit
  * #endregion moduleContract
  */
@@ -113,7 +112,6 @@ function parseQuery(query: string): Query {
 /**
  * @purpose Keep a short CJK word searchable when the trigram index cannot match it.
  * @invariants The fallback needs a trigram tokenizer and a positive word under three characters.
- * @returns The shortest positive word, or null when the FTS path applies.
  */
 function literalWord(
 	tokenizer: string,
@@ -192,7 +190,6 @@ function dayBounds(day: string): { start: string; end: string } | null {
 // #region FUNC_filterSql
 /**
  * @purpose Give the filter tail of each query path, so each filter cuts the rows before the limit.
- * @invariants A null or empty list imposes no limit.
  * @invariants A day bound covers that whole day in the zone of the process. Another bound compares
  * the text prefix of the time.
  * @invariants A due row has a review time of now or earlier.
@@ -237,14 +234,10 @@ function filterSql(filter: FindFilter, now: IsoTime): SqlTail {
 // #region FUNC_search
 /**
  * @purpose Give the hits of one find, so the tools, the CLI, and the console share one answer.
- * @invariants Each filter cuts the rows before the limit. The order is by rank, then the newest ts,
- * then scope, then id.
+ * @invariants The order is by rank, then the newest ts, then scope, then id.
  * @invariants An empty query lists each matching live row in the ts order. An exclusion-only query
  * gives no hit.
  * @invariants A trigram index with a short positive word uses a bounded literal containment scan.
- * @invariants A negative limit gives no hit. The default limit is 10. Each answer holds at most
- * FIND_MAX_LIMIT hits.
- * @returns The hits, at most the limit.
  */
 export function search(
 	store: Store,
@@ -340,7 +333,6 @@ function searchFts(
 /**
  * @purpose Find a short word without the index, so a zh or ja query still gives an answer.
  * @invariants The test is literal containment of the text. No tokenizer and no exclusion word applies.
- * @invariants The scan is bounded by the limit and applies each filter in SQL.
  * @invariants The LIKE pattern escapes the percent, the underscore, and the backslash.
  */
 function literalScan(

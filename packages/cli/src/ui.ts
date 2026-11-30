@@ -1,6 +1,4 @@
 /**
- * Console host.
- *
  * #region moduleContract
  * @modulecontract
  * @purpose Give a human a local console without the harness.
@@ -11,9 +9,6 @@
  * @invariants Each request opens its selected profile and closes its store, including on failure.
  * @invariants At most four action requests run at the same time. The console must refuse the excess
  *   with status 429.
- * @usecases
- *  - Start: user => runs memlens ui => gets the console address
- * @dependencies USES API: @memlens/core
  * @keywords ui, console, loopback, http, route, asset, host
  * #endregion moduleContract
  */
@@ -81,8 +76,6 @@ const ACTION_LIMIT = 4;
 
 // #region FUNC_startUi
 /**
- * Start one standalone console.
- *
  * @purpose Give the command ui and the tests one console with one address and one close.
  * @invariants The port is a whole number from 0 to 65535. The server binds to 127.0.0.1 only.
  */
@@ -122,12 +115,7 @@ export async function startUi(options: HostOptions) {
 // #endregion FUNC_startUi
 
 // #region FUNC_uiCommand
-/**
- * Start the console from the CLI.
- *
- * @purpose Apply the command flags to one host, so a user starts the console with one line.
- * @invariants The port comes from --port and must be from 1 to 65535.
- */
+/** @purpose Apply the command flags to one host, so a user starts the console with one line. */
 export async function uiCommand(
 	input: { port: number; allowDelete?: boolean; store?: string },
 	io: CommandIo,
@@ -150,10 +138,7 @@ export async function uiCommand(
 
 // #region FUNC_route
 /**
- * Answer one request of the console.
- *
  * @purpose Send each request to one read route or the action route, so the host has one entry.
- * @invariants A foreign host or origin gives NotAllowed. A write needs the method POST.
  * @invariants A write above the action limit gives 429, and the host reads none of its body.
  */
 async function route(
@@ -218,7 +203,7 @@ async function route(
 // #endregion FUNC_route
 
 // #region FUNC_serveAsset
-/** @return True when the request names one static asset and the answer holds it. */
+/** @purpose Answer one static asset route, so the request goes no further when the file exists. */
 async function serveAsset(
 	url: URL,
 	request: IncomingMessage,
