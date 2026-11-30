@@ -14,13 +14,13 @@
  * #endregion moduleContract
  */
 
-import type { DatabaseSync, StatementSync } from "node:sqlite";
+import type { DatabaseSync, SQLInputValue, StatementSync } from "node:sqlite";
 import { debuglog } from "node:util";
 import { validateScopeKey } from "../domain/scope.js";
 import { MemlensError } from "../types/errors.js";
 import type { ScopeKey } from "../types/primitives.js";
 import { deleteCovering, deleteRange } from "./nodes.js";
-import { noteFromRow } from "./rows.js";
+import { NOTE_COLUMN_LIST, type NoteColumn, noteFromRow } from "./rows.js";
 import { ScopeSlots, type SlotShift } from "./slot-model.js";
 import type { Store } from "./store.js";
 import {
@@ -40,6 +40,51 @@ import {
 } from "./transfer-merge.js";
 
 const debug = debuglog("memlens:transfer");
+
+/** The SQL value rule of one note column. */
+type Cell = (row: Row, pos: number) => SQLInputValue;
+
+/**
+ * The SQL value of each note column.
+ * A column that joins the note list without a rule here fails the build.
+ */
+const CELL_OF: Record<NoteColumn, Cell> = {
+	id: (row) => row.id,
+	scope: (row) => row.scope,
+	pos: (_row, pos) => pos,
+	state: (row) => row.state,
+	cleared: (row) => (row.cleared ? 1 : 0),
+	kind: (row) => row.kind,
+	body: (row) => row.body,
+	longform: (row) => row.longform,
+	refs: (row) => JSON.stringify(row.refs),
+	superseded_by: (row) => row.superseded_by,
+	ts: (row) => row.ts,
+	created_at: (row) => row.created_at,
+	modified_at: (row) => row.modified_at,
+	review_at: (row) => row.review_at,
+	reviewed_at: (row) => row.reviewed_at,
+	session: (row) => row.session,
+	turn: (row) => row.turn,
+	preset: (row) => row.preset,
+	v: (row) => row.v,
+	v_content: (row) => row.v_content,
+	v_review: (row) => row.v_review,
+};
+
+/** The columns of the update statement: each column except the id key. */
+const SET_COLUMNS: readonly NoteColumn[] = NOTE_COLUMN_LIST.filter(
+	(column) => column !== "id",
+);
+
+/** Give the bind values of one note row, in the order of one column list. */
+function cellsOf(
+	row: Row,
+	pos: number,
+	columns: readonly NoteColumn[],
+): SQLInputValue[] {
+	return columns.map((column) => CELL_OF[column](row, pos));
+}
 
 /** The options of one import. */
 export interface ImportOptions {
@@ -433,29 +478,7 @@ function applyPlan(db: DatabaseSync, sql: Statements, plan: Plan): void {
 		const { local, merged } = merge;
 		if (local.state === "live" && !local.cleared)
 			sql.ftsDelete.run(local.n, local.body, local.longform ?? "");
-		sql.update.run(
-			merged.scope,
-			merged.state,
-			merged.cleared ? 1 : 0,
-			merged.kind,
-			merged.body,
-			merged.longform,
-			JSON.stringify(merged.refs),
-			merged.superseded_by,
-			merged.ts,
-			merged.created_at,
-			merged.modified_at,
-			merged.review_at,
-			merged.reviewed_at,
-			merged.session,
-			merged.turn,
-			merged.preset,
-			merged.v,
-			merged.v_content,
-			merged.v_review,
-			merge.pos,
-			merged.id,
-		);
+		sql.update.run(...cellsOf(merged, merge.pos, SET_COLUMNS), merged.id);
 		if (merged.state === "live" && !merged.cleared)
 			sql.ftsInsert.run(local.n, merged.body, merged.longform);
 		deleteCovering(db, merged.scope, merge.pos);
@@ -468,29 +491,7 @@ function applyPlan(db: DatabaseSync, sql: Statements, plan: Plan): void {
 	}
 	for (const insert of plan.inserts) {
 		const row = insert.row;
-		sql.insert.run(
-			row.id,
-			row.scope,
-			insert.pos,
-			row.state,
-			row.cleared ? 1 : 0,
-			row.kind,
-			row.body,
-			row.longform,
-			JSON.stringify(row.refs),
-			row.superseded_by,
-			row.ts,
-			row.created_at,
-			row.modified_at,
-			row.review_at,
-			row.reviewed_at,
-			row.session,
-			row.turn,
-			row.preset,
-			row.v,
-			row.v_content,
-			row.v_review,
-		);
+		sql.insert.run(...cellsOf(row, insert.pos, NOTE_COLUMN_LIST));
 		const n = Number(sql.rowid.get(row.id)?.n ?? 0);
 		if (row.state === "live" && !row.cleared)
 			sql.ftsInsert.run(n, row.body, row.longform);
@@ -533,17 +534,17 @@ function countChannels(
 /**
  * @purpose Prepare each statement of one import publish one time.
  * @invariants The index delete command carries the old body and longform of the row.
+ * @invariants The insert and the update name the columns of the note list, so a new column of the
+ *  table needs no edit here.
  */
 function statementsOf(db: DatabaseSync): Statements {
 	return {
 		select: db.prepare("SELECT * FROM notes WHERE id = ?"),
 		insert: db.prepare(
-			`INSERT INTO notes (id, scope, pos, state, cleared, kind, body, longform, refs, superseded_by, ts, created_at, modified_at, review_at, reviewed_at, session, turn, preset, v, v_content, v_review)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO notes (${NOTE_COLUMN_LIST.join(", ")}) VALUES (${NOTE_COLUMN_LIST.map(() => "?").join(", ")})`,
 		),
 		update: db.prepare(
-			`UPDATE notes SET scope = ?, state = ?, cleared = ?, kind = ?, body = ?, longform = ?, refs = ?, superseded_by = ?, ts = ?, created_at = ?, modified_at = ?, review_at = ?, reviewed_at = ?, session = ?, turn = ?, preset = ?, v = ?, v_content = ?, v_review = ?, pos = ?
-			WHERE id = ?`,
+			`UPDATE notes SET ${SET_COLUMNS.map((column) => `${column} = ?`).join(", ")} WHERE id = ?`,
 		),
 		rowid: db.prepare("SELECT n FROM notes WHERE id = ?"),
 		movePos: db.prepare("UPDATE notes SET pos = ? WHERE id = ?"),
