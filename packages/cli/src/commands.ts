@@ -60,10 +60,7 @@ export interface CommandAnswer {
  */
 export function command(signature: string, description: string): Command {
 	const [, name = "", args = ""] = /^(\S+) *(.*)/.exec(signature) ?? [];
-	const cmd = new Command(name)
-		.description(description)
-		.allowExcessArguments(false)
-		.exitOverride();
+	const cmd = new Command(name).description(description).exitOverride();
 	return args === "" ? cmd : cmd.arguments(args);
 }
 // #endregion FUNC_command

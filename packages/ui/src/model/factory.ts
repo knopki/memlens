@@ -5,13 +5,10 @@
  * @scope The console factory and the facts that it takes. NOT: the transport, the address rules,
  *   and the markup.
  * @invariants A host that gives no first state gets the first state of the package.
- * @invariants A host that gives no text function gets the message table of the current language, so
- *   a language change reaches each later message.
  * @keywords console, factory, api, store, controller, text, first state
  * #endregion moduleContract
  */
 
-import { fill, messages } from "../i18n.js";
 import type { Route } from "../route.js";
 import type { Step } from "../types.js";
 import type {
@@ -37,9 +34,7 @@ export interface ConsoleFacts {
 
 	/** The state of the first visit. The default is the first state of the package. */
 	readonly initial?: ConsoleState;
-
-	/** The text function of the host. The default reads the current language. */
-	readonly t?: Translate;
+	readonly t: Translate;
 	readonly readRoute: () => Route;
 	readonly writeRoute: (route: Route, step: Step) => void;
 }
@@ -52,10 +47,7 @@ export interface ConsoleFacts {
  */
 export function createConsole(facts: ConsoleFacts): ConsoleApi {
 	const store = createConsoleStore(facts.initial ?? INITIAL_STATE);
-	const t: Translate =
-		facts.t ??
-		((key, values = {}) =>
-			fill(messages(store.getSnapshot().lang)[key], values));
+	const t: Translate = facts.t;
 	const call = createConsoleController({
 		port: facts.port,
 		storage: facts.storage,

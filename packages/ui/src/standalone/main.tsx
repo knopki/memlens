@@ -12,6 +12,7 @@
  */
 
 import { createRoot } from "react-dom/client";
+import { fill, messages } from "../i18n.js";
 import type { Translate } from "../model/console.js";
 import {
 	LANG_KEY,
@@ -34,19 +35,19 @@ const lang = languageOf(storage.read(LANG_KEY, navigator.language));
 
 const theme = themeOf(storage.read(THEME_KEY, "system"));
 
-// The HTTP port states a broken answer in the language of the current state. The forwarder takes
-// the text function of the built console, so the factory owns the store.
-let text: Translate = () => "";
+// The text function reads the language of the current state, so a language change reaches each
+// later message of the port.
+const t: Translate = (key, values = {}) =>
+	fill(messages(api.state.lang)[key], values);
 
 const api = createConsole({
-	port: createHttpPort("/api", (key, values) => text(key, values)),
+	port: createHttpPort("/api", t),
 	initial: { ...INITIAL_STATE, lang, theme },
+	t,
 	readRoute: () => readRoute(location.search),
 	storage,
 	writeRoute: writeAddress,
 });
-
-text = api.t;
 
 applyTheme(theme);
 

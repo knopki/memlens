@@ -53,6 +53,7 @@ describe("library isolation", () => {
 			"../domain/address-form.js",
 			"../domain/address.js",
 			"../domain/date-span.js",
+			"../domain/day.js",
 			"../domain/note-body.js",
 			"../domain/scope.js",
 			"../domain/time.js",

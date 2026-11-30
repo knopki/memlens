@@ -244,11 +244,11 @@ function applyNote(
 	fields: Fields,
 ): ConsoleActionAnswer {
 	const kind = noteKind(text(fields, "kind") || "note");
-	const supersedes = listField(fields, "supersedes").map(
+	const supersedes = listField(fields, "supersedes", ",").map(
 		(target) => targetRecord(host, scope, target).id,
 	);
 	const refs =
-		fields.refs === undefined ? undefined : lineField(fields, "refs");
+		fields.refs === undefined ? undefined : listField(fields, "refs", "\n");
 	const reviewAt = isoField(fields, "review_at");
 	const saved = note(host.store, {
 		scope,
@@ -436,10 +436,10 @@ function amendRecord(host: ConsoleHost, record: Note, fields: Fields): void {
 	const kind = text(fields, "kind");
 	const ts = isoField(fields, "ts");
 	const refs =
-		fields.refs === undefined ? undefined : lineField(fields, "refs");
+		fields.refs === undefined ? undefined : listField(fields, "refs", "\n");
 	const reviewAt = isoField(fields, "review_at");
 	const destScope = allowedScope(host, destination);
-	const targets = listField(fields, "supersedes").map(
+	const targets = listField(fields, "supersedes", ",").map(
 		(target) => targetRecord(host, destScope, target).id,
 	);
 	host.store.publish((tx) => {
@@ -501,21 +501,14 @@ export async function consoleViewAnswer(
 }
 // #endregion FUNC_consoleViewAnswer
 
-// #region FUNC_lineField
-/** @purpose Give each value of one line-separated list field, so a value can hold a comma. */
-function lineField(fields: Fields, key: string): string[] {
-	return text(fields, key)
-		.split("\n")
-		.map((value) => value.trim())
-		.filter(Boolean);
-}
-// #endregion FUNC_lineField
-
 // #region FUNC_listField
-/** @purpose Give each value of one comma-separated list field, so a route reads one list in one way. */
-function listField(fields: Fields, key: string): string[] {
+/**
+ * @purpose Give each value of one list field, so a route reads one list in one way.
+ * @invariants A value can hold the other separator.
+ */
+function listField(fields: Fields, key: string, separator: string): string[] {
 	return text(fields, key)
-		.split(",")
+		.split(separator)
 		.map((value) => value.trim())
 		.filter(Boolean);
 }
@@ -556,7 +549,7 @@ export function consoleSearch(
 		10,
 		"The limit must be a whole number from 0.",
 	);
-	const named = listField(fields, "scopes");
+	const named = listField(fields, "scopes", ",");
 	if (named.length === 0 && host.scopes.length === 0) {
 		debug("Search refused", { event: "search", hits: 0, scopes: 0 });
 		return [];
@@ -569,7 +562,7 @@ export function consoleSearch(
 				named.length === 0
 					? host.scopes
 					: named.map((item) => allowedScope(host, item)),
-			kinds: listField(fields, "kinds").map(noteKind),
+			kinds: listField(fields, "kinds", ",").map(noteKind),
 			since: text(fields, "since"),
 			until: text(fields, "until"),
 			due: text(fields, "due") === "1",
