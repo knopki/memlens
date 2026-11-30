@@ -1,6 +1,4 @@
 /**
- * Compaction command.
- *
  * #region moduleContract
  * @modulecontract
  * @purpose Start the tree build from the terminal and write one answer file, so the memory
@@ -9,10 +7,6 @@
  *  - The command compact, the flags, the answer file, and the output text.
  *  - NOT: the copy and join publication, the answer parse, and the answer apply. The core owns
  *    them, and the console hosts share them.
- * @usecases
- *  - Job: user => runs compact => gets the merge inputs of the dirty ranges
- *  - Answer: user => gives one answer file => gets the built nodes
- * @dependencies USES API: @memlens/core; WRITES: the store directory
  * @keywords compact, tree, merge, join, answer, node, cli
  * #endregion moduleContract
  */
@@ -81,8 +75,6 @@ function compactScope(input: CompactInput, io: CommandIo): ScopeKey {
 
 // #region FUNC_compactCommand
 /**
- * Give the next compaction job of one scope, or apply one answer file.
- *
  * @purpose Start the tree build from the terminal, so the memory compacts without a model call.
  * @invariants The flag --answer applies one answer file. With no --answer, the command publishes
  *   each copy input and prints the job of the merge inputs.
@@ -109,8 +101,6 @@ export async function compactCommand(
 
 // #region FUNC_compactJob
 /**
- * Print the job of the merge inputs.
- *
  * @purpose Give a human or an agent the exact merge tasks of the dirty ranges, so the answers
  *   need no model.
  * @invariants The command publishes no copy with --dry-run. The job lists at most --max merge
@@ -153,8 +143,6 @@ async function compactJob(
 
 // #region FUNC_compactAnswer
 /**
- * Apply one answer file as node rows.
- *
  * @purpose Write the answers of a job into the store, so the tree holds the built nodes.
  * @invariants Each answer names one aligned range with "#a-b: text". A rejected answer counts and
  *   stays for the next job.

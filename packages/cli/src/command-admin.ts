@@ -1,13 +1,10 @@
 /**
- * Administrative commands.
- *
  * #region moduleContract
  * @modulecontract
  * @purpose Report and repair the state of one store, so a user trusts the memory or recovers it.
  * @scope
  *  - The commands status, check, repair, and journal.
  *  - NOT: the repair rules of the store and the exit code mapping.
- * @dependencies USES API: @memlens/core, commander; READS: the store directory
  * @keywords status, check, repair, journal, admin, cli
  * #endregion moduleContract
  */
@@ -77,8 +74,6 @@ function liveTotal(counts: ReadonlyMap<string, number>): number {
 
 // #region FUNC_statusCommand
 /**
- * Summarize the store.
- *
  * @purpose Give the path, the revision, and the record counts, so a user checks one store at a
  *   glance.
  */
@@ -108,8 +103,6 @@ export async function statusCommand(
 
 // #region FUNC_checkCommand
 /**
- * Test the store against its derived state.
- *
  * @purpose Report each mismatch between the state and the rows, so a user trusts the store or
  *   runs repair.
  * @invariants A store with a finding answers with the exit code 1.
@@ -148,8 +141,6 @@ export async function checkCommand(
 
 // #region FUNC_repairCommand
 /**
- * Apply the planned repairs of one store.
- *
  * @purpose Drop the invalid and the empty node rows, rebuild the index on a drift, and prune the
  *   journal, so a user recovers a store whose caches do not match its rows.
  * @invariants The command changes no note row, writes no summary, and calls no model. The flag
@@ -169,11 +160,7 @@ export async function repairCommand(
 // #endregion FUNC_repairCommand
 
 // #region FUNC_journalCommand
-/**
- * Print the journal of the store.
- *
- * @purpose Show the newest journal events, so a user audits each change of the memory.
- */
+/** @purpose Show the newest journal events, so a user audits each change of the memory. */
 export async function journalCommand(
 	input: { limit: number; scope?: string; json?: boolean; store?: string },
 	io: CommandIo,
@@ -195,7 +182,7 @@ export async function journalCommand(
 }
 // #endregion FUNC_journalCommand
 
-/** Render one journal row as one line: the time, the operation, the target, the scope, the reason. */
+/** The time, the operation, the target, the scope, and the reason of one row, in one line. */
 function renderJournalRow(row: JournalRow): string {
 	return [
 		row.at,

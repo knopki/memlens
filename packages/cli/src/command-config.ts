@@ -1,6 +1,4 @@
 /**
- * Configuration command.
- *
  * #region moduleContract
  * @modulecontract
  * @purpose Show the resolved configuration of this machine, so a user sees each value that the
@@ -11,7 +9,6 @@
  * @invariants The command opens no store.
  * @invariants The answer holds every key of the resolved configuration, and a dotted path names no
  *   single key.
- * @dependencies USES API: @memlens/core, smol-toml, commander; READS: config.toml
  * @keywords config, toml, show, resolved, cli
  * #endregion moduleContract
  */
@@ -55,14 +52,8 @@ export function commands(run: Run): Command[] {
 
 // #region FUNC_configCommand
 /**
- * Show the resolved configuration.
- *
- * @purpose Print each value that the commands use, so a user reads the result of the layers without
- *   the merge order in mind.
- * @invariants A missing base file gives the built-in defaults, so the command always prints a
- *   complete configuration. The flag --profile selects the profile, and the default profile applies
- *   without the flag.
- * @returns The configuration as TOML, or as JSON with the flag --json.
+ * @purpose Print the resolved configuration, so a user reads the result of the layers without the
+ *   merge order in mind.
  */
 export function configCommand(
 	input: { profile?: string; json?: boolean },

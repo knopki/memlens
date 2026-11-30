@@ -1,6 +1,4 @@
 /**
- * Console read routes.
- *
  * #region moduleContract
  * @modulecontract
  * @purpose Answer each console read over HTTP through the shared backend, so the browser shows one
@@ -8,9 +6,6 @@
  * @scope
  *  - The routes view, search, open, and catalog, and the host facts of the view answer.
  *  - NOT: the action route, the transport, and the read rules.
- * @usecases
- *  - View: client => asks for one scope => gets the console model
- * @dependencies USES API: @memlens/core
  * @keywords ui, view, search, open, catalog, read
  * #endregion moduleContract
  */

@@ -1,6 +1,4 @@
 /**
- * Read commands.
- *
  * #region moduleContract
  * @modulecontract
  * @purpose Show notes, scopes, and the memory slice from the terminal, so a user reads the memory
@@ -10,7 +8,6 @@
  *  - NOT: the store rules, the argument parse, and the exit code mapping.
  *  - The reads gate no scope by the profile. The write commands refuse a scope that the profile
  *    does not list.
- * @dependencies USES API: @memlens/core, commander; READS: the store directory
  * @keywords find, open, scopes, scope, slice, read, cli
  * #endregion moduleContract
  */
@@ -116,8 +113,6 @@ export function commands(run: Run): Command[] {
 
 // #region FUNC_findCommand
 /**
- * Find the records with matching words, or the newest records.
- *
  * @purpose Answer a search from the terminal, so a user finds a note without the slice.
  * @invariants The filters --scope, --kind, --since, --until, --due, and --limit cut the rows before
  *   the limit.
@@ -164,8 +159,6 @@ function renderHit(hit: IndexHit): string {
 
 // #region FUNC_openCommand
 /**
- * Open one record or one range.
- *
  * @purpose Show one note with its document, or the children of one range, so a user reads the
  *   content behind one line.
  * @invariants The flag --no-longform omits the document text. The default mode gives the whole
@@ -260,8 +253,6 @@ function openRangeAddress(
 
 // #region FUNC_scopesCommand
 /**
- * List the visible scopes.
- *
  * @purpose Show each visible scope with its live count and its last write, so a user sees the
  *   shape of the memory.
  */
@@ -283,8 +274,6 @@ export async function scopesCommand(
 
 // #region FUNC_scopeCommand
 /**
- * Give the active scope of the directory.
- *
  * @purpose Show the inputs, the verdict of each rule, and the key, so a user sees why a session
  *   writes where it writes.
  * @invariants The answer holds the inputs of the subject, one line for each rule, then the key and
@@ -352,8 +341,6 @@ function describeRule(rule: unknown): string {
 
 // #region FUNC_sliceCommand
 /**
- * Render the memory slice.
- *
  * @purpose Give the context text of one profile and one active scope, so a user sees what a
  *   session reads.
  * @invariants The profile comes from --profile or defaultProfile. A profile that the base file

@@ -1,6 +1,4 @@
 /**
- * CLI runtime: configuration load and store access.
- *
  * #region moduleContract
  * @modulecontract
  * @purpose Give each CLI command one opened store and one resolved configuration, so no command
@@ -17,10 +15,6 @@
  *    the directory name, and the fallback key of `scope_default.default`.
  *  - The rules read the canonical remote, and the automatic list reads the Git form.
  *  - The Git remote is origin when it exists, and the first remote otherwise.
- * @usecases
- *  - Open: command => gives --store and a profile name => gets one runtime and closes it
- *  - Scope: command => gives one directory => gets the key, its rule, and the verdict of each rule
- * @dependencies USES API: @memlens/core; READS: config.toml, the store directory
  * @keywords runtime, config, store, open, profiles, visible, cli
  * #endregion moduleContract
  */
@@ -89,8 +83,6 @@ export function readCliFile(path: string): string | null {
 
 // #region FUNC_openRuntime
 /**
- * Resolve the configuration and open the store of the CLI.
- *
  * @purpose Give one command one consistent runtime, so each command sees the same store rules.
  * @invariants A profile that the base file does not name uses the default profile values that
  *   `resolveConfig` gives, so no config state fails the open.
@@ -147,13 +139,7 @@ export function profileLists(runtime: Runtime, scope: ScopeKey): boolean {
 // #endregion FUNC_profileLists
 
 // #region FUNC_cliScopeResult
-/**
- * @purpose Resolve the scope of a directory from the rules and the automatic list.
- * @invariants A matching rule takes precedence over the automatic list.
- * @invariants The rules read the canonical remote, and the automatic list reads the Git form.
- * @invariants A Git worktree uses the name of the main repository.
- * @invariants The remote is origin when it exists, and the first remote otherwise.
- */
+/** @purpose Resolve the scope of a directory from the rules and the automatic list. */
 export function cliScopeResult(
 	base: BaseConfig,
 	cwd: string,
