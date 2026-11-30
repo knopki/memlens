@@ -493,6 +493,9 @@
 	field-sizing: content;
 	resize: vertical;
 }
+.ml-console .field textarea.refs {
+	min-height: 0;
+}
 .ml-console .field input:disabled,
 .ml-console .field select:disabled {
 	opacity: 0.6;

@@ -454,6 +454,7 @@ describe("note dialog", () => {
 		expect(markup).toContain('<option value="note" selected="">note</option>');
 		expect(markup).toContain('class="hint">A new scope starts with this note.');
 		expect(markup).toContain('class="dlg-note"');
+		expect(markup).toContain('<textarea class="refs" id="note-refs" rows="1"');
 		expect(markup).toContain(">Cancel</button>");
 		expect(markup).toContain(">Create record</button>");
 	});
@@ -476,24 +477,27 @@ describe("note dialog", () => {
 		);
 	});
 
-	it("shows the links of the record as text and takes added addresses only", () => {
+	it("shows existing supersede targets in one field with the record label", () => {
 		const markup = renderToStaticMarkup(
 			<NoteDialog
 				api={apiOf(
 					stateOf({
 						dialog: {
 							...AMEND_NOTE,
+							supersedes: "project:alpha#1, project:alpha#2",
 							links: ["project:alpha#1", "project:alpha#2"],
 						},
 					}),
 				)}
 			/>,
 		);
-		expect(markup).toContain('<span class="tag">project:alpha#1</span>');
-		expect(markup).toContain('<span class="tag">project:alpha#2</span>');
-		expect(markup).toContain("Record links");
-		expect(markup).toContain("Add addresses");
-		expect(markup).toContain('class="links"');
+		expect(markup).toMatch(
+			/id="note-supersedes"[^>]*value="project:alpha#1, project:alpha#2"/,
+		);
+		expect(markup).toContain(`<label>${messages("en").supersedes}<input`);
+		expect(markup).not.toContain("Record links");
+		expect(markup).not.toContain("Add addresses");
+		expect(markup).not.toContain('class="links"');
 	});
 
 	it("blocks the save action while an action runs", () => {

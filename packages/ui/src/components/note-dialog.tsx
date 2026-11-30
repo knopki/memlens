@@ -7,8 +7,7 @@
  * @invariants The form holds the drafts only. The open dialog, the status text, and the save come
  * from the API.
  * @invariants The body field shows a body of the declared size without a scroll, and it grows with
- * the text. The amendment form shows the supersede links of the record as text, and its field
- * takes the added addresses only.
+ * the text. The supersedes field starts with the links of the record. A save adds only new links.
  * @keywords dialog, note, create, amend, supersede, scope, kind, characters, react
  * #endregion moduleContract
  */
@@ -156,24 +155,16 @@ function NoteForm({ api, dialog }: NoteFormProps): JSX.Element {
 			<Field label={t("refs")}>
 				<TextArea
 					id="note-refs"
+					className="refs"
+					rows={1}
 					value={draft.refs ?? ""}
 					onChange={(refs) => patch({ refs })}
 					spellCheck={false}
 				/>
 			</Field>
-			{amend && dialog.links.length ? (
-				<Field label={t("supersedesLinks")}>
-					<div className="links">
-						{dialog.links.map((link) => (
-							<span key={link} className="tag">
-								{link}
-							</span>
-						))}
-					</div>
-				</Field>
-			) : null}
-			<Field label={amend ? t("addSupersedes") : t("supersedesField")}>
+			<Field label={t("supersedes")}>
 				<TextInput
+					id="note-supersedes"
 					value={draft.supersedes}
 					onChange={(supersedes) => patch({ supersedes })}
 					spellCheck={false}

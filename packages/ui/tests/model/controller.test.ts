@@ -438,7 +438,14 @@ describe("console controller dialog", () => {
 		},
 	);
 
-	it("shows the supersede links of the record and adds no removal", async () => {
+	it.each([
+		["project:alpha#1, project:alpha#2", ""],
+		["", ""],
+		[
+			"  project:alpha#2 , project:alpha#4, , project:alpha#5  ",
+			"project:alpha#4, project:alpha#5",
+		],
+	])("sends only new supersede targets from %s", async (supersedes, added) => {
 		const h = harness({
 			open: async () =>
 				entryOf("project:alpha", 3, {
@@ -448,7 +455,7 @@ describe("console controller dialog", () => {
 		await h.call.editNote("project:alpha#3", false);
 		expect(h.state().dialog).toMatchObject({
 			mode: "amend",
-			supersedes: "",
+			supersedes: "project:alpha#1, project:alpha#2",
 			links: ["project:alpha#1", "project:alpha#2"],
 		});
 		await h.call.saveDialog({
@@ -456,10 +463,10 @@ describe("console controller dialog", () => {
 			longform: "",
 			scope: "project:alpha",
 			kind: "fact",
-			supersedes: "",
+			supersedes,
 		});
 		expect(callsOf(h, "action")[0]?.fields).toMatchObject({
-			supersedes: "",
+			supersedes: added,
 		});
 	});
 
