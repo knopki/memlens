@@ -12,6 +12,7 @@ import {
 	directionsData,
 	loadRangeView,
 	renderAddress,
+	renderRange,
 	type ScopeKey,
 	sliceOf,
 	textOfLine,
@@ -50,11 +51,7 @@ function sliceAnswer(
 		};
 	const text = line.kind === "summary" ? line.summary : line.text;
 	return {
-		addr: renderAddress(
-			scope,
-			line.range.start,
-			line.range.start + 2 ** line.range.level - 1,
-		),
+		addr: renderRange(scope, line.range),
 		ts_from: line.from,
 		ts_to: line.to,
 		text,

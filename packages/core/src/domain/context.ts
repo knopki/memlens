@@ -21,6 +21,7 @@ import type { IsoTime, ScopeKey } from "../types/primitives.js";
 import type { Lines, SliceLine } from "../types/tree.js";
 import { dateSpan } from "./date-span.js";
 import { dayOf } from "./day.js";
+import { address } from "./tree.js";
 
 const debug = debuglog("memlens:context");
 
@@ -108,7 +109,7 @@ export function hereLines(
 function lineText(line: SliceLine): string {
 	if (line.kind === "record")
 		return `#${line.pos} ${dayOf(line.from)} ${line.body}`;
-	const head = `#${line.range.start}-${line.range.start + 2 ** line.range.level - 1} ${dateSpan(line.from, line.to)}`;
+	const head = `${address(line.range)} ${dateSpan(line.from, line.to)}`;
 	const text = line.kind === "summary" ? line.summary : line.text;
 	return text ? `${head} ${text}` : head;
 }

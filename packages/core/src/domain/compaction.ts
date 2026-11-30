@@ -33,7 +33,6 @@ import type { ScopeKey } from "../types/primitives.js";
 import type { BuildInput } from "../types/tree.js";
 import { DEFAULT_COMPACTION_BATCH } from "./config-types.js";
 import {
-	address,
 	answerLine,
 	batchTask,
 	copyBuild,
@@ -46,6 +45,7 @@ import {
 	parseAnswerLine,
 	parseBatchAnswer,
 } from "./merge-line.js";
+import { address } from "./tree.js";
 
 const debug = debuglog("memlens:compaction");
 

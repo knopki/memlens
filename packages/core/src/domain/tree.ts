@@ -2,8 +2,9 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Provide pure range and text helpers for store views.
- * @scope Search the sorted positions, fold positions, calculate ranges, and limit text.
- * @keywords range, fold, position, limit, text
+ * @scope Search the sorted positions, fold positions, calculate ranges, render the address of a
+ *   range, and limit text.
+ * @keywords range, fold, position, address, limit, text
  * #endregion moduleContract
  */
 
@@ -63,6 +64,15 @@ export function alignedRangeOf(start: Pos, end: Pos): Range | null {
 	return span === width && start % width === 0 ? { start, level } : null;
 }
 // #endregion FUNC_alignedRangeOf
+
+// #region FUNC_address
+/**
+ * @purpose Give the local address text of one range as "#<start>-<end>", so the renders and the
+ *   answer keys share one form.
+ */
+export const address = (range: Range): string =>
+	`#${range.start}-${range.start + 2 ** range.level - 1}`;
+// #endregion FUNC_address
 
 type FoldBlock = {
 	range: Range;

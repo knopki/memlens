@@ -26,7 +26,7 @@ export {
 	withActiveScope,
 } from "./domain/active-scope.js";
 export { parseAddress } from "./domain/address.js";
-export { renderAddress } from "./domain/address-form.js";
+export { renderAddress, renderRange } from "./domain/address-form.js";
 export {
 	type Answer,
 	type AnswerReject,

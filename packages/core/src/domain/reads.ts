@@ -25,7 +25,7 @@ import {
 } from "../store/view.js";
 import type { IsoTime, NoteKind, ScopeKey } from "../types/primitives.js";
 import type { Range } from "../types/tree.js";
-import { renderAddress } from "./address-form.js";
+import { renderAddress, renderRange } from "./address-form.js";
 import { dayOf } from "./day.js";
 import { alignedRangeOf, cutAtWord, LINE_LIMIT, noteText } from "./tree.js";
 
@@ -240,7 +240,7 @@ function nodeLine(
 			textOfRange(view, half),
 		);
 	return {
-		addr: renderAddress(scope, node.start, node.start + 2 ** node.level - 1),
+		addr: renderRange(scope, node),
 		ts_from: node.ts_from,
 		ts_to: node.ts_to,
 		text: node.summary,
@@ -330,9 +330,7 @@ function line(
 	text = "",
 ): OpenLine {
 	return {
-		addr: half
-			? renderAddress(scope, half.start, half.start + 2 ** half.level - 1)
-			: renderAddress(scope, pos, null),
+		addr: half ? renderRange(scope, half) : renderAddress(scope, pos, null),
 		ts_from: dates.from,
 		ts_to: dates.to,
 		text,
