@@ -556,9 +556,8 @@ export function createConsoleController(
 	 * @purpose Build the record dialog of one record, or of a new note.
 	 * @invariants An amendment keeps the record. A supersede writes a new record with a link.
 	 * @invariants The kind is the note kind of the open entry.
-	 * @invariants The amendment form shows the supersede links of the record and starts the field
-	 * empty.
-	 *   A save adds the links of the field that the record lacks. It removes no link.
+	 * @invariants The amendment field starts with the supersede links of the record.
+	 *   A save adds the links that the record lacks. It removes no link.
 	 */
 	function dialogOf(
 		record: ConsoleEntry | undefined,
@@ -572,7 +571,7 @@ export function createConsoleController(
 			longform: record?.longform ?? "",
 			scope: record?.scope ?? get().scope,
 			kind: record?.noteKind ?? "note",
-			supersedes: amend ? "" : supersedes,
+			supersedes: amend ? record.supersedes.join(", ") : supersedes,
 			links: amend ? record.supersedes : [],
 			id: amend ? record.id : "",
 			supersededBy: amend ? (record.superseded_by ?? "") : "",
@@ -587,7 +586,7 @@ export function createConsoleController(
 	/**
 	 * @purpose Send one note or amendment to the host.
 	 * @invariants An amendment names the record and the destination scope. A new note names the scope
-	 * of the form.
+	 * of the form. Existing supersede links stay even if the draft omits them.
 	 */
 	async function saveDialog(payload: DialogPayload): Promise<void> {
 		const dialog = get().dialog;
@@ -596,7 +595,11 @@ export function createConsoleController(
 			body: payload.body,
 			longform: payload.longform,
 			kind: payload.kind,
-			supersedes: payload.supersedes,
+			supersedes: payload.supersedes
+				.split(",")
+				.map((target) => target.trim())
+				.filter((target) => target && !dialog.links.includes(target))
+				.join(", "),
 			...(payload.ts ? { ts: payload.ts } : {}),
 			...(payload.refs !== undefined &&
 			(dialog.mode !== "amend" || payload.refs !== dialog.refs)

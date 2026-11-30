@@ -457,6 +457,36 @@ describe("standalone interaction", () => {
 		});
 	});
 
+	it.each([
+		["old-one, old-two", ""],
+		["", ""],
+		[" old-two , new-one, , new-two ", "new-one, new-two"],
+	])("submits only new replacements from %s", async (draft, added) => {
+		const h = harness(
+			{
+				open: async () =>
+					entryOf("project:alpha", 3, {
+						supersedes: ["old-one", "old-two"],
+					}),
+			},
+			{ model: viewOf() },
+		);
+		const container = await mount(h);
+		await act(async () => {
+			await h.call.editNote("project:alpha#3", false);
+		});
+		expect(
+			(need(container, "#note-supersedes") as HTMLInputElement).value,
+		).toBe("old-one, old-two");
+		await type(container, "#note-supersedes", draft);
+		await click(container, 'dialog button[type="submit"]');
+		expect(h.calls.find((call) => call.name === "amend")?.fields).toMatchObject(
+			{
+				supersedes: added,
+			},
+		);
+	});
+
 	it("drops the armed confirm when another record opens", async () => {
 		const line = (pos: number): SliceLine => ({
 			kind: "record",
