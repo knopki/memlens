@@ -514,6 +514,29 @@ describe("amend metadata", () => {
 		assert.equal(row(store, jan).ts, "2026-05-01T00:00:00.000Z");
 	});
 
+	it("moves a retimed note past a hidden note", () => {
+		const { store } = fresh();
+		const jan = idOf(
+			note(store, {
+				...BASE,
+				body: "The first fact.",
+				ts: "2026-01-01T00:00:00.000Z",
+			}),
+		);
+		const mar = idOf(
+			note(store, {
+				...BASE,
+				body: "The third fact.",
+				ts: "2026-03-01T00:00:00.000Z",
+			}),
+		);
+		hide(store, mar);
+		const before = row(store, jan).pos;
+		amend(store, { id: jan, ts: "2026-05-01T00:00:00.000Z" });
+		assert.ok(row(store, jan).pos > before);
+		assert.ok(row(store, jan).pos > row(store, mar).pos);
+	});
+
 	it("deletes the nodes over the old slot of a retimed note", () => {
 		const { store } = fresh();
 		const id = idOf(

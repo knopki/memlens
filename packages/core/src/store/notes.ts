@@ -34,7 +34,7 @@ import {
 } from "./note-rows.js";
 import { INSERT_NOTE, noteFromRow } from "./rows.js";
 import { ScopeSlots } from "./slot-model.js";
-import { insertSlot } from "./slots.js";
+import { insertSlot, keyPassed } from "./slots.js";
 import type { Store, Tx } from "./store.js";
 import type { Note, WriteResult } from "./types.js";
 
@@ -252,10 +252,7 @@ export function amendTx(tx: Tx, input: AmendInput): Note {
 		cleared: old.cleared,
 	});
 	let pos = old.pos;
-	if (
-		moved ||
-		(retimed && ScopeSlots.read(tx.db, scope).rekey(old.id, ts) !== null)
-	) {
+	if (moved || (retimed && keyPassed(tx.db, old.scope, old.id, old.ts, ts))) {
 		pos = insertSlot(tx.db, scope, ts, old.id);
 		deleteCovering(tx.db, old.scope, old.pos);
 		deleteShifted(tx.db, scope, pos);

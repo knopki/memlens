@@ -67,6 +67,35 @@ function shiftFrom(db: DatabaseSync, scope: ScopeKey, from: number): number {
 }
 // #endregion FUNC_shiftFrom
 
+// #region FUNC_keyPassed
+/**
+ * @purpose Report whether one note of a scope holds a key between the old and the new key of one
+ *   rekey, so the write moves the note only when the key order changes.
+ * @invariants The lookup reads each state, so a hidden or deleted note holds its key too.
+ */
+export function keyPassed(
+	db: DatabaseSync,
+	scope: ScopeKey,
+	id: string,
+	oldTs: string,
+	newTs: string,
+): boolean {
+	const low = oldTs < newTs ? oldTs : newTs;
+	const high = oldTs < newTs ? newTs : oldTs;
+	const row = db
+		.prepare(
+			`SELECT 1 FROM notes
+			 WHERE scope = ? AND id != ?
+			 AND (ts > ? OR (ts = ? AND id > ?))
+			 AND (ts < ? OR (ts = ? AND id < ?))
+			 LIMIT 1`,
+		)
+		.get(scope, id, low, low, id, high, high, id);
+	debug("Slot passed check", { event: "passed", found: row !== undefined });
+	return row !== undefined;
+}
+// #endregion FUNC_keyPassed
+
 // #region FUNC_insertSlot
 /**
  * @purpose Compute the slot of a new key and open it with one tail shift.
