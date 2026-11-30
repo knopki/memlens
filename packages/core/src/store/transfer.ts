@@ -20,7 +20,12 @@ import { validateScopeKey } from "../domain/scope.js";
 import { MemlensError } from "../types/errors.js";
 import type { ScopeKey } from "../types/primitives.js";
 import { deleteCovering, deleteRange } from "./nodes.js";
-import { NOTE_COLUMN_LIST, type NoteColumn, noteFromRow } from "./rows.js";
+import {
+	INSERT_NOTE,
+	NOTE_COLUMN_LIST,
+	type NoteColumn,
+	noteFromRow,
+} from "./rows.js";
 import { ScopeSlots, type SlotShift } from "./slot-model.js";
 import type { Store } from "./store.js";
 import {
@@ -540,9 +545,7 @@ function countChannels(
 function statementsOf(db: DatabaseSync): Statements {
 	return {
 		select: db.prepare("SELECT * FROM notes WHERE id = ?"),
-		insert: db.prepare(
-			`INSERT INTO notes (${NOTE_COLUMN_LIST.join(", ")}) VALUES (${NOTE_COLUMN_LIST.map(() => "?").join(", ")})`,
-		),
+		insert: db.prepare(INSERT_NOTE),
 		update: db.prepare(
 			`UPDATE notes SET ${SET_COLUMNS.map((column) => `${column} = ?`).join(", ")} WHERE id = ?`,
 		),
