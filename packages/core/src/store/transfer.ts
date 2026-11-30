@@ -473,7 +473,7 @@ function resolvePositions(plan: Plan): void {
  * @invariants Only a live row without cleared content enters the index.
  */
 function applyPlan(db: DatabaseSync, sql: Statements, plan: Plan): void {
-	for (const id of plan.unproposed) deleteProposals(sql, id);
+	for (const id of plan.unproposed) sql.proposals.run(id);
 	for (const id of plan.vacate) sql.vacate.run(id);
 	for (const merge of plan.merges) {
 		const { local, merged } = merge;
@@ -558,10 +558,6 @@ function statementsOf(db: DatabaseSync): Statements {
 	};
 }
 // #endregion FUNC_statementsOf
-
-function deleteProposals(sql: Statements, id: string): void {
-	sql.proposals.run(id);
-}
 
 // #region FUNC_localFrom
 /** @purpose Read one local note row, or null when the id is absent. */

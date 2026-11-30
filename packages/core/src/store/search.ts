@@ -16,6 +16,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { debuglog } from "node:util";
 import { renderAddress } from "../domain/address-form.js";
+import { parseDay } from "../domain/day.js";
 import type { IsoTime, NoteKind, ScopeKey } from "../types/primitives.js";
 import { reviewClause } from "./reads.js";
 import type { Store } from "./store.js";
@@ -169,22 +170,14 @@ function hitsFromRows(
  * @invariants A text that is not a day, or a day that the calendar of the zone does not hold, gives null.
  */
 function dayBounds(day: string): { start: string; end: string } | null {
-	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-	if (match === null) return null;
-	const year = Number(match[1]);
-	const month = Number(match[2]);
-	const date = Number(match[3]);
-	const start = new Date(year, month - 1, date);
-	if (
-		start.getFullYear() !== year ||
-		start.getMonth() !== month - 1 ||
-		start.getDate() !== date
-	)
-		return null;
-	return {
-		start: start.toISOString(),
-		end: new Date(year, month - 1, date + 1).toISOString(),
-	};
+	if (parseDay(day) === null) return null;
+	const start = new Date(`${day}T00:00:00`);
+	const end = new Date(
+		start.getFullYear(),
+		start.getMonth(),
+		start.getDate() + 1,
+	);
+	return { start: start.toISOString(), end: end.toISOString() };
 }
 // #endregion FUNC_dayBounds
 
