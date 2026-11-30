@@ -24,14 +24,15 @@ import {
 	findDuplicate,
 	ftsRowOf,
 	ftsSet,
-	INSERT_ROW,
+	type NewRowCells,
+	newRowValues,
 	type RawNote,
 	requireNote,
 	requireRow,
 	rowById,
 	splitForWrite,
 } from "./note-rows.js";
-import { noteFromRow } from "./rows.js";
+import { INSERT_NOTE, noteFromRow } from "./rows.js";
 import { ScopeSlots } from "./slot-model.js";
 import { insertSlot } from "./slots.js";
 import type { Store, Tx } from "./store.js";
@@ -111,12 +112,19 @@ export function noteTx(tx: Tx, input: NoteInput): Note {
 		id,
 		scope,
 		pos,
-		input,
+		kind: input.kind,
 		body: split.body,
 		longform: split.longform,
-		reviewAt,
+		refs: input.refs ?? [],
 		ts,
-		now,
+		createdAt: now,
+		modifiedAt: now,
+		reviewAt,
+		session: input.session,
+		turn: input.turn,
+		preset: input.preset,
+		v: tx.version,
+		vContent: tx.version,
 	});
 	ftsSet(tx.db, row.n, null, ftsRowOf(row));
 	deleteShifted(tx.db, scope, pos);
@@ -135,42 +143,9 @@ export function noteTx(tx: Tx, input: NoteInput): Note {
 
 // #region FUNC_insertNoteRow
 /** @purpose Write one note row at its slot, and give its stored shape. */
-function insertNoteRow(
-	tx: Tx,
-	data: {
-		readonly id: Ulid;
-		readonly scope: ScopeKey;
-		readonly pos: number;
-		readonly input: NoteInput;
-		readonly body: string;
-		readonly longform: string | null;
-		readonly reviewAt: string | null;
-		readonly ts: string;
-		readonly now: string;
-	},
-): RawNote {
-	const { input } = data;
-	tx.db
-		.prepare(INSERT_ROW)
-		.run(
-			data.id,
-			data.scope,
-			data.pos,
-			input.kind,
-			data.body,
-			data.longform,
-			JSON.stringify(input.refs ?? []),
-			data.ts,
-			data.now,
-			data.now,
-			data.reviewAt,
-			input.session,
-			input.turn,
-			input.preset,
-			tx.version,
-			tx.version,
-		);
-	return requireRow(tx.db, data.id);
+function insertNoteRow(tx: Tx, cells: NewRowCells): RawNote {
+	tx.db.prepare(INSERT_NOTE).run(...newRowValues(cells));
+	return requireRow(tx.db, cells.id);
 }
 // #endregion FUNC_insertNoteRow
 

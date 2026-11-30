@@ -46,6 +46,9 @@ export type NoteColumn = (typeof NOTE_COLUMN_LIST)[number];
 /** The note columns as one select list. */
 export const NOTE_COLUMNS = NOTE_COLUMN_LIST.join(", ");
 
+/** The insert statement of one note row: one parameter per column of the list. */
+export const INSERT_NOTE = `INSERT INTO notes (${NOTE_COLUMN_LIST.join(", ")}) VALUES (${NOTE_COLUMN_LIST.map(() => "?").join(", ")})`;
+
 // #region FUNC_noteFromRow
 /**
  * @purpose Build one note in one place, so each read gives the same note shape.

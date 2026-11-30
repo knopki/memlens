@@ -2,20 +2,25 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Read and change the stored note row, so each note write keeps the row and the index in step.
- * @scope The row shape, the index row, the row read, the duplicate test, and the body limits.
+ * @scope The row shape, the new-row write, the index row, the row read, the duplicate test, and the body limits.
  *  NOT: the operations, the transactions, the journal, and the nodes.
  * @keywords note, row, slot, fts, index, refs, duplicate, body
  * #endregion moduleContract
  */
 
-import type { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import { debuglog } from "node:util";
 import { normalizeBody, splitBody } from "../domain/note-body.js";
 import { normalizeScopeKey, validateScopeKey } from "../domain/scope.js";
 import { MemlensError } from "../types/errors.js";
-import type { NoteKind, ScopeKey } from "../types/primitives.js";
+import type { NoteKind, ScopeKey, Ulid } from "../types/primitives.js";
 import { deleteRange } from "./nodes.js";
-import { NOTE_COLUMNS, noteFromRow } from "./rows.js";
+import {
+	NOTE_COLUMN_LIST,
+	NOTE_COLUMNS,
+	type NoteColumn,
+	noteFromRow,
+} from "./rows.js";
 import { nextSlot } from "./slots.js";
 import type { Note, NoteState } from "./types.js";
 
@@ -64,7 +69,58 @@ const SELECT_ROW = `SELECT ${COLUMNS} FROM notes WHERE id = ?`;
 
 const SELECT_DUPLICATE = `SELECT ${COLUMNS} FROM notes WHERE scope = ? AND body = ? AND state = 'live' AND kind = ? AND longform IS ? AND review_at IS ? LIMIT 1`;
 
-export const INSERT_ROW = `INSERT INTO notes (id, scope, pos, state, cleared, kind, body, longform, refs, superseded_by, ts, created_at, modified_at, review_at, reviewed_at, session, turn, preset, v, v_content, v_review) VALUES (?, ?, ?, 'live', 0, ?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, NULL)`;
+/** The field values of one new note row, in the names of the note domain. */
+export interface NewRowCells {
+	readonly id: Ulid;
+	readonly scope: ScopeKey;
+	readonly pos: number;
+	readonly kind: NoteKind;
+	readonly body: string;
+	readonly longform: string | null;
+	readonly refs: readonly string[];
+	readonly ts: string;
+	readonly createdAt: string;
+	readonly modifiedAt: string;
+	readonly reviewAt: string | null;
+	readonly session: string;
+	readonly turn: string;
+	readonly preset: string;
+	readonly v: string;
+	readonly vContent: string;
+}
+
+/**
+ * The bind value of each note column of one new note row.
+ * A column that joins the note list without a rule here fails the build.
+ */
+const NEW_CELL_OF: Record<NoteColumn, (row: NewRowCells) => SQLInputValue> = {
+	id: (row) => row.id,
+	scope: (row) => row.scope,
+	pos: (row) => row.pos,
+	state: () => "live",
+	cleared: () => 0,
+	kind: (row) => row.kind,
+	body: (row) => row.body,
+	longform: (row) => row.longform,
+	refs: (row) => JSON.stringify(row.refs),
+	superseded_by: () => null,
+	ts: (row) => row.ts,
+	created_at: (row) => row.createdAt,
+	modified_at: (row) => row.modifiedAt,
+	review_at: (row) => row.reviewAt,
+	reviewed_at: () => null,
+	session: (row) => row.session,
+	turn: (row) => row.turn,
+	preset: (row) => row.preset,
+	v: (row) => row.v,
+	v_content: (row) => row.vContent,
+	v_review: () => null,
+};
+
+/** Give the bind values of one new note row, in the order of the note column list. */
+export function newRowValues(row: NewRowCells): SQLInputValue[] {
+	return NOTE_COLUMN_LIST.map((column) => NEW_CELL_OF[column](row));
+}
 
 // #region FUNC_ftsSet
 /**
