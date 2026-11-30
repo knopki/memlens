@@ -497,18 +497,6 @@ export type ConsoleResults = {
 };
 // #endregion TYPE_ConsoleResults
 
-// #region TYPE_ConsoleSchemas
-/** @purpose Give the host one input schema for each console method. */
-export type ConsoleSchemas = {
-	readonly [M in ConsoleMethod]: z.ZodType<ConsoleInputs[M]>;
-};
-// #endregion TYPE_ConsoleSchemas
-
-// #region CONST_consoleSchemas
-/** The strict input schema of each console method, by method name. */
-export const consoleSchemas: ConsoleSchemas = inputs;
-// #endregion CONST_consoleSchemas
-
 // #region CONST_consoleResultSchemas
 /** The strict result schema of each console method, by method name. */
 export const consoleResultSchemas: {

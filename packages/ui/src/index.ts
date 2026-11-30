@@ -30,16 +30,13 @@ export type {
 	ConsoleApi,
 	ConsoleRuntime,
 	ConsoleState,
-	ConsoleStorage,
 	OpenedTarget,
 	StorePort,
 	Translate,
 } from "./model/console.js";
-export { createConsoleController } from "./model/controller.js";
-export { type ConsoleFacts, createConsole } from "./model/factory.js";
+export { createConsole } from "./model/factory.js";
 export { INITIAL_STATE } from "./model/state.js";
 export { createLocalStorage } from "./model/storage.js";
-export { createConsoleStore } from "./model/store.js";
-export { DEFAULT_ROUTE, type Route, SCREENS, type Screen } from "./route.js";
+export { DEFAULT_ROUTE, type Route, SCREENS } from "./route.js";
 
-export type { Choice, View } from "./types.js";
+export type { View } from "./types.js";

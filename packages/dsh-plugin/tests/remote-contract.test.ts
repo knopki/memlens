@@ -39,7 +39,6 @@ import {
 	consoleContribution,
 	consoleDescriptors,
 	consoleResultSchemas,
-	consoleSchemas,
 } from "../src/console/remote-contract.js";
 import { type ConsoleRequest, requestScope } from "../src/console/scope.js";
 import { statusAnswer } from "../src/console/status.js";
@@ -315,10 +314,11 @@ describe("console Remote registration", () => {
 describe("console Remote input schemas", () => {
 	it("accepts the payload of each client method", () => {
 		for (const method of CONSOLE_METHODS) {
-			const parsed = consoleSchemas[method].parse(CLIENT_INPUTS[method]);
-			expect(parsed).toEqual(CLIENT_INPUTS[method]);
-			expect(consoleSchemas[method]).toBe(
-				strictCodec(descriptorOf(method).parameters[0]?.codec).create(),
+			const schema = strictCodec(
+				descriptorOf(method).parameters[0]?.codec,
+			).create();
+			expect(schema.parse(CLIENT_INPUTS[method])).toEqual(
+				CLIENT_INPUTS[method],
 			);
 		}
 	});
@@ -340,27 +340,29 @@ describe("console Remote input schemas", () => {
 				string,
 				unknown
 			>;
-			expect(consoleSchemas[method].parse(rest)).toBeTruthy();
-			expect(
-				consoleSchemas[method].parse({ ...rest, profile: "work" }),
-			).toBeTruthy();
+			const schema = strictCodec(
+				descriptorOf(method).parameters[0]?.codec,
+			).create();
+			expect(schema.parse(rest)).toBeTruthy();
+			expect(schema.parse({ ...rest, profile: "work" })).toBeTruthy();
 		}
 	});
 
 	it("keeps the action payload strict for each action name", () => {
+		const schema = strictCodec(
+			descriptorOf("action").parameters[0]?.codec,
+		).create();
 		expect(
-			consoleSchemas.action.parse({
+			schema.parse({
 				session: "s",
 				action: "amend",
 				target: "user:notes#0",
 				dest: "user:notes",
 			}),
 		).toMatchObject({ action: "amend" });
+		expect(() => schema.parse({ session: "s", action: "unknown" })).toThrow();
 		expect(() =>
-			consoleSchemas.action.parse({ session: "s", action: "unknown" }),
-		).toThrow();
-		expect(() =>
-			consoleSchemas.action.parse({ session: "s", action: "note", extra: 1 }),
+			schema.parse({ session: "s", action: "note", extra: 1 }),
 		).toThrow();
 	});
 });
