@@ -39,17 +39,13 @@ import {
 	mountConsole,
 	retryNeeded,
 } from "../src/client/console.js";
-import type {
-	ClientContext,
-	LocaleService,
-	RemoteNamespace,
-	SlotRegistration,
-} from "../src/client/context.js";
+import type { ClientContext } from "../src/client/context.js";
 import { apply, inject } from "../src/client/index.js";
 import { NS, PANEL_KEY, TAB_KEY } from "../src/client/locales.js";
 import { MemoryPage } from "../src/client/page.js";
 import { CONSOLE_CSS } from "../src/client/styles.js";
 import { MemoryView } from "../src/client/view.js";
+import type { ConsoleNamespace } from "../src/console/remote-contract.js";
 
 /** The renderer of the console package. The plugin holds no react-dom of its own. */
 const requireUi = createRequire(import.meta.url);
@@ -80,10 +76,22 @@ interface Call {
 
 /** One fake namespace with its recorded calls and its optional refusals. */
 interface FakeRemote {
-	readonly namespace: RemoteNamespace;
+	readonly namespace: ConsoleNamespace;
 	readonly calls: Call[];
 	readonly mounted: { count: number; disposed: boolean };
 	injectDisposed: boolean;
+}
+
+/** The fields of one recorded slot registration that the tests read: the observable behaviour of
+ * the client, not a host contract. */
+interface RecordedEntry {
+	readonly name: string;
+	readonly id?: string | undefined;
+	readonly key?: string | undefined;
+	readonly order?: number | undefined;
+	readonly locale?: string | undefined;
+	readonly label?: string | (() => string) | undefined;
+	readonly inject?: (...args: string[]) => object;
 }
 
 // #region FUNC_viewOf
@@ -156,7 +164,7 @@ function fakeRemote(refuse: Record<string, string> = {}): FakeRemote {
 				return { ok: true, value: answerOf(method, fields) };
 			},
 		]),
-	) as RemoteNamespace;
+	) as unknown as ConsoleNamespace;
 	return { namespace, calls, mounted, injectDisposed: false };
 }
 // #endregion FUNC_fakeRemote
@@ -245,18 +253,18 @@ function fakeContext(
 	refuse = false,
 ): {
 	ctx: ClientContext;
-	options: SlotRegistration[];
+	options: RecordedEntry[];
 	dictionaries: Map<string, Record<string, Record<string, string>>>;
 	dispose(): void;
 } {
-	const options: SlotRegistration[] = [];
+	const options: RecordedEntry[] = [];
 	const dictionaries = new Map<
 		string,
 		Record<string, Record<string, string>>
 	>();
 	const disposers: Array<() => void> = [];
-	const locale: LocaleService = {
-		register(namespace, all) {
+	const locale = {
+		register(namespace: string, all: unknown): () => void {
 			if (refuse) throw new Error("The namespace is taken.");
 			dictionaries.set(
 				namespace,
@@ -264,7 +272,9 @@ function fakeContext(
 			);
 			return () => {};
 		},
-		bind(namespace) {
+		bind(
+			namespace: string,
+		): (key: string, values?: Record<string, unknown>) => string {
 			const all = dictionaries.get(namespace);
 			return (key, values = {}) => fill(all?.en?.[key] ?? key, values);
 		},
@@ -272,22 +282,27 @@ function fakeContext(
 	return {
 		ctx: {
 			slots: {
-				inject: (_key, callback) => callback(),
-				register: (value: SlotRegistration, _component) => {
+				inject: (_key: string, callback: () => unknown): unknown => callback(),
+				register: (value: RecordedEntry, _component: unknown): (() => void) => {
 					options.push(value);
 					return () => {};
 				},
 			},
 			locale,
 			remote: {
-				$mount: async () => {
+				$mount: async (_contribution: unknown): Promise<() => void> => {
 					remote.mounted.count += 1;
 					return () => {
 						remote.mounted.disposed = true;
 					};
 				},
 			},
-			inject: (_keys, callback) => {
+			inject: (
+				_keys: readonly string[],
+				callback: (scope: {
+					remote: Record<string, ConsoleNamespace>;
+				}) => unknown,
+			): { dispose: () => void } => {
 				const undo = callback({ remote: { memlens: remote.namespace } });
 				return {
 					dispose: () => {
@@ -296,12 +311,12 @@ function fakeContext(
 					},
 				};
 			},
-			effect: (setup) => {
+			effect: (setup: () => (() => void) | undefined): (() => void) => {
 				const disposer = setup();
 				if (disposer !== undefined) disposers.push(disposer);
 				return () => {};
 			},
-		},
+		} as unknown as ClientContext,
 		options,
 		dictionaries,
 		dispose: () => {
@@ -509,16 +524,21 @@ describe("Remote mount", () => {
 		const first = fakeRemote();
 		const second = fakeRemote();
 		let install:
-			| ((scope: { remote: Record<string, RemoteNamespace> }) => unknown)
+			| ((scope: { remote: Record<string, ConsoleNamespace> }) => unknown)
 			| undefined;
 		const undo: Array<() => void> = [];
 		const { ctx } = fakeContext(first);
-		ctx.inject = (_keys, callback) => {
+		ctx.inject = ((
+			_keys: readonly string[],
+			callback: (scope: {
+				remote: Record<string, ConsoleNamespace>;
+			}) => unknown,
+		) => {
 			install = callback;
 			const again = callback({ remote: { memlens: first.namespace } });
 			if (typeof again === "function") undo.push(again as () => void);
 			return { dispose: () => {} };
-		};
+		}) as unknown as ClientContext["inject"];
 		apply(ctx);
 		await Promise.resolve();
 		await Promise.resolve();
@@ -677,7 +697,7 @@ describe("profile console", () => {
 			...base,
 			namespace: {
 				...base.namespace,
-				status: async () => ({
+				status: (async () => ({
 					ok: true,
 					value: {
 						scope: "project:alpha",
@@ -695,7 +715,7 @@ describe("profile console", () => {
 							events: [],
 						},
 					},
-				}),
+				})) as unknown as ConsoleNamespace["status"],
 			},
 		};
 		const { ctx } = fakeContext(remote);

@@ -22,6 +22,7 @@
 
 import type {
 	InvocationDescriptor,
+	RemoteResult,
 	TypertCodec,
 	TypertRemoteContribution,
 } from "@deepseek-ai/dsh-typert-protocol";
@@ -495,6 +496,24 @@ export type ConsoleResults = {
 	readonly [M in ConsoleMethod]: z.infer<(typeof results)[M]>;
 };
 // #endregion TYPE_ConsoleResults
+
+// #region TYPE_ConsoleNamespace
+/**
+ * @purpose Give the client the call face of each console method of the Remote namespace.
+ */
+export type ConsoleNamespace = {
+	readonly [M in ConsoleMethod]: (
+		input: ConsoleInputs[M],
+	) => Promise<RemoteResult<ConsoleResults[M]>>;
+};
+// #endregion TYPE_ConsoleNamespace
+
+declare module "@deepseek-ai/dsh-typert-protocol" {
+	interface TypertRemoteNamespaceMap {
+		/** The console namespace that the client entry mounts on the Remote service. */
+		memlens: ConsoleNamespace;
+	}
+}
 
 // #region CONST_consoleResultSchemas
 /** The strict result schema of each console method, by method name. */

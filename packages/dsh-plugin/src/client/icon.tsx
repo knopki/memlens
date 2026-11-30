@@ -8,14 +8,17 @@
  * #endregion moduleContract
  */
 
+import type { PropsRuntime } from "@deepseek-ai/dsh-client-ui-slots";
 import type { JSX } from "react";
-import type { PanelIconProps } from "./context.js";
 
 // #region COMPONENT_MemoryPanelIcon
 /**
  * @purpose Draw the lens glyph of the memory page.
  */
-export function MemoryPanelIcon({ size, active }: PanelIconProps): JSX.Element {
+export function MemoryPanelIcon({
+	size,
+	active,
+}: PropsRuntime<"sidebar.panellist">): JSX.Element {
 	const stroke = active ? 2.2 : 1.8;
 	return (
 		<svg

@@ -17,6 +17,7 @@
  * #endregion moduleContract
  */
 
+import type { RemoteFailure } from "@deepseek-ai/dsh-typert-protocol";
 import type { ConsoleScreen, IndexHit, SliceLine } from "@memlens/core";
 import type {
 	ConsoleApi,
@@ -39,14 +40,11 @@ import {
 	CONSOLE_NAMESPACE,
 	type ConsoleInputs,
 	type ConsoleMethod,
+	type ConsoleNamespace,
 	type ConsoleResults,
 	consoleContribution,
 } from "../console/remote-contract.js";
-import type {
-	ClientContext,
-	RemoteFailure,
-	RemoteNamespace,
-} from "./context.js";
+import type { ClientContext } from "./context.js";
 
 /** The text of a call that has no Remote to reach. */
 const NO_REMOTE = "The memory transport is not ready.";
@@ -68,7 +66,7 @@ interface Mount {
 
 	/** End the wait of this mount, so a replaced mount leaves no waiting call. */
 	readonly settle: () => void;
-	namespace?: RemoteNamespace | undefined;
+	namespace?: ConsoleNamespace | undefined;
 }
 // #endregion INTERFACE_Mount
 
@@ -118,7 +116,7 @@ export function retryNeeded(state: ConsoleState): boolean {
  * @invariants The answer reads the namespace of that mount, so no call reads a later mount.
  * @invariants A replaced mount ends its wait, so no call waits on a dead mount.
  */
-async function ready(): Promise<RemoteNamespace> {
+async function ready(): Promise<ConsoleNamespace> {
 	const mount = current;
 	await mount.settled;
 	if (mount.namespace === undefined) throw new Error(NO_REMOTE);
@@ -157,7 +155,7 @@ async function call<M extends ConsoleMethod>(
 	}
 	const result = await invoke(input);
 	if (!result.ok) throw failureOf(result.error);
-	return result.value as ConsoleResults[M];
+	return result.value;
 }
 // #endregion FUNC_call
 

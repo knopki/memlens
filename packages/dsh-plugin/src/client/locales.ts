@@ -6,12 +6,15 @@
  * English fallback. NOT: the slot registration, the tab body, and the host route.
  * @invariants The namespace holds the eight message tables of the console, one panel name, and one
  *   tab name.
+ * @invariants The memlens namespace is declared in the locale namespace map of the host, so the
+ *   slot registrations and the register call type-check its keys.
  * @invariants A refused registration gives the English table, so the tab still draws its text.
  * @invariants The translate function reads the active language at call time.
  * @keywords client, locale, namespace, dictionary, tab, fallback, text
  * #endregion moduleContract
  */
 
+import type { TranslateNS } from "@deepseek-ai/dsh-client-ui-slots";
 import {
 	fill,
 	LANGS,
@@ -20,7 +23,7 @@ import {
 	messages,
 	type Table,
 } from "@memlens/ui";
-import type { ClientContext, Message } from "./context.js";
+import type { ClientContext } from "./context.js";
 
 /** The locale namespace of the tab. */
 export const NS = "memlens";
@@ -31,6 +34,16 @@ export const TAB_KEY = "tab";
 /** The message key of the panel name. The console tables hold no panel name, so the client adds
  * one. */
 export const PANEL_KEY = "panel";
+
+/** Each key of the memlens dictionary: one console key, one panel name, and one tab name. */
+export type MemlensKey = keyof Table | typeof PANEL_KEY | typeof TAB_KEY;
+
+declare module "@deepseek-ai/dsh-client-ui-slots" {
+	interface LocaleNamespaceMap {
+		/** The console messages of the memory tab, plus its panel name and tab name. */
+		memlens: MemlensKey;
+	}
+}
 
 // #region CONST_TAB_NAMES
 /**
@@ -58,16 +71,18 @@ export const PANEL_NAMES: Readonly<Record<Lang, string>> = TAB_NAMES;
 // #endregion CONST_PANEL_NAMES
 
 // #region FUNC_dictionaries
-/** @purpose Build the dictionary of each language for one register call. */
-export function dictionaries(): Record<string, Record<string, string>> {
-	const all: Record<string, Record<string, string>> = {};
+/**
+ * @purpose Build the dictionary of each language for one register call.
+ */
+export function dictionaries(): Record<Lang, Record<MemlensKey, string>> {
+	const all: Partial<Record<Lang, Record<MemlensKey, string>>> = {};
 	for (const code of LANGS)
 		all[code] = {
 			...MESSAGES[code],
 			[PANEL_KEY]: PANEL_NAMES[code],
 			[TAB_KEY]: TAB_NAMES[code],
 		};
-	return all;
+	return all as Record<Lang, Record<MemlensKey, string>>;
 }
 // #endregion FUNC_dictionaries
 
@@ -77,10 +92,7 @@ export function dictionaries(): Record<string, Record<string, string>> {
  *   registration.
  * @invariants An unknown key gives the key text, as the locale service does.
  */
-function english(
-	key: string,
-	values: Record<string, string | number> = {},
-): string {
+function english(key: string, values: Record<string, unknown> = {}): string {
 	if (key === TAB_KEY) return fill(TAB_NAMES.en, values);
 	if (key === PANEL_KEY) return fill(PANEL_NAMES.en, values);
 	return fill(messages("en")[key as keyof Table] ?? key, values);
@@ -92,8 +104,8 @@ function english(
  * @purpose Register the dictionaries and give the translate function of the tab.
  * @invariants The effect owns the registration, so the plugin disposal removes the dictionaries.
  */
-export function consoleMessage(ctx: ClientContext): Message {
-	let message: Message = english;
+export function consoleMessage(ctx: ClientContext): TranslateNS<"memlens"> {
+	let message: TranslateNS<"memlens"> = english;
 	ctx.effect(() => {
 		try {
 			const dispose = ctx.locale.register(NS, dictionaries());
@@ -106,7 +118,7 @@ export function consoleMessage(ctx: ClientContext): Message {
 				namespace: NS,
 				error: String(error),
 			});
-			return undefined;
+			return () => {};
 		}
 	}, "memlens: locale dictionaries");
 	return (key, values) => message(key, values);
