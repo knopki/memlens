@@ -774,13 +774,12 @@ describe("redact", () => {
 		const db = store.handle();
 		addNode(db, `A summary with ${marker}.`);
 		db.prepare(
-			"INSERT INTO proposals (id, scope, op, target, payload, created_at, expires_at) VALUES (?, 'p:test', 'amend', ?, ?, ?, ?)",
+			"INSERT INTO proposals (id, scope, op, target, payload, created_at) VALUES (?, 'p:test', 'amend', ?, ?, ?)",
 		).run(
 			ulid(Date.now()),
 			id,
 			`{"body":"${marker}"}`,
 			"2026-01-01T00:00:00.000Z",
-			"2026-02-01T00:00:00.000Z",
 		);
 		assert.equal(count(store, "SELECT count(*) AS c FROM nodes"), 1);
 		assert.equal(count(store, "SELECT count(*) AS c FROM proposals"), 1);
@@ -813,13 +812,12 @@ describe("redact", () => {
 			const db = store.handle();
 			addNode(db, `${markers[2]} `.repeat(512));
 			db.prepare(
-				"INSERT INTO proposals (id, scope, op, target, payload, created_at, expires_at) VALUES (?, 'p:test', 'amend', ?, ?, ?, ?)",
+				"INSERT INTO proposals (id, scope, op, target, payload, created_at) VALUES (?, 'p:test', 'amend', ?, ?, ?)",
 			).run(
 				ulid(Date.now()),
 				id,
 				JSON.stringify({ body: `${markers[3]} `.repeat(512) }),
 				"2026-01-01T00:00:00.000Z",
-				"2026-02-01T00:00:00.000Z",
 			);
 			assert.equal(store.truncate(), true);
 			const path = join(dir, "memlens.db");

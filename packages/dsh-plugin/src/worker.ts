@@ -33,7 +33,6 @@ import {
 	retryDelay,
 	type Store,
 	type StoreConfig,
-	sweep,
 	toIso,
 } from "@memlens/core";
 
@@ -208,7 +207,7 @@ export class MemoryWorker {
 	onMemoryTool(name: string): void {
 		if (!name.startsWith("memory_")) return;
 		this.lastActivity = Date.now();
-		this.sweepAndCheck();
+		this.checkThreshold();
 	}
 	// #endregion METHOD_onMemoryTool
 
@@ -265,17 +264,16 @@ export class MemoryWorker {
 	}
 	// #endregion METHOD_updateInputs
 
-	// #region METHOD_sweepAndCheck
+	// #region METHOD_checkThreshold
 	/**
-	 * @purpose Close each expired proposal, then check the dirty threshold.
+	 * @purpose Check the dirty threshold and schedule the next pass.
 	 */
-	private sweepAndCheck(): void {
-		sweep(this.store);
+	private checkThreshold(): void {
 		if (this.running || this.retryAt !== 0) return;
 		if (this.dirtyCount() >= this.inputs.compaction.batch) void this.run();
 		else this.scheduleIdle();
 	}
-	// #endregion METHOD_sweepAndCheck
+	// #endregion METHOD_checkThreshold
 
 	// #region METHOD_scheduleIdle
 	/**

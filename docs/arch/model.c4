@@ -175,7 +175,7 @@ model {
 
       proposals = table 'proposals' {
         description '
-          One row per proposal, with a payload and an expiry.
+          One row per proposal, with a payload until a human accepts or dismisses it.
         '
       }
 

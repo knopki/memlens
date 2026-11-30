@@ -343,31 +343,60 @@ describe("migration", () => {
 		upgraded.close();
 	});
 
-	it("indexes the expiry of each open proposal on an old store", () => {
-		const path = storePath();
-		const db = openDatabase(path, "en", []);
-		addNote(db, 0, "kept fact");
-		// An old store holds the schema before this step, so it has no expiry index.
-		db.exec("DROP INDEX proposals_expiry");
-		db.close();
+	it("removes proposal expiry and preserves open and closed rows on old stores", () => {
+		for (const legacyVersion of [2, 4]) {
+			const path = storePath();
+			const db =
+				legacyVersion === 2
+					? openDatabase(path, "en", [])
+					: openDatabase(path, "en");
+			if (legacyVersion === 4) {
+				db.exec(`
+					ALTER TABLE proposals ADD COLUMN expires_at TEXT NOT NULL DEFAULT '';
+					CREATE INDEX proposals_expiry ON proposals (expires_at) WHERE closed = 0;
+					UPDATE meta SET value = '4' WHERE key = 'schema_version';
+				`);
+			}
+			const insert = db.prepare(
+				"INSERT INTO proposals (id, scope, op, payload, created_at, expires_at, closed) VALUES (?, 'p:x', 'note', ?, '2000-01-01', '2000-02-01', ?)",
+			);
+			for (const closed of [0, 1, 2, 3])
+				insert.run(`proposal-${closed}`, closed === 0 ? "{}" : "", closed);
+			db.close();
 
-		const upgraded = openDatabase(path, "en");
-		assert.equal(version(upgraded), String(SCHEMA_VERSION));
-		const index = upgraded
-			.prepare("SELECT sql FROM sqlite_master WHERE name = 'proposals_expiry'")
-			.get();
-		assert.match(
-			String(index?.sql ?? ""),
-			/ON proposals \(expires_at\) WHERE closed = 0/,
-		);
-		// The sweep check reads the index, not the table.
-		const plan = upgraded
-			.prepare(
-				"EXPLAIN QUERY PLAN SELECT id FROM proposals WHERE closed = 0 AND expires_at <= ? LIMIT 1",
-			)
-			.get("2026-01-01T00:00:00.000Z");
-		assert.match(String(plan?.detail ?? ""), /proposals_expiry/);
-		upgraded.close();
+			const upgraded = openDatabase(path, "en");
+			assert.equal(version(upgraded), String(SCHEMA_VERSION));
+			assert.equal(
+				upgraded
+					.prepare(
+						"SELECT name FROM sqlite_master WHERE name = 'proposals_expiry'",
+					)
+					.get(),
+				undefined,
+			);
+			assert.ok(
+				upgraded
+					.prepare("PRAGMA table_info(proposals)")
+					.all()
+					.every((row) => row.name !== "expires_at"),
+			);
+			assert.deepEqual(
+				upgraded
+					.prepare("SELECT id, payload, closed FROM proposals ORDER BY id")
+					.all()
+					.map((row) => ({ ...row })),
+				[
+					{ id: "proposal-0", payload: "{}", closed: 0 },
+					{ id: "proposal-1", payload: "", closed: 1 },
+					{ id: "proposal-2", payload: "", closed: 2 },
+					{ id: "proposal-3", payload: "", closed: 2 },
+				],
+			);
+			upgraded.close();
+			const reopened = openDatabase(path, "en");
+			assert.equal(version(reopened), String(SCHEMA_VERSION));
+			reopened.close();
+		}
 	});
 
 	it("refuses a newer and a malformed version at open before the schema work", () => {

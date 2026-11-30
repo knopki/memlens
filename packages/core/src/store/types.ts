@@ -14,7 +14,7 @@ import type { NoteKind, ScopeKey, Ulid } from "../types/primitives.js";
 export type NoteState = "live" | "hidden" | "deleted";
 
 /** The public status of one proposal. */
-export type ProposalStatus = "open" | "accepted" | "dismissed" | "expired";
+export type ProposalStatus = "open" | "accepted" | "dismissed";
 
 /** One note row. The content exists here one time. */
 export interface Note {
@@ -68,7 +68,6 @@ export interface Proposal {
 	readonly target: Ulid | null;
 	readonly payload: string;
 	readonly created_at: string;
-	readonly expires_at: string;
 	readonly status: ProposalStatus;
 }
 

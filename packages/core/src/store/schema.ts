@@ -37,6 +37,7 @@ const BASE_SCHEMA_VERSION = 2;
 const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [
 	widenKindCheck,
 	indexOpenProposalExpiry,
+	removeProposalExpiry,
 ];
 
 /** The schema version of this build. */
@@ -73,6 +74,17 @@ function indexOpenProposalExpiry(db: DatabaseSync): void {
 	`);
 }
 // #endregion FUNC_indexOpenProposalExpiry
+
+// #region FUNC_removeProposalExpiry
+/** @purpose Remove the proposal deadline and keep each old expired row closed as dismissed. */
+function removeProposalExpiry(db: DatabaseSync): void {
+	db.exec(`
+		DROP INDEX IF EXISTS proposals_expiry;
+		ALTER TABLE proposals DROP COLUMN expires_at;
+		UPDATE proposals SET closed = 2 WHERE closed = 3;
+	`);
+}
+// #endregion FUNC_removeProposalExpiry
 
 /** The tokenizer of each language that the default does not serve. Only zh and ja use trigram. */
 const TOKENIZERS: Record<string, string> = {

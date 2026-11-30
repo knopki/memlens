@@ -11,7 +11,6 @@ Feature: Memory proposals
     Given one open proposal
     When the agent reads its tool list
     Then the list holds no `amend`, no `redact`, no `accept`, and no `dismiss`
-    And the store closes an expired proposal with no human
 
   Scenario: A proposal names a new note or an existing record
     Given a subagent of the mode `propose`

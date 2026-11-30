@@ -69,7 +69,6 @@ const PROPOSAL: Proposal = {
 	target: null,
 	payload: "the waiting payload",
 	created_at: "2026-11-01T10:00:00Z",
-	expires_at: "2026-12-01T10:00:00Z",
 	status: "open",
 };
 

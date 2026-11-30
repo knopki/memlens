@@ -124,7 +124,6 @@ export {
 export {
 	pending,
 	propose,
-	sweep,
 } from "./store/proposals.js";
 export {
 	byAddress,
