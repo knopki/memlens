@@ -794,16 +794,58 @@ describe("redact", () => {
 		assert.equal(ftsCount(store, marker), 0);
 	});
 
-	it("truncates the write-ahead log after the redaction", () => {
-		const { store, dir } = fresh();
-		const marker = "redactwalcanaryzz77";
-		const created = note(store, { ...BASE, body: `A fact with ${marker}.` });
-		const cleared = redact(store, idOf(created), "Operator request.");
-		assert.equal(cleared.cleared, true);
-		const wal = join(dir, "memlens.db-wal");
-		assert.equal(statSync(wal).size, 0);
-		assert.equal(readFileSync(wal).includes(marker), false);
-	});
+	it.each(["note", "scope"])(
+		"clears content bytes from the database and log after a %s redaction",
+		(target) => {
+			const { store, dir } = fresh();
+			const markers = [
+				"redactbodycanaryzz77",
+				"redactlongformcanaryzz77",
+				"redactsummarycanaryzz77",
+				"redactproposalcanaryzz77",
+			];
+			const created = note(store, {
+				...BASE,
+				body: `A fact with ${markers[0]}.`,
+				longform: `${markers[1]} `.repeat(512),
+			});
+			const id = idOf(created);
+			const db = store.handle();
+			addNode(db, `${markers[2]} `.repeat(512));
+			db.prepare(
+				"INSERT INTO proposals (id, scope, op, target, payload, created_at, expires_at) VALUES (?, 'p:test', 'amend', ?, ?, ?, ?)",
+			).run(
+				ulid(Date.now()),
+				id,
+				JSON.stringify({ body: `${markers[3]} `.repeat(512) }),
+				"2026-01-01T00:00:00.000Z",
+				"2026-02-01T00:00:00.000Z",
+			);
+			assert.equal(store.truncate(), true);
+			const path = join(dir, "memlens.db");
+			const before = readFileSync(path);
+			for (const marker of markers) assert.equal(before.includes(marker), true);
+			if (target === "note") {
+				assert.equal(redact(store, id, "Operator request.").cleared, true);
+			} else {
+				assert.equal(
+					scopeAction(store, BASE.scope, "redact", "Operator request."),
+					1,
+				);
+			}
+			assert.ok(
+				Number(db.prepare("PRAGMA freelist_count").get()?.freelist_count) > 0,
+			);
+			const wal = join(dir, "memlens.db-wal");
+			assert.equal(statSync(wal).size, 0);
+			for (const file of [path, wal]) {
+				const bytes = readFileSync(file);
+				for (const marker of markers) {
+					assert.equal(bytes.includes(marker), false, `${file}: ${marker}`);
+				}
+			}
+		},
+	);
 });
 // #endregion FUNC_test_redact
 
