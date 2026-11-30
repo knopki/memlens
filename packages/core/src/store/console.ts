@@ -12,6 +12,7 @@
 
 import { debuglog } from "node:util";
 import type { NoteKind, ScopeKey } from "../types/primitives.js";
+import { reviewClause } from "./reads.js";
 import type { Store } from "./store.js";
 import type { Note } from "./types.js";
 
@@ -64,24 +65,21 @@ export function reviewRows(
 	readonly next: readonly ReviewRow[];
 	readonly nextTotal: number;
 } {
-	const where =
-		"scope = ? AND state = 'live' AND review_at IS NOT NULL" +
-		(kind ? " AND kind = ?" : "");
-	const args = kind ? [scope, kind, now] : [scope, now];
-	const list = (operator: string, limit: string): readonly ReviewRow[] =>
+	const where = (operator: "<=" | ">"): string =>
+		`scope = ? AND ${reviewClause(operator)}${kind ? " AND kind = ?" : ""}`;
+	const args = kind ? [scope, now, kind] : [scope, now];
+	const list = (operator: "<=" | ">", limit: string): readonly ReviewRow[] =>
 		store
 			.handle()
 			.prepare(
-				`SELECT scope, pos, ts, kind, body, review_at FROM notes WHERE ${where} AND review_at ${operator} ? ORDER BY review_at, pos ${limit}`,
+				`SELECT scope, pos, ts, kind, body, review_at FROM notes WHERE ${where(operator)} ORDER BY review_at, pos ${limit}`,
 			)
 			.all(...args) as unknown as ReviewRow[];
-	const count = (operator: string): number =>
+	const count = (operator: "<=" | ">"): number =>
 		Number(
 			store
 				.handle()
-				.prepare(
-					`SELECT COUNT(*) AS total FROM notes WHERE ${where} AND review_at ${operator} ?`,
-				)
+				.prepare(`SELECT COUNT(*) AS total FROM notes WHERE ${where(operator)}`)
 				.get(...args)?.total ?? 0,
 		);
 	const result = {

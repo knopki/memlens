@@ -328,6 +328,15 @@ describe("find filters", () => {
 		assert.deepEqual(idsOf(store, { kinds: ["fact"] }), ["n1"]);
 		assert.deepEqual(idsOf(store, { since: "2026-11-02" }), ["n2", "n1"]);
 		assert.deepEqual(idsOf(store, { until: "2026-11-02" }), ["n1", "n0"]);
+		// An empty review time is no time, so the due filter gives no hit for it.
+		addNote(store, {
+			id: "n3",
+			pos: 2,
+			scope: "x:a",
+			ts: "2026-11-04T12:00:00.000Z",
+			review_at: "",
+			body: "row",
+		});
 		// The review time of n2 is before the tenth of November.
 		const dueIds = (filter: FindFilter) =>
 			search(store, filter, "2026-11-10T00:00:00.000Z").map((hit) => hit.id);
@@ -452,6 +461,8 @@ describe("reads", () => {
 			body: "five",
 			review_at: "2026-01-15T00:00:00.000Z",
 		});
+		// An empty review time comes from an import and is no time, so it is never due.
+		addNote(store, { id: "d6", pos: 5, body: "six", review_at: "" });
 		const due = dueReviews(store, null, NOW);
 		assert.deepEqual(
 			due.map((note) => note.id),

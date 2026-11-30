@@ -556,6 +556,8 @@ describe("console screens", () => {
 			body: "due there",
 			review_at: "2026-11-01",
 		});
+		// An empty review time is no time, so the row enters no review list.
+		addNote(store, { pos: 3, body: "no time here", review_at: "" });
 		const model = await readConsole(
 			store,
 			config(),
