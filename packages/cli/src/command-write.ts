@@ -133,11 +133,11 @@ export function commands(run: Run): Command[] {
 			.action((target: string, options) =>
 				reply(run, redactCommand({ ...options, target }, io)),
 			),
-		command("amend <target>", "Change the content or the scope of one record.")
-			.option(
-				"-s, --scope <key>",
-				"The destination scope of the record. It also names the current scope of an address without a scope.",
-			)
+		command(
+			"amend <target>",
+			"Change the content or the scope of one record. The flag --scope names the destination scope, or the current scope of an address without a scope.",
+		)
+			.addOption(SCOPE)
 			.option("--body <text>", "The new text of the record.")
 			.option(
 				"--longform <file>",
