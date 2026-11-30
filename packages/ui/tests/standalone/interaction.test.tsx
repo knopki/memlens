@@ -232,7 +232,7 @@ describe("standalone interaction", () => {
 		// The caption sits outside a label, so a click near it reaches no kind button.
 		await click(container, ".filters fieldset:nth-of-type(2) legend");
 		await pick(container, '.filters input[aria-label="until"]', "2026-11-30");
-		await click(container, '.filters input[type="checkbox"]');
+		await click(container, ".filters .check-label > span:last-child");
 		await key(need(container, ".searchbar input"), "Enter");
 
 		expect(h.calls.find((call) => call.method === "search")?.fields).toEqual({
