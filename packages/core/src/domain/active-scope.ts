@@ -331,12 +331,20 @@ function oneTrace(rule: Rule, subject: ScopeSubject): RuleTrace {
 		if (path === null || path === undefined)
 			return { rule, verdict: "no-input", key: null };
 		return globMatches(rule.glob, path)
-			? { rule, verdict: "matched", key: rule.key }
+			? {
+					rule,
+					verdict: "matched",
+					key: normalizeScopeKey(rule.key) as ScopeKey,
+				}
 			: { rule, verdict: "no-match", key: null };
 	}
 	const workspace = subject.workspace;
 	if (workspace === null || workspace === undefined)
 		return { rule, verdict: "no-input", key: null };
 	if (workspace !== rule.id) return { rule, verdict: "no-match", key: null };
-	return { rule, verdict: "matched", key: rule.key };
+	return {
+		rule,
+		verdict: "matched",
+		key: normalizeScopeKey(rule.key) as ScopeKey,
+	};
 }
