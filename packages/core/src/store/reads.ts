@@ -330,15 +330,14 @@ function newestTimes(
 		.prepare(
 			`SELECT scope, MAX(ts) AS newest_ts FROM notes
 			WHERE state = 'live' AND scope IN (${marks})
-			GROUP BY scope`,
+			GROUP BY scope
+			ORDER BY newest_ts DESC, scope ASC`,
 		)
 		.all(...scopes);
-	return rows
-		.map((row) => ({
-			scope: String(row.scope) as ScopeKey,
-			newestTs: String(row.newest_ts),
-		}))
-		.sort(newerFirst);
+	return rows.map((row) => ({
+		scope: String(row.scope) as ScopeKey,
+		newestTs: String(row.newest_ts),
+	}));
 }
 // #endregion FUNC_newestTimes
 
@@ -429,11 +428,3 @@ export function newestScope(
 	return scope;
 }
 // #endregion FUNC_newestScope
-
-function newerFirst(
-	a: { readonly newestTs: string; readonly scope: ScopeKey },
-	b: { readonly newestTs: string; readonly scope: ScopeKey },
-): number {
-	if (a.newestTs !== b.newestTs) return a.newestTs < b.newestTs ? 1 : -1;
-	return a.scope < b.scope ? -1 : a.scope === b.scope ? 0 : 1;
-}
