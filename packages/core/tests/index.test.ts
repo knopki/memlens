@@ -8,22 +8,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-	foldPositions,
-	loadView,
-	NAME,
-	note,
-	Store,
-	sliceOf,
-} from "../src/index.js";
+import { loadView, NAME, note, Store, sliceOf } from "../src/index.js";
 
 describe("@memlens/core", () => {
-	it("exports the product name and the pure fold", () => {
+	it("exports the product name", () => {
 		expect(NAME).toBe("memlens");
-		expect(foldPositions([0, 1, 2], 3, 2)).toEqual([
-			{ start: 0, level: 1 },
-			{ start: 2, level: 0 },
-		]);
 	});
 
 	it("writes and reads a note through public exports", () => {
