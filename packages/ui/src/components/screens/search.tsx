@@ -166,16 +166,19 @@ function SearchScreen({ api }: ScreenProps): JSX.Element {
 					},
 					{
 						label: t("dueOnly"),
+						inline: true,
 						control: (
-							<span className="check">
-								<input
-									type="checkbox"
-									checked={due}
-									aria-label={t("dueOnly")}
-									onChange={(event) => setDue(event.target.checked)}
-								/>
-								<span className="box" aria-hidden="true" />
-							</span>
+							<label className="check-label">
+								<span className="check">
+									<input
+										type="checkbox"
+										checked={due}
+										onChange={(event) => setDue(event.target.checked)}
+									/>
+									<span className="box" aria-hidden="true" />
+								</span>
+								<span>{t("dueOnly")}</span>
+							</label>
 						),
 					},
 					{

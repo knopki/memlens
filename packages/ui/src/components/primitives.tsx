@@ -261,6 +261,7 @@ export function Field({ label, hint, children }: FieldProps): JSX.Element {
 export interface Filter {
 	readonly label: string;
 	readonly control: ReactNode;
+	readonly inline?: boolean;
 }
 
 export interface FilterBarProps {
@@ -270,12 +271,18 @@ export interface FilterBarProps {
 export function FilterBar({ filters }: FilterBarProps): JSX.Element {
 	return (
 		<div className="filters">
-			{filters.map((filter) => (
-				<fieldset key={filter.label}>
-					<legend>{filter.label}</legend>
-					{filter.control}
-				</fieldset>
-			))}
+			{filters.map((filter) =>
+				filter.inline ? (
+					<div className="filter-inline" key={filter.label}>
+						{filter.control}
+					</div>
+				) : (
+					<fieldset key={filter.label}>
+						<legend>{filter.label}</legend>
+						{filter.control}
+					</fieldset>
+				),
+			)}
 		</div>
 	);
 }

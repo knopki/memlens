@@ -501,6 +501,16 @@
 .ml-console .field select {
 	height: 34px;
 }
+.ml-console .filters .filter-inline {
+	align-self: flex-end;
+}
+.ml-console .filters .check-label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 29px;
+	cursor: pointer;
+}
 .ml-console .filters .check {
 	display: block;
 	position: relative;

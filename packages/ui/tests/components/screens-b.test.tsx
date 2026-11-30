@@ -212,22 +212,16 @@ describe("search screen", () => {
 		expect(markup).toContain("Find notes by words.");
 		expect(markup).toContain('class="searchbar"');
 		expect(markup).toContain('class="filters"');
-		for (const label of [
-			"scope",
-			"kind",
-			"since",
-			"until",
-			"due for review",
-			"limit",
-		]) {
+		for (const label of ["scope", "kind", "since", "until", "limit"]) {
 			expect(markup).toContain(`<legend>${label}</legend>`);
 		}
 		expect(markup).toMatch(/<select aria-label="scope"/);
 		expect(markup).toMatch(/<input type="date" aria-label="since"/);
 		expect(markup).toMatch(/<input type="date" aria-label="until"/);
-		expect(markup).toMatch(
-			/<input type="checkbox" aria-label="due for review"/,
+		expect(markup).toContain(
+			'<div class="filter-inline"><label class="check-label"><span class="check"><input type="checkbox"/><span class="box" aria-hidden="true"></span></span><span>due for review</span></label></div>',
 		);
+		expect(markup).not.toContain("<legend>due for review</legend>");
 		expect(markup).toMatch(/<input type="number" aria-label="limit"/);
 		expect(markup).toContain(`min="1" max="${LIMIT_MAX}"`);
 		expect(markup).toContain('<option value="project:alpha" selected="">');
@@ -256,13 +250,13 @@ describe("search screen", () => {
 		expect(markup).toMatch(
 			/<fieldset><legend>scope<\/legend><select aria-label="scope"/,
 		);
-		expect(markup).not.toMatch(/<label[\s>]/);
+		expect(markup).not.toMatch(/<label[^>]*><div class="kinds"/);
 	});
 
 	it("wraps the due checkbox in the styled box", () => {
 		const markup = renderToStaticMarkup(<Search api={apiOf(stateOf({}))} />);
 		expect(markup).toContain(
-			'<span class="check"><input type="checkbox" aria-label="due for review"/><span class="box" aria-hidden="true"></span></span>',
+			'<span class="check"><input type="checkbox"/><span class="box" aria-hidden="true"></span></span>',
 		);
 	});
 
