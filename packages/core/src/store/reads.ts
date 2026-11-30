@@ -116,9 +116,14 @@ export function reviewClause(operator: "<=" | ">", alias = ""): string {
 /** The row test of a due review, so the list and the count cannot drift apart. */
 const DUE_WHERE = reviewClause("<=");
 
-/** The scope test of a review read, or an empty string for each scope of the store. */
-const scopeNarrow = (scopes: readonly ScopeKey[] | null): string =>
-	scopes === null ? "" : ` AND scope IN (${scopes.map(() => "?").join(", ")})`;
+// #region FUNC_scopeNarrow
+/** @purpose Restrict a review read to its scopes, or keep every scope for a null list. */
+export function scopeNarrow(scopes: readonly ScopeKey[] | null): string {
+	return scopes === null
+		? ""
+		: ` AND scope IN (${scopes.map(() => "?").join(", ")})`;
+}
+// #endregion FUNC_scopeNarrow
 
 // #region FUNC_dueReviews
 /**
