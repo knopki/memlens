@@ -876,6 +876,53 @@ describe("surface retry", () => {
 	});
 });
 
+describe("Remote payload", () => {
+	it("keeps the identity first and the controller fields over it", async () => {
+		const remote = fakeRemote();
+		const { ctx } = fakeContext(remote);
+		apply(ctx);
+		await Promise.resolve();
+		await Promise.resolve();
+		const session = createSessionConsole("session-1", english);
+		await session.call.action("review", { target: "project:alpha#1" });
+		const action = remote.calls.filter((entry) => entry.method === "action");
+		expect(action.at(-1)?.input).toEqual({
+			session: "session-1",
+			profile: "",
+			scope: "",
+			target: "project:alpha#1",
+			action: "review",
+		});
+		await session.call.reset("project:beta");
+		const view = remote.calls.filter((entry) => entry.method === "view").at(-1);
+		expect(view?.input).toEqual({
+			session: "session-1",
+			scope: "project:beta",
+			kind: "",
+			screen: "session",
+		});
+		expect(view?.input).not.toHaveProperty("profile");
+	});
+
+	it("sends the profile of the request and no session", async () => {
+		const remote = fakeRemote();
+		const { ctx } = fakeContext(remote);
+		apply(ctx);
+		await Promise.resolve();
+		await Promise.resolve();
+		const profile = createProfileConsole(english);
+		await profile.call.restore(DEFAULT_ROUTE);
+		expect(remote.calls[0]?.input).toEqual({
+			profile: "",
+			scope: "",
+			kind: "",
+			screen: "overview",
+		});
+		for (const entry of remote.calls)
+			expect(entry.input).not.toHaveProperty("session");
+	});
+});
+
 describe("page scope menu", () => {
 	it("draws the fifty scopes of the loaded view as one flat list", () => {
 		const scopes = Array.from({ length: 50 }, (_, index) => {

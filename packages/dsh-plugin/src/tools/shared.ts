@@ -2,7 +2,7 @@
  * #region moduleContract
  * @purpose Give each tool module one copy of the tool types and one copy of the store helpers.
  * @scope The input and output types of the tools, the profile check, the target read, the note time,
- *  the review time, and the target echoes.
+ *  the review time, the line of a row, and the target echoes.
  *  NOT: the full tool schemas, the registration, and the parent report.
  * @keywords memlens, tool, type, scope, profile, target, review, address
  * #endregion moduleContract
@@ -195,10 +195,26 @@ export function noteEcho(row: Note): NoteEcho {
 }
 // #endregion FUNC_noteEcho
 
+// #region FUNC_line
+/**
+ * @purpose Render note and range rows for the tools with one shared format.
+ * @invariants The fields keep their text, including newlines.
+ */
+export function line(
+	row:
+		| { addr: Address; ts: string; kind: string; body: string }
+		| { addr: Address; ts_from: string; ts_to: string; text: string },
+): string {
+	return "ts" in row
+		? `${row.addr}  ${row.ts}  ${row.kind}  ${row.body}`
+		: `${row.addr}  ${row.ts_from}..${row.ts_to}  ${row.text}`;
+}
+// #endregion FUNC_line
+
 // #region FUNC_renderEcho
 /** @purpose Show one target on one line after the tool converts its time to a day. */
 export function renderEcho(row: NoteEcho): string {
-	return `${row.addr}  ${row.ts}  ${row.kind}  ${row.body.replace(/[\r\n]+/g, " ")}`;
+	return line({ ...row, body: row.body.replace(/[\r\n]+/g, " ") });
 }
 // #endregion FUNC_renderEcho
 

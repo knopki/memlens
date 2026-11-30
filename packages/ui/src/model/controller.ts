@@ -31,7 +31,7 @@ import {
 	routeOf,
 	type Screen,
 } from "../route.js";
-import type { Choice, Step, View } from "../types.js";
+import type { Choice, Selection, Step, View } from "../types.js";
 import type {
 	ActionFields,
 	ConsoleActions,
@@ -144,14 +144,26 @@ export function createConsoleController(
 	let runtimeWatch = 0;
 	let runtimePending: number | undefined;
 
-	/** The number of the latest open request. A later request drops the answer of an older one. */
-	let openSeq = 0;
-
-	/** The number of the latest search request. A later request drops the answer of an older one. */
-	let findSeq = 0;
+	const sequences = { open: 0, find: 0 };
 
 	const get = (): ConsoleState => store.getSnapshot();
 	const set = (patch: Partial<ConsoleState>): void => store.set(patch);
+
+	// #region FUNC_guarded
+	/**
+	 * @purpose Keep a request current until its generation or its request sequence changes.
+	 * @invariants Opens share one sequence. Searches use a separate sequence.
+	 */
+	function guarded(
+		group?: keyof typeof sequences,
+		token = get().generation,
+	): () => boolean {
+		const seq = group === undefined ? 0 : ++sequences[group];
+		return () =>
+			token === get().generation &&
+			(group === undefined || seq === sequences[group]);
+	}
+	// #endregion FUNC_guarded
 
 	// #region FUNC_message
 	/**
@@ -252,6 +264,7 @@ export function createConsoleController(
 	 */
 	async function loadView(step: Step = "replace"): Promise<boolean> {
 		const token = get().generation + 1;
+		const isCurrent = guarded(undefined, token);
 		set({ generation: token, loadError: "" });
 		message(t("loading"));
 		let view: View | undefined;
@@ -269,7 +282,7 @@ export function createConsoleController(
 		const runtime = port.runtime
 			? await port.runtime().catch(() => undefined)
 			: undefined;
-		if (token !== get().generation) return false;
+		if (!isCurrent()) return false;
 		if (runtime !== undefined) set({ runtime });
 		if (failed !== undefined) {
 			set({
@@ -356,8 +369,7 @@ export function createConsoleController(
 	 * @purpose Run the current search filters and keep the hits.
 	 */
 	async function find(step: Step): Promise<void> {
-		const token = get().generation;
-		const seq = ++findSeq;
+		const isCurrent = guarded("find");
 		const found = await port.search({
 			profile: get().profile,
 			query: get().query,
@@ -368,7 +380,7 @@ export function createConsoleController(
 			due: get().due ? "1" : "",
 			limit: get().limit,
 		});
-		if (token !== get().generation || seq !== findSeq) return;
+		if (!isCurrent()) return;
 		set({ hits: found });
 		console.debug("Console search", {
 			event: "search",
@@ -380,66 +392,46 @@ export function createConsoleController(
 	}
 	// #endregion FUNC_find
 
+	// #region FUNC_readTarget
+	/** @purpose Read a record or catalog range through the same selection path. */
+	async function readTarget(
+		target: string | Range,
+	): Promise<Selection["result"]> {
+		const fields = { profile: get().profile, scope: get().scope };
+		if (typeof target === "string") return port.open({ ...fields, target });
+		const children = await port.catalog({
+			...fields,
+			start: target.start,
+			level: target.level,
+		});
+		return { kind: "catalog", children };
+	}
+	// #endregion FUNC_readTarget
+
 	// #region FUNC_openTarget
 	/**
-	 * @purpose Expand a range or inspect a note, and keep the selection for the inspector.
-	 * @invariants Write the address only after the host answers. An answer of a view load or of a
-	 *   newer open writes no selection, so the latest click wins.
+	 * @purpose Keep the latest record or range selection and its address.
+	 * @invariants A view load or a newer open drops the answer before it changes the selection.
 	 */
 	async function openTarget(
-		target: string,
+		target: string | Range,
 		step: Step = "push",
 	): Promise<void> {
-		const token = get().generation;
-		const seq = ++openSeq;
-		const result = await port.open({
-			profile: get().profile,
-			scope: get().scope,
-			target,
-		});
-		if (token !== get().generation || seq !== openSeq) return;
+		const isCurrent = guarded("open");
+		const result = await readTarget(target);
+		if (!isCurrent()) return;
+		const address =
+			typeof target === "string" ? target : renderRange(null, target);
 		console.debug("Console target opened", {
 			event: "open",
-			target,
+			target: address,
 			kind: result.kind,
 			step,
 		});
-		set({ selection: { target, result } });
+		set({ selection: { target: address, result } });
 		enter(step);
 	}
 	// #endregion FUNC_openTarget
-
-	// #region FUNC_openCatalog
-	/**
-	 * @purpose Expand one catalog range into the two lines below it, and keep the selection.
-	 * @invariants Write the address only after the host answers. An answer of a view load or of a
-	 *   newer open writes no selection, so the latest click wins.
-	 */
-	async function openCatalog(range: Range, step: Step = "push"): Promise<void> {
-		const token = get().generation;
-		const seq = ++openSeq;
-		const children = await port.catalog({
-			profile: get().profile,
-			scope: get().scope,
-			start: range.start,
-			level: range.level,
-		});
-		if (token !== get().generation || seq !== openSeq) return;
-		console.debug("Console catalog opened", {
-			event: "catalog",
-			start: range.start,
-			level: range.level,
-			lines: children.length,
-		});
-		set({
-			selection: {
-				target: renderRange(null, range),
-				result: { kind: "catalog", children },
-			},
-		});
-		enter(step);
-	}
-	// #endregion FUNC_openCatalog
 
 	// #region FUNC_reset
 	/**
@@ -512,7 +504,7 @@ export function createConsoleController(
 		if (token !== get().generation) return;
 		if (target && route.screen === "catalog") {
 			const range = readRange(target);
-			if (range) await openCatalog(range, "none");
+			if (range) await openTarget(range, "none");
 			else
 				console.debug("Console range rejected", {
 					event: "range",
@@ -699,14 +691,9 @@ export function createConsoleController(
 	 * @invariants An answer of an older generation opens no dialog.
 	 */
 	async function editNote(target: string, supersede: boolean): Promise<void> {
-		const token = get().generation;
-		const seq = ++openSeq;
-		const result = await port.open({
-			profile: get().profile,
-			scope: get().scope,
-			target,
-		});
-		if (token !== get().generation || seq !== openSeq) return;
+		const isCurrent = guarded("open");
+		const result = await readTarget(target);
+		if (!isCurrent()) return;
 		if (result.kind !== "entry") throw new Error(t("selectLine"));
 		set({ dialog: dialogOf(result, supersede ? target : "") });
 	}
@@ -759,7 +746,7 @@ export function createConsoleController(
 			});
 		},
 		openCatalog(range: Range) {
-			return guard(() => openCatalog(range, "push"));
+			return guard(() => openTarget(range, "push"));
 		},
 		openScopeTree(key: string) {
 			return guard(async () => {
