@@ -18,6 +18,7 @@
  */
 
 import { debuglog } from "node:util";
+import { z } from "zod";
 import {
 	amendTx,
 	hide,
@@ -520,6 +521,25 @@ function listField(fields: Fields, key: string): string[] {
 }
 // #endregion FUNC_listField
 
+// #region FUNC_wholeNumber
+/** @purpose Give one whole-number field, so each route parses one integer in the same way. */
+function wholeNumber(
+	fields: Fields,
+	key: string,
+	min: number,
+	whenEmpty: number,
+	message: string,
+): number {
+	const parsed = z.coerce
+		.number()
+		.int()
+		.min(min)
+		.safeParse(text(fields, key) || whenEmpty);
+	if (!parsed.success) throw new MemlensError("Usage", message);
+	return parsed.data;
+}
+// #endregion FUNC_wholeNumber
+
 // #region FUNC_consoleSearch
 /**
  * @purpose Answer one search over the named scopes or each visible scope.
@@ -529,9 +549,13 @@ export function consoleSearch(
 	host: ConsoleHost,
 	fields: Fields,
 ): readonly IndexHit[] {
-	const raw = text(fields, "limit") || "10";
-	if (!/^\d+$/.test(raw))
-		throw new MemlensError("Usage", "The limit must be a whole number from 0.");
+	const limit = wholeNumber(
+		fields,
+		"limit",
+		0,
+		10,
+		"The limit must be a whole number from 0.",
+	);
 	const named = listField(fields, "scopes");
 	if (named.length === 0 && host.scopes.length === 0) {
 		debug("Search refused", { event: "search", hits: 0, scopes: 0 });
@@ -549,7 +573,7 @@ export function consoleSearch(
 			since: text(fields, "since"),
 			until: text(fields, "until"),
 			due: text(fields, "due") === "1",
-			limit: Number(raw),
+			limit,
 		},
 		nowIso(),
 	);
@@ -610,12 +634,13 @@ export function consoleOpen(
 			};
 		}
 		const row = targetRecord(host, scope, text(fields, "target"));
-		const offset = Number(text(fields, "offset") || "0");
-		if (!Number.isInteger(offset) || offset < 0)
-			throw new MemlensError(
-				"Usage",
-				"The offset must be a whole number from 0.",
-			);
+		const offset = wholeNumber(
+			fields,
+			"offset",
+			0,
+			0,
+			"The offset must be a whole number from 0.",
+		);
 		debug("Open answered", {
 			event: "open",
 			scope: key,
@@ -642,15 +667,20 @@ export async function consoleCatalog(
 	fields: Fields,
 	scope: ScopeKey,
 ): Promise<readonly SliceLine[]> {
-	const start = Number(text(fields, "start"));
-	const level = Number(text(fields, "level"));
-	if (
-		!Number.isInteger(start) ||
-		start < 0 ||
-		!Number.isInteger(level) ||
-		level < 1
-	)
-		throw new MemlensError("Usage", "The catalog target must be a range.");
+	const start = wholeNumber(
+		fields,
+		"start",
+		0,
+		0,
+		"The catalog target must be a range.",
+	);
+	const level = wholeNumber(
+		fields,
+		"level",
+		1,
+		0,
+		"The catalog target must be a range.",
+	);
 	debug("Catalog answered", { event: "catalog", start, level });
 	return readConsoleCatalog(host.store, host.config, scope, start, level);
 }
