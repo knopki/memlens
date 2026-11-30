@@ -668,6 +668,28 @@ describe("directions", () => {
 		assert.deepEqual(data.rest, ["p:a"]);
 	});
 
+	it("breaks an equal newest time by the scope key", () => {
+		const store = newStore();
+		for (const scope of ["p:c", "p:a", "p:b"]) {
+			addNote(store, {
+				id: scope,
+				pos: 0,
+				scope,
+				body: "row",
+				ts: T2,
+			});
+		}
+		const data = directionsData(
+			store,
+			["p:c", "p:b", "p:a"].map((scope) => scope as ScopeKey),
+			3,
+		);
+		assert.deepEqual(
+			data.lines.map((line) => line.scope),
+			["p:c", "p:b", "p:a"],
+		);
+	});
+
 	it("keeps the rank of a scope when an old note moves into it", () => {
 		const store = newStore();
 		const old = note(store, {
