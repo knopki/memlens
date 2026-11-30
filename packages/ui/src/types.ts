@@ -21,12 +21,7 @@ import type {
 } from "@memlens/core";
 
 // #region TYPE_View
-/**
- * @purpose Give one console read with the fields that the host adds to the core model.
- * @invariants `reviewPolicy` is present on the review read only. `proposals` is present on the
- *   proposals read only.
- * @keywords view, console, model, host, proposals, policy
- */
+/** @purpose Give one console read with the fields that the host adds to the core model. */
 export type View = ConsoleModel & {
 	profiles: string[];
 	path: string;
@@ -50,10 +45,7 @@ export type Job = {
 // #endregion TYPE_Job
 
 // #region TYPE_Selection
-/**
- * @purpose Hold the open target of the page and its answer.
- * @invariants A console open answers a note entry or the children of a range.
- */
+/** @purpose Hold the open target of the page and its answer. */
 export type Selection = { target: string; result: Opened };
 // #endregion TYPE_Selection
 

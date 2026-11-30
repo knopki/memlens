@@ -3,7 +3,6 @@
  * @purpose Give both console hosts one React record form, so a human creates, amends, or supersedes
  * a note from the shared component layer.
  * @scope The record form. NOT: persistence or transport.
- * @invariants The form renders nothing while the API holds no open dialog.
  * @invariants A field text goes into a control value or into a text node, never into markup.
  * @invariants The form holds the drafts only. The open dialog, the status text, and the save come
  * from the API.
@@ -52,8 +51,6 @@ export function NoteDialog({ api }: ScreenProps): JSX.Element | null {
  * @purpose Hold the drafts of one open record dialog.
  * @invariants The form takes its first values from the open dialog. A new dialog mounts a new form,
  * so a closed form leaves no draft behind.
- * @invariants The amend mode changes one record. The create mode and the supersede mode write a new
- * record, so both show the scope hint.
  */
 interface NoteFormProps {
 	readonly api: ConsoleApi;

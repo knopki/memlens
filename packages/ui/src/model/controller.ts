@@ -101,8 +101,6 @@ export interface ControllerOptions {
 /**
  * @purpose List the answers that name a range outside one job.
  * @invariants An answer line starts with a range id and a colon.
- * @param text - The answer text of the form.
- * @param wanted - The range ids of the job.
  */
 function unknownInputs(text: string, wanted: readonly string[]): string[] {
 	return text
@@ -136,7 +134,6 @@ function pageClipboard(): (text: string) => Promise<void> {
  * @purpose Build the actions of one console from its port, its storage, its store, and its address.
  * @invariants The controller keeps one status timer. A new message cancels the old timer.
  * @invariants A view answer of an older generation writes no state.
- * @param options - The parts that the shell supplies.
  */
 export function createConsoleController(
 	options: ControllerOptions,
@@ -304,7 +301,6 @@ export function createConsoleController(
 	 * @invariants A read without a runtime method, a failed read, and a read of an older watch write
 	 *  no state.
 	 * @invariants A read that waits keeps the earlier state. The next read starts after it ends.
-	 * @param token - The number of the watch that asks for the read.
 	 */
 	async function refreshRuntime(token: number): Promise<void> {
 		const read = port.runtime;
@@ -332,7 +328,6 @@ export function createConsoleController(
 	 * @purpose Start or stop the live read of the host runtime state.
 	 * @invariants A second start keeps the running watch, so a render adds no timer.
 	 * @invariants A host without a runtime method keeps no timer, so the standalone console is idle.
-	 * @param active - True starts the watch. False stops it.
 	 */
 	function watchRuntime(active: boolean): void {
 		if (!active) {
@@ -359,9 +354,6 @@ export function createConsoleController(
 	// #region FUNC_find
 	/**
 	 * @purpose Run the current search filters and keep the hits.
-	 * @invariants An answer of an older generation or of a newer search writes no hit.
-	 * @invariants A null search scope sends the selected scope of the console. An empty scope sends
-	 * each visible scope.
 	 */
 	async function find(step: Step): Promise<void> {
 		const token = get().generation;

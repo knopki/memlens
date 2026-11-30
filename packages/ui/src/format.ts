@@ -4,8 +4,6 @@
  * console shells and the model name one target in the same way.
  * @scope The line address, the line text, the local time, and the localised kind name. NOT: the
  * address grammar, the markup, the store reads, and the state.
- * @invariants Each helper takes no message function, except the kind name. It takes the function of
- * its host.
  * @keywords address, range, line, text, kind, label
  * #endregion moduleContract
  */
@@ -23,11 +21,7 @@ export const lineAddress = (key: string, line: SliceLine) =>
 		: renderRange(key, line.range);
 
 // #region FUNC_lineText
-/**
- * @purpose Give the text of one line.
- * @invariants A record line gives its body, a summary line gives its summary, and an assembled line
- * gives its text.
- */
+/** @purpose Give the text of one line. */
 export function lineText(line: SliceLine): string {
 	return line.kind === "record"
 		? line.body
@@ -38,11 +32,7 @@ export function lineText(line: SliceLine): string {
 // #endregion FUNC_lineText
 
 // #region FUNC_localTime
-/**
- * @purpose Format one ISO time string in the local zone of the browser, so a screen shows no UTC text.
- * @invariants An invalid input returns the raw string.
- * @param iso - The ISO time string of the host.
- */
+/** @purpose Format one ISO time string in the local zone of the browser, so a screen shows no UTC text. */
 export function localTime(iso: string): string {
 	const date = new Date(iso);
 	return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();

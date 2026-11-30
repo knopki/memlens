@@ -37,7 +37,6 @@ export type Translate = (
 /**
  * @purpose Hold the one status text of the page and its error flag.
  * @invariants The text goes into a text node. An empty text shows no status.
- * @invariants The shell shows the status line in the open dialog when a dialog is open.
  */
 export interface StatusLine {
 	readonly text: string;
@@ -95,7 +94,6 @@ export interface DialogState extends DialogPayload {
  * @invariants The state holds the status line and the open dialog. The DOM console kept them
  * outside the state object.
  * @invariants A new visit starts on the overview with no selection and no job.
- * @keywords state, model, screen, selection, search, job, status, dialog
  */
 export interface ConsoleState {
 	readonly model: View | undefined;
@@ -216,7 +214,6 @@ export type ActionFields = Readonly<Record<string, unknown>>;
  * compaction state. NOT: the console model.
  * @invariants The standalone host gives no runtime. The plugin host gives it.
  * @invariants The shape of this state is pending. See the UI specification.
- * @keywords runtime, session, snapshot, trigger, compaction
  */
 export interface ConsoleRuntime {
 	readonly session?: string;
@@ -253,11 +250,6 @@ export interface ConsoleRuntime {
 // #region INTERFACE_StorePort
 /**
  * @purpose Give the console one transport to the store, so each shell supplies its own backend.
- * @invariants The port holds no address. The shell supplies its transport.
- * @invariants The port gives the shapes of the CLI routes view, search, open, catalog, and action.
- * @usecases
- *  - View: controller => asks for one scope => gets the console model
- * @keywords port, transport, view, search, open, catalog, action, runtime
  */
 export interface StorePort {
 	view(query: ViewQuery): Promise<View>;
@@ -270,11 +262,7 @@ export interface StorePort {
 // #endregion INTERFACE_StorePort
 
 // #region INTERFACE_ConsoleStorage
-/**
- * @purpose Keep the language and theme choice between visits.
- * @invariants A blocked storage keeps the choice for this page only.
- * @keywords storage, language, theme, choice
- */
+/** @purpose Keep the language and theme choice between visits. */
 export interface ConsoleStorage {
 	read(key: string, fallback: string): string;
 	write(key: string, value: string): void;
@@ -284,8 +272,7 @@ export interface ConsoleStorage {
 // #region INTERFACE_SearchFilters
 /**
  * @purpose Hold the search filters of the search screen.
- * @invariants A null search scope follows the selected scope. An empty scope reads every visible
- * scope.
+ * @invariants A null search scope follows the selected scope.
  */
 export interface SearchFilters {
 	readonly query: string;
@@ -305,7 +292,6 @@ export interface SearchFilters {
  * @invariants A callback reports its error in the status line. A callback does not reject.
  * @invariants The shell reads the address and calls restore. The controller writes the address
  * through the shell.
- * @keywords action, navigate, open, search, dialog, language, theme, compaction
  */
 export interface ConsoleActions {
 	navigate(screen: Screen): Promise<void>;
@@ -351,8 +337,6 @@ export interface ConsoleActions {
  * @purpose Give a shell the state, the subscription, the text, and the actions of one console.
  * @invariants The state is the current snapshot. The subscribe function stays the same between
  * renders, so useSyncExternalStore is stable.
- * @invariants The text function gives the message of the language in the current state.
- * @keywords api, state, subscribe, text, actions
  */
 export interface ConsoleApi {
 	readonly state: ConsoleState;

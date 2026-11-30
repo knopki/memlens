@@ -30,7 +30,6 @@ import { useConsole } from "../use-console.js";
 // #region COMPONENT_ReviewTable
 /**
  * @purpose Show one list of notes with the review date and the five record actions.
- * @invariants The table states the count of its rows. An empty table states that fact.
  * @invariants The delete action follows the delete permission of the view.
  */
 interface ReviewTableProps {

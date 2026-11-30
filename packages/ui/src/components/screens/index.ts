@@ -4,8 +4,6 @@
  *   name and holds no per-screen switch.
  * @scope The seven screen components and their common prop type.
  *   NOT: the screens, the shell, the transport, and the styles.
- * @invariants Each screen takes one `ScreenProps` and reads the state and the actions from its API.
- * @invariants The registry holds one entry for each name of `SCREENS`.
  * @keywords screens, registry, component, shell, route
  * #endregion moduleContract
  */
@@ -22,11 +20,7 @@ import { Search } from "./search.js";
 import { TreeView } from "./tree.js";
 
 // #region CONST_SCREEN_COMPONENTS
-/**
- * @purpose Give the component of each console screen, so a shell draws the current screen from its
- *   name.
- * @invariants The keys are the seven names of `SCREENS`. A missing name fails the type check.
- */
+/** @purpose Give the component of each console screen, so a shell draws the current screen from its name. */
 export const SCREEN_COMPONENTS: Record<Screen, ComponentType<ScreenProps>> = {
 	overview: Overview,
 	tree: TreeView,

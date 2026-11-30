@@ -7,8 +7,6 @@
  * @invariants The note body and its document go into text nodes, never into markup.
  * @invariants The provenance rows come from the open answer, so the inspector reads no record row of
  *   the scope.
- * @invariants A page without a selection renders no inspector.
- * @invariants The component holds no style, no transport, and no address.
  * @keywords inspector, note, provenance, action, delete, amend, component
  * #endregion moduleContract
  */

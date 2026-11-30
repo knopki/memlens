@@ -5,8 +5,6 @@
  * @scope The write to the browser history and the popstate listener. NOT: the route format, the
  * read of the query text, the state rules, and the markup.
  * @invariants A write keeps the path of the page, so the host serves the same page for each place.
- * @invariants A repeated address writes nothing, so a second click on the live scope adds no entry.
- * @dependencies READS: the page address; WRITES: the browser history
  * @keywords address, route, history, pushstate, replacestate, popstate
  * #endregion moduleContract
  */
@@ -29,10 +27,7 @@ export function writeAddress(route: Route, step: Step): void {
 // #endregion FUNC_writeAddress
 
 // #region FUNC_watchAddress
-/**
- * @purpose Call one step for each browser back or forward move.
- * @invariants The returned function removes the listener.
- */
+/** @purpose Call one step for each browser back or forward move. */
 export function watchAddress(onMove: () => void): () => void {
 	window.addEventListener("popstate", onMove);
 	return () => {

@@ -7,7 +7,6 @@
  * @invariants A read sends no body. An action sends a JSON object.
  * @invariants A failed answer gives the message of its error field. An answer that is not JSON gives
  * a status message.
- * @dependencies USES API: the CLI host HTTP routes
  * @keywords transport, http, port, fetch, json, error
  * #endregion moduleContract
  */
@@ -24,7 +23,6 @@ const english: Translate = (key, values = {}) =>
 // #region FUNC_query
 /**
  * @purpose Build the query text of one read.
- * @param fields - The fields of the read, in the order of the route.
  */
 function query(fields: Record<string, string>): string {
 	return new URLSearchParams(fields).toString();
@@ -34,9 +32,6 @@ function query(fields: Record<string, string>): string {
 // #region FUNC_request
 /**
  * @purpose Read one answer and surface its error.
- * @invariants A read sends `cache: "no-store"`. An action sends a JSON object.
- * @invariants A body that is not JSON gives the status message. A failed answer gives the error text
- * of its body.
  */
 async function request<T>(
 	t: Translate,
@@ -73,8 +68,6 @@ async function request<T>(
 // #region FUNC_createHttpPort
 /**
  * @purpose Build the HTTP port of one host.
- * @param base - The route prefix of the host. The standalone host gives `/api`.
- * @param t - The text function of a broken answer. The default gives English.
  * @invariants The port keeps the paths of the CLI routes: view, search, open, catalog, and action.
  */
 export function createHttpPort(

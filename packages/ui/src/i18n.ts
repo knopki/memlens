@@ -239,7 +239,6 @@ export const MESSAGES: Readonly<Record<Lang, Table>> = {
 // #region FUNC_messages
 /**
  * @purpose Give the table of one language with the English fallback.
- * @invariants An unknown code gives English. A missing key gives the English text.
  */
 export function messages(code: string): Table {
 	const lang = code.slice(0, 2) as Lang;
@@ -252,7 +251,6 @@ export function messages(code: string): Table {
 // #region FUNC_fill
 /**
  * @purpose Replace each {name} placeholder in one message.
- * @invariants An absent value keeps the placeholder out of the text and writes nothing.
  */
 export function fill(
 	text: string,

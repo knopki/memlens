@@ -6,8 +6,6 @@
  * @invariants The filter drafts start from the search filters of the API state, so a restored
  * address shows its own values.
  * @invariants A hit body goes into text nodes. The words of the query mark the matches.
- * @invariants A hit address splits into the scope prefix and the position, so the column cuts the
- * prefix and keeps the position.
  * @keywords search, find, hit, filter, kind, due, highlight, scope, react
  * #endregion moduleContract
  */
@@ -226,8 +224,6 @@ function SearchScreen({ api }: ScreenProps): JSX.Element {
 /**
  * @purpose Show one hit and open its target.
  * @invariants The selected hit takes the sel class.
- * @invariants The address is two spans: the scope prefix and the position. The column gives the
- * prefix a cut and the position a free space, so a long address keeps the position.
  */
 interface HitRowProps {
 	readonly api: ConsoleApi;

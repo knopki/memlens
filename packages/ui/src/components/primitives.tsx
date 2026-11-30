@@ -20,7 +20,6 @@ import { Fragment, type ReactNode, useEffect, useRef } from "react";
 // #region COMPONENT_Icon
 /**
  * @purpose Show one decorative navigation glyph.
- * @invariants The glyph takes no accessible name. The button around it gives the name.
  */
 export interface IconProps {
 	readonly path: string;
@@ -88,7 +87,6 @@ export function Button({
 // #region COMPONENT_TextInput
 /**
  * @purpose Give one text input with a controlled value.
- * @invariants The value arrives through props. The caller keeps it.
  */
 export interface TextInputProps {
 	readonly value: string;
@@ -148,7 +146,6 @@ export function TextInput({
 // #region COMPONENT_TextArea
 /**
  * @purpose Give one text area with a controlled value.
- * @invariants The value arrives through props. The caller keeps it.
  */
 export interface TextAreaProps {
 	readonly value: string;
@@ -236,7 +233,6 @@ export function Select({
 // #region COMPONENT_Field
 /**
  * @purpose Give one labelled control with an optional hint.
- * @invariants The hint follows the label, so the stylesheet keeps the field layout.
  */
 export interface FieldProps {
 	readonly label: string;
@@ -288,7 +284,6 @@ export function FilterBar({ filters }: FilterBarProps): JSX.Element {
 // #region COMPONENT_Panel
 /**
  * @purpose Give one panel with its title and its optional right text.
- * @invariants The right text states a count or a budget.
  */
 export interface PanelProps {
 	readonly title: string;
@@ -390,7 +385,6 @@ export function widthPercent(used: number, limit: number): number {
 // #region COMPONENT_Meter
 /**
  * @purpose Give one meter of a used limit.
- * @invariants The inner bar carries the width of the value. The stylesheet holds the rest.
  */
 export interface MeterProps {
 	readonly used: number;
@@ -431,7 +425,6 @@ export function Chip({ label, value, warn = false }: ChipProps): JSX.Element {
 /**
  * @purpose Show the one status text of the page.
  * @invariants The text goes into a text node. The error class marks a failed action.
- * @invariants The line holds a class and no id, so one page holds more than one line.
  */
 export interface StatusLineProps {
 	readonly text: string;

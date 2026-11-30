@@ -4,7 +4,6 @@
  * screens name a line kind in the same way.
  * @scope The kind labels, the legend, and the children panel. NOT: the line row and the open calls.
  * @invariants Each text comes from the message table of the api.
- * @invariants The panel states the count of its rows. An empty panel states that fact.
  * @keywords legend, children, line, kind, panel, react
  * #endregion moduleContract
  */
@@ -48,7 +47,6 @@ export function Legend({ api, kinds }: LegendProps): JSX.Element {
 // #region COMPONENT_ChildrenPanel
 /**
  * @purpose Show the panel of the children of one open range.
- * @invariants The panel states the count of its rows. An empty panel states that fact.
  */
 export interface ChildrenPanelProps {
 	readonly api: ConsoleApi;

@@ -6,8 +6,6 @@
  * the host calls and the address.
  * @invariants A range line opens its children, and a note line opens its record. A temporary line
  * shows the text of its range.
- * @invariants The live count of the scope comes from the scope panel. The range title comes from the
- * open children, so the screen reads no record row and no node row.
  * @keywords tree, frontier, line, range, note, inspector, react
  * #endregion moduleContract
  */
@@ -92,10 +90,6 @@ function ChildLine({ api, line }: ChildLineProps): JSX.Element {
 // #region COMPONENT_TreeView
 /**
  * @purpose Show the frontier of the selected scope beside the inspector.
- * @invariants A range line opens its children, and a note line opens its record. A temporary line
- * shows the text of its range.
- * @invariants The live count of the scope comes from the scope panel. The range title comes from the
- * open children, so the screen reads no record row and no node row.
  */
 export function TreeView({ api }: ScreenProps): JSX.Element | null {
 	const state = useConsole(api);
