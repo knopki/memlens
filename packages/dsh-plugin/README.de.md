@@ -136,8 +136,8 @@ Ein Kind mit `off` bekommt kein Speicherwerkzeug und keinen Speicherkontext. Ein
 Kindes sammelt sich unter der Sitzungs-ID des Kindes. Der Elternteil bekommt eine Berichtszeile für
 jeden Vorschlag, wenn das Kind endet.
 
-Nur die CLI und die Konsole ändern, schwärzen, nehmen an und verwerfen. Der Speicher verwirft einen
-abgelaufenen Vorschlag ohne Menschen.
+Nur die CLI und die Konsole ändern, schwärzen, nehmen an und verwerfen. Ein Vorschlag bleibt offen,
+bis ein Mensch ihn entscheidet.
 
 ### Version
 

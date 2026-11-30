@@ -134,8 +134,8 @@ Un hijo `off` no recibe ninguna herramienta de memoria y ningún contexto de mem
 de un hijo se acumula bajo el id de sesión del hijo. El padre recibe una línea de informe por cada
 propuesta cuando el hijo termina.
 
-Solo la CLI y la consola modifican, censuran, aceptan y descartan. El almacén descarta una propuesta
-caducada sin ninguna persona.
+Solo la CLI y la consola modifican, censuran, aceptan y descartan. Una propuesta permanece abierta
+hasta que una persona la decide.
 
 ### Versión
 

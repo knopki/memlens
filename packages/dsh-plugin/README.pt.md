@@ -132,8 +132,8 @@ Um filho `off` não recebe ferramenta de memória nem contexto de memória. Uma 
 junta sob o id de sessão do filho. O pai recebe uma linha de relato para cada proposta quando o filho
 termina.
 
-Só a CLI e o console emendam, apagam, aceitam e descartam. O armazenamento descarta uma proposta
-expirada sem intervenção humana.
+Só a CLI e o console emendam, apagam, aceitam e descartam. Uma proposta fica aberta até uma pessoa
+decidir.
 
 ### Versão
 

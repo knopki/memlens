@@ -135,8 +135,8 @@ Un enfant `off` ne reçoit aucun outil de mémoire et aucun contexte de mémoire
 d'enfant se collecte sous l'id de session de l'enfant. Le parent reçoit une ligne de rapport pour
 chaque proposition quand l'enfant se termine.
 
-Seuls la CLI et la console modifient, expurgent, acceptent et rejettent. Le stockage rejette une
-proposition expirée sans humain.
+Seuls la CLI et la console modifient, expurgent, acceptent et rejettent. Une proposition reste
+ouverte jusqu'à ce qu'un humain la décide.
 
 ### Version
 
