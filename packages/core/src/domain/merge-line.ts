@@ -15,7 +15,7 @@ import type { ScopeKey } from "../types/primitives.js";
 import type { BuildChild, BuildInput } from "../types/tree.js";
 import { dateSpan } from "./date-span.js";
 import { dayOf } from "./day.js";
-import { cutAtWord, LINE_LIMIT } from "./tree.js";
+import { address, cutAtWord, LINE_LIMIT } from "./tree.js";
 
 const debug = debuglog("memlens:merge-line");
 
@@ -122,8 +122,7 @@ export function childLine(child: BuildChild): string {
 		return `#${child.pos} ${dayOf(child.ts)}\n${child.body}${child.preview ? `\n${child.preview}` : ""}`;
 	if (child.pos !== undefined)
 		return `#${child.pos} ${dateSpan(child.ts_from, child.ts_to)}\n${child.summary}`;
-	const end = child.range.start + 2 ** child.range.level - 1;
-	return `#${child.range.start}-${end} ${dateSpan(child.ts_from, child.ts_to)}\n${child.summary}`;
+	return `${address(child.range)} ${dateSpan(child.ts_from, child.ts_to)}\n${child.summary}`;
 }
 // #endregion FUNC_childLine
 
@@ -132,10 +131,6 @@ function scopeChild(key: ScopeKey, child: BuildChild): string {
 		return `[${key}] ${dayOf(child.ts)}\n${child.body}${child.preview ? `\n${child.preview}` : ""}`;
 	return `[${key}] ${dateSpan(child.ts_from, child.ts_to)}\n${child.summary}`;
 }
-
-/** The address text of a range. */
-export const address = (range: { start: number; level: number }): string =>
-	`#${range.start}-${range.start + 2 ** range.level - 1}`;
 
 const textOf = (child: BuildChild): string =>
 	child.kind === "record"

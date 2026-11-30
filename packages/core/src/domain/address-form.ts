@@ -12,6 +12,7 @@
  */
 
 import type { Pos, Range } from "../types/tree.js";
+import { address } from "./tree.js";
 
 // #region FUNC_renderAddress
 /**
@@ -29,7 +30,7 @@ export function renderAddress(
 // #endregion FUNC_renderAddress
 
 export const renderRange = (scope: string | null, range: Range): string =>
-	renderAddress(scope, range.start, range.start + 2 ** range.level - 1);
+	`${scope ?? ""}${address(range)}`;
 
 // #region FUNC_readRange
 /**
