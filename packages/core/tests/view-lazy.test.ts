@@ -1,9 +1,12 @@
 /**
  * #region moduleContract
  * @modulecontract
- * @purpose Prove that a view reads only the rows that a screen needs, and that each lazy read gives the former lines.
- * @scope The statements of the load, the counts, the slice, the open of a range, and the text of a temporary line.
- * @invariants A test counts the statements of one store handle through a spy on its prepare method.
+ * @purpose Prove that a view reads only the rows that a screen needs, that no line loads a whole
+ *   document, and that each lazy read gives the former lines.
+ * @scope The statements of the load, the counts, the slice, the open of a range, and the text of a
+ *   temporary line.
+ * @invariants A test counts the statements of one store handle and the text that they return through
+ *   a spy on its prepare method.
  * @keywords test, view, lazy, statements, document, summary, slice, open, text
  * #endregion moduleContract
  */
@@ -17,10 +20,17 @@ import { resolveConfig } from "../src/config/merge.js";
 import type { ResolvedConfig } from "../src/domain/config-types.js";
 import { consoleOpen } from "../src/domain/console-backend.js";
 import { dateSpan } from "../src/domain/date-span.js";
-import { LINE_LIMIT } from "../src/domain/tree.js";
+import {
+	cutAtWord,
+	joinBody,
+	LINE_LIMIT,
+	noteText,
+} from "../src/domain/tree.js";
 import { publishJoin, readBuild } from "../src/store/build.js";
 import { amend, hide, note } from "../src/store/notes.js";
 import { Store } from "../src/store/store.js";
+import type { Note } from "../src/store/types.js";
+import type { View } from "../src/store/view.js";
 import {
 	candidatesOf,
 	lineCountOf,
@@ -28,11 +38,15 @@ import {
 	liveIn,
 	loadView,
 	maintenanceOf,
+	nodeAt,
+	nodeValid,
 	sliceOf,
+	textOfRange,
 	topLineOf,
 	totalOf,
 } from "../src/store/view.js";
 import type { ScopeKey } from "../src/types/primitives.js";
+import type { Range } from "../src/types/tree.js";
 
 const TIME = "2026-11-19T10:00:00.000Z";
 
@@ -53,15 +67,29 @@ interface StatementCall {
 	readonly kind: "get" | "all";
 }
 
-/** Watch each prepare and each call of one test store, so a test counts reads. */
-function watchStatements(store: Store): {
-	readonly sql: string[];
-	readonly calls: StatementCall[];
-} {
+/** Count the characters of each text value that one read returns, so a test measures the loaded text. */
+function textChars(value: unknown): number {
+	if (value === null || value === undefined) return 0;
+	if (Array.isArray(value))
+		return value.reduce(
+			(sum: number, item: unknown) => sum + textChars(item),
+			0,
+		);
+	if (typeof value === "object")
+		return Object.values(value as Record<string, unknown>).reduce(
+			(sum: number, item: unknown) => sum + textChars(item),
+			0,
+		);
+	return typeof value === "string" ? value.length : 0;
+}
+
+/** Watch each prepare and each call of one test store, so a test counts reads and their text. */
+function watchStatements(store: Store) {
 	const db = store.handle();
 	const original = db.prepare.bind(db);
 	const sql: string[] = [];
 	const calls: StatementCall[] = [];
+	const watch = { sql, calls, chars: 0 };
 	vi.spyOn(db, "prepare").mockImplementation(((text: string) => {
 		const normalized = text.replace(/\s+/g, " ");
 		sql.push(normalized);
@@ -69,18 +97,22 @@ function watchStatements(store: Store): {
 			get: (...args: unknown[]) => unknown;
 			all: (...args: unknown[]) => unknown;
 		};
+		const counted = (row: unknown) => {
+			watch.chars += textChars(row);
+			return row;
+		};
 		return {
 			get: (...args: unknown[]) => {
 				calls.push({ sql: normalized, kind: "get" });
-				return statement.get(...args);
+				return counted(statement.get(...args));
 			},
 			all: (...args: unknown[]) => {
 				calls.push({ sql: normalized, kind: "all" });
-				return statement.all(...args);
+				return counted(statement.all(...args));
 			},
 		} as unknown as ReturnType<typeof db.prepare>;
 	}) as typeof db.prepare);
-	return { sql, calls };
+	return watch;
 }
 
 /** The statement calls of one watch that match one text. */
@@ -206,7 +238,7 @@ it("loads the slot index and the node keys, and no document and no summary", () 
 	expect(watch.calls).toHaveLength(INDEX_READS);
 });
 
-it("reads one summary per displayed node and one document per displayed leaf", () => {
+it("reads one summary per displayed node and one record row per displayed leaf", () => {
 	const store = newStore();
 	const scope: ScopeKey = "project:a";
 	addLive(store, scope, 8);
@@ -227,6 +259,94 @@ it("reads one summary per displayed node and one document per displayed leaf", (
 	// The records of the first slice read no leaf again.
 	expect(reads(watch, leafRow)).toHaveLength(8);
 	expect(reads(watch, nodeRow)).toHaveLength(summaries);
+	// A summary and a record load no document.
+	expect(watch.sql.some((sql) => /longform/.test(sql))).toBe(false);
+});
+
+it("reads one head of one line per leaf under a temporary line, and no whole document", () => {
+	const store = newStore();
+	const scope: ScopeKey = "project:a";
+	const count = 64;
+	const document = "d".repeat(5000);
+	for (let pos = 0; pos < count; pos += 1)
+		addNote(store, scope, pos, `note ${pos}`, document);
+	const view = loadView(store.handle(), scope);
+	const watch = watchStatements(store);
+	expect(topLineOf(view)?.kind).toBe("temporary");
+	// Each leaf reads a body of at most 7 characters and a head that fills one line.
+	expect(watch.chars).toBeGreaterThan(0);
+	expect(watch.chars).toBeLessThan(count * (LINE_LIMIT + 8));
+});
+
+/** The text of one range from the whole rows, as the former assembly built it from the documents. */
+function wholeText(
+	notes: ReadonlyMap<number, Note>,
+	view: View,
+	range: Range,
+	limit: number,
+): string {
+	if (limit <= 0) return "";
+	if (range.level === 0) {
+		const note = notes.get(range.start);
+		return note === undefined || note.state !== "live"
+			? ""
+			: noteText(note.body, note.longform, limit);
+	}
+	const node = nodeAt(view, range.level, range.start);
+	if (node !== undefined && nodeValid(view, node))
+		return node.summary.slice(0, limit);
+	const half = range.level - 1;
+	const width = 2 ** half;
+	return joinBody(
+		wholeText(notes, view, { start: range.start, level: half }, limit),
+		wholeText(notes, view, { start: range.start + width, level: half }, limit),
+		limit,
+	);
+}
+
+it("keeps the text of each range equal to the text of the whole documents", () => {
+	const store = newStore();
+	const scope: ScopeKey = "project:t";
+	const long = 3000;
+	addNote(store, scope, 0, "first body");
+	addNote(store, scope, 1, "second body");
+	addNote(store, scope, 2, "short", "L".repeat(long));
+	addNote(store, scope, 3, "😀 emoji", "😀".repeat(long));
+	addNote(store, scope, 4, "b".repeat(LINE_LIMIT - 1), "tail");
+	addNote(store, scope, 5, "x".repeat(LINE_LIMIT + 50), "tail");
+	addNote(store, scope, 6, "nul doc", `L\0M${"x".repeat(long)}`);
+	addNote(store, scope, 7, "hidden", "H".repeat(long));
+	hide(store, `note-${scope}-7`);
+	const read = readBuild(store, scope, 1, 0);
+	expect(read.ok).toBe(true);
+	expect(publishJoin(store, scope, 1, 0, read).ok).toBe(true);
+	const view = loadView(store.handle(), scope);
+	const notes = new Map(view.notes.map((note) => [note.pos, note]));
+	const top: Range = { start: 0, level: 3 };
+	const ranges: Range[] = [
+		top,
+		{ start: 0, level: 2 },
+		{ start: 4, level: 2 },
+		{ start: 0, level: 1 },
+		{ start: 2, level: 1 },
+		{ start: 6, level: 1 },
+		...[0, 1, 2, 3, 4, 5, 6, 7].map((start) => ({ start, level: 0 })),
+	];
+	// A second read of one limit uses the cache, and a new limit reads a new head.
+	for (const limit of [LINE_LIMIT, 100, LINE_LIMIT]) {
+		for (const range of ranges) {
+			expect(textOfRange(view, range, limit)).toBe(
+				cutAtWord(wholeText(notes, view, range, limit), limit),
+			);
+		}
+	}
+	const line = topLineOf(view);
+	expect(line?.kind === "temporary" ? line.text : "").toBe(
+		cutAtWord(wholeText(notes, view, top, LINE_LIMIT), LINE_LIMIT),
+	);
+	expect(textOfRange(view, { start: 0, level: 1 })).toBe(
+		"first body; second body",
+	);
 });
 
 it("reads each leaf under a temporary line once, and no list of rows", () => {
