@@ -6,8 +6,9 @@
  * the candidate ranges, the maintenance counts, the join text, and the slice lines.
  * NOT: model calls, node publication, and the store lock.
  * @invariants A read of the view uses the one handle of the caller and opens no long transaction.
- * The load reads the slot index and the node keys. A document or a summary loads on the first read of
- * its row. The caller reads each accessor before it ends the read that loaded the view.
+ * The load reads the slot index and the node keys. A document or a summary loads on the first read
+ * of its row. A line reads the body of a note and the head of its document, and never a whole
+ * document. The caller reads each accessor before it ends the read that loaded the view.
  * @keywords view, frontier, slice, node, note, validity, join, temporary, slot, lazy
  * #endregion moduleContract
  */
@@ -56,6 +57,19 @@ interface Entry {
 /** The stored keys of one node row, without its summary. */
 type NodeKeys = Pick<Node, "level" | "start" | "built_v" | "a_key" | "b_key">;
 
+/** The time and the body of one note, as a record line shows them. The document stays in the store. */
+interface RecordRow {
+	readonly ts: string;
+	readonly body: string;
+}
+
+/**
+ * The text columns of one note for one line limit. The head holds the characters of the document
+ * that the limit can show below the body and the newline. The query reads a document with an
+ * embedded NUL as a whole, because substr stops at a NUL.
+ */
+const NOTE_TEXT_SQL = `SELECT body, CASE WHEN instr(CAST(longform AS BLOB), x'00') > 0 THEN longform ELSE substr(longform, 1, max(1, ? - length(body) - 1)) END AS head FROM notes WHERE scope = ? AND pos = ?`;
+
 /** The slot index and the node keys of one scope, as the load of the view reads them. */
 interface Index {
 	readonly notes: ReadonlyMap<Pos, Entry>;
@@ -70,7 +84,8 @@ interface State {
 	readonly db: DatabaseSync;
 	readonly scope: ScopeKey;
 	readonly index: Index;
-	readonly noteRows: Map<Pos, Note | undefined>;
+	readonly recordRows: Map<Pos, RecordRow | undefined>;
+	readonly textRows: Map<string, string>;
 	readonly nodeRows: Map<string, Node | undefined>;
 }
 
@@ -128,7 +143,8 @@ export function loadView(db: DatabaseSync, scope: ScopeKey): View {
 		db,
 		scope,
 		index,
-		noteRows: new Map(),
+		recordRows: new Map(),
+		textRows: new Map(),
 		nodeRows: new Map(),
 	});
 	debug("View loaded", {
@@ -208,18 +224,45 @@ function liveInIndex(index: Index, from: Pos, to: Pos): boolean {
 	return first < index.slots.length && (index.slots[first] ?? Infinity) < to;
 }
 
-// #region FUNC_noteAt
-/** @purpose Give the note row of one slot, or undefined. The first read of a slot loads its row. */
-function noteAt(state: State, pos: Pos): Note | undefined {
-	if (!state.noteRows.has(pos)) {
+// #region FUNC_recordAt
+/** @purpose Give the time and the body of one slot, or undefined. The first read of a slot loads its row. */
+function recordAt(state: State, pos: Pos): RecordRow | undefined {
+	if (!state.recordRows.has(pos)) {
 		const row = state.db
-			.prepare(`SELECT ${NOTE_COLUMNS} FROM notes WHERE scope = ? AND pos = ?`)
+			.prepare("SELECT ts, body FROM notes WHERE scope = ? AND pos = ?")
 			.get(state.scope, pos);
-		state.noteRows.set(pos, row === undefined ? undefined : noteFromRow(row));
+		state.recordRows.set(
+			pos,
+			row === undefined
+				? undefined
+				: { ts: String(row.ts), body: String(row.body) },
+		);
 	}
-	return state.noteRows.get(pos);
+	return state.recordRows.get(pos);
 }
-// #endregion FUNC_noteAt
+// #endregion FUNC_recordAt
+
+// #region FUNC_noteTextAt
+/**
+ * @purpose Give the text of one live note within one line limit, and load no whole document.
+ * @invariants The text equals the text of the whole document. The first read of a slot and a limit
+ * loads the body and the head of the document, and the cache holds that text only.
+ */
+function noteTextAt(state: State, pos: Pos, limit: number): string {
+	if (state.index.notes.get(pos)?.state !== "live") return "";
+	const key = `${pos}:${limit}`;
+	let text = state.textRows.get(key);
+	if (text === undefined) {
+		const row = state.db.prepare(NOTE_TEXT_SQL).get(limit, state.scope, pos);
+		text =
+			row === undefined
+				? ""
+				: noteText(String(row.body), nullable(row.head), limit);
+		state.textRows.set(key, text);
+	}
+	return text;
+}
+// #endregion FUNC_noteTextAt
 
 // #region FUNC_nodeRowAt
 /** @purpose Give the node row of one range, or undefined. The first read of a range loads its row. */
@@ -402,16 +445,13 @@ function halves(range: Range): readonly [Range, Range] {
 // #region FUNC_rangeText
 /**
  * @purpose Assemble the text of one range from the rows, without a model call.
- * @invariants A live note gives its body and its longform. A valid node gives its summary.
- * Another range joins the two half texts within the limit. A hidden or deleted note gives no text.
+ * @invariants A live note gives the text of its body and the head of its document. A valid node gives
+ * its summary. Another range joins the two half texts within the limit. A hidden or deleted note
+ * gives no text and no row read.
  */
 function rangeText(state: State, range: Range, limit: number): string {
 	if (limit <= 0) return "";
-	if (range.level === 0) {
-		const note = noteAt(state, range.start);
-		if (note === undefined || note.state !== "live") return "";
-		return noteText(note.body, note.longform, limit);
-	}
+	if (range.level === 0) return noteTextAt(state, range.start, limit);
 	const node = validNodeAt(state, range.level, range.start);
 	if (node !== undefined) return node.summary.slice(0, limit);
 	const [left, right] = halves(range);
@@ -476,29 +516,32 @@ function periodOf(
 export function lineOf(view: View, range: Range): SliceLine {
 	const state = stateOf(view);
 	if (range.level === 0) {
-		const note =
+		const record =
 			state.index.notes.get(range.start)?.state === "live"
-				? noteAt(state, range.start)
+				? recordAt(state, range.start)
 				: undefined;
-		if (note !== undefined)
+		if (record !== undefined)
 			return {
 				kind: "record",
 				pos: range.start,
-				from: note.ts,
-				to: note.ts,
-				body: note.body,
+				from: record.ts,
+				to: record.ts,
+				body: record.body,
 			};
 	}
 	const node = validNodeAt(state, range.level, range.start);
 	const period = periodOf(state.index, range);
 	if (node !== undefined)
 		return { kind: "summary", range, ...period, summary: node.summary };
-	return {
-		kind: "temporary",
-		range,
-		...period,
-		text: cutAtWord(rangeText(state, range, LINE_LIMIT), LINE_LIMIT),
-	};
+	const text = cutAtWord(rangeText(state, range, LINE_LIMIT), LINE_LIMIT);
+	debug("Temporary line assembled", {
+		event: "temporary",
+		scope: view.scope,
+		start: range.start,
+		level: range.level,
+		chars: text.length,
+	});
+	return { kind: "temporary", range, ...period, text };
 }
 // #endregion FUNC_lineOf
 
