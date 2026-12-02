@@ -170,6 +170,11 @@ The plugin registers the memory tools in the context of each agent.
 | `memory_review` | main agent           | Gives the due records, or marks the reviewed records.                   |
 | `memory_map`    | main agent, subagent | Gives the visible scopes, or the tree slice of one scope.               |
 
+Search matches any positive word. Notes that match all positive words precede partial matches.
+Within each group, FTS5 rank sets the order, then the newest time, scope, and id resolve ties.
+A word with a leading minus excludes a note from both groups.
+A short positive or negative word under the trigram tokenizer uses literal containment, with the newest notes first within each group.
+
 A write carries the time of the note, and the write time is the default. The store ranks the note by
 that time.
 

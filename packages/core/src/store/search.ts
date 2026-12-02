@@ -62,11 +62,14 @@ interface Query {
 	/** The FTS5 expression, or null when no positive word exists. */
 	readonly expr: string | null;
 
+	/** The FTS5 expression for all positive words. */
+	readonly allExpr: string | null;
+
 	/** The positive words, in query order. */
 	readonly positive: readonly string[];
 
-	/** The count of exclusion words. */
-	readonly excluded: number;
+	/** The exclusion words, without the leading minus. */
+	readonly excluded: readonly string[];
 }
 
 // #region FUNC_parseQuery
@@ -79,54 +82,43 @@ interface Query {
  */
 function parseQuery(query: string): Query {
 	const words = query.split(/\s+/).filter(Boolean);
-	const required: string[] = [];
-	const excluded: string[] = [];
 	const positive: string[] = [];
+	const excluded: string[] = [];
 	for (const word of words) {
-		const phrase = `"${word.replaceAll('"', '""')}"*`;
-		if (word.startsWith("-") && word.length > 1) excluded.push(phrase);
-		else {
-			required.push(phrase);
-			positive.push(word);
-		}
+		if (word.startsWith("-") && word.length > 1) excluded.push(word.slice(1));
+		else positive.push(word);
 	}
-	let expr: string | null = null;
-	if (required.length) {
-		const group = `(${required.join(" AND ")})`;
-		expr = excluded.length ? `${group} NOT (${excluded.join(" OR ")})` : group;
-	}
+	const phrase = (word: string) => `"${word.replaceAll('"', '""')}"*`;
+	const terms = positive.map(phrase);
+	const allExpr = terms.length ? `(${terms.join(" AND ")})` : null;
+	let expr = terms.length ? `(${terms.join(" OR ")})` : null;
+	if (expr !== null && excluded.length)
+		expr += ` NOT (${excluded.map(phrase).join(" OR ")})`;
 	debug("Query parsed", {
 		event: "parse",
 		words: words.length,
-		required: required.length,
+		positive: positive.length,
 		excluded: excluded.length,
 	});
 	return {
 		empty: words.length === 0,
 		expr,
+		allExpr,
 		positive,
-		excluded: excluded.length,
+		excluded,
 	};
 }
 // #endregion FUNC_parseQuery
 
-// #region FUNC_literalWord
-/**
- * @purpose Keep a short CJK word searchable when the trigram index cannot match it.
- * @invariants The fallback needs a trigram tokenizer and a positive word under three characters.
- */
-function literalWord(
+// #region FUNC_needsLiteralScan
+/** @purpose Keep short query words effective when the trigram index cannot match them. */
+function needsLiteralScan(
 	tokenizer: string,
-	positive: readonly string[],
-): string | null {
-	if (!tokenizer.includes("trigram")) return null;
-	let shortest: string | null = null;
-	for (const word of positive)
-		if (word.length < 3 && (shortest === null || word.length < shortest.length))
-			shortest = word;
-	return shortest;
+	words: readonly string[],
+): boolean {
+	return tokenizer.includes("trigram") && words.some((word) => word.length < 3);
 }
-// #endregion FUNC_literalWord
+// #endregion FUNC_needsLiteralScan
 
 function likePattern(word: string): string {
 	const escaped = word.replace(/[\\%_]/g, (char) => `\\${char}`);
@@ -225,10 +217,10 @@ function filterSql(filter: FindFilter, now: IsoTime): SqlTail {
 // #region FUNC_search
 /**
  * @purpose Give the hits of one find, so the tools, the CLI, and the console share one answer.
- * @invariants The order is by rank, then the newest ts, then scope, then id.
+ * @invariants Full matches precede partial matches. Each group orders by rank, then the newest ts, scope, and id.
  * @invariants An empty query lists each matching live row in the ts order. An exclusion-only query
  * gives no hit.
- * @invariants A trigram index with a short positive word uses a bounded literal containment scan.
+ * @invariants A trigram index with a short query word uses literal containment and the newest ts within each group.
  */
 export function search(
 	store: Store,
@@ -243,22 +235,21 @@ export function search(
 	const tail = filterSql(filter, now);
 	const parsed = parseQuery(filter.query ?? "");
 	if (parsed.empty) return searchAll(db, tail, limit);
-	if (parsed.expr === null) {
+	if (parsed.expr === null || parsed.allExpr === null) {
 		debug("Search refused", {
 			event: "search",
 			path: "none",
 			hits: 0,
 			scopes: tail.scopes,
 			limit,
-			excluded: parsed.excluded,
+			excluded: parsed.excluded.length,
 		});
 		return [];
 	}
 	const tokenizer = store.meta("fts_tokenizer") ?? "";
-	const word = literalWord(tokenizer, parsed.positive);
-	return word !== null
-		? literalScan(db, word, tail, limit)
-		: searchFts(db, parsed.expr, tail, limit);
+	return needsLiteralScan(tokenizer, [...parsed.positive, ...parsed.excluded])
+		? literalScan(db, parsed.positive, parsed.excluded, tail, limit)
+		: searchFts(db, parsed.expr, parsed.allExpr, tail, limit);
 }
 // #endregion FUNC_search
 
@@ -291,23 +282,25 @@ function searchAll(
 // #endregion FUNC_searchAll
 
 // #region FUNC_searchFts
-/** @purpose Match the query through the index and give the hits in rank order. */
+/** @purpose Match any positive word through the index and place full matches before partial matches. */
 function searchFts(
 	db: DatabaseSync,
 	expr: string,
+	allExpr: string,
 	tail: SqlTail,
 	limit: number,
 ): readonly IndexHit[] {
 	const hits = hitsFromRows(
 		db
 			.prepare(
-				`SELECT ${HIT_COLUMNS}
+				`SELECT ${HIT_COLUMNS},
+					n.n IN (SELECT rowid FROM fts WHERE fts MATCH ?) AS full_match
 				FROM fts JOIN notes n ON n.n = fts.rowid
 				WHERE fts MATCH ? AND n.state = 'live' AND n.cleared = 0${tail.clause}
-				ORDER BY rank, n.ts DESC, n.scope, n.id
+				ORDER BY full_match DESC, rank, n.ts DESC, n.scope, n.id
 				LIMIT ?`,
 			)
-			.all(expr, ...tail.args, limit),
+			.all(allExpr, expr, ...tail.args, limit),
 	);
 	debug("Search matched", {
 		event: "search",
@@ -322,27 +315,40 @@ function searchFts(
 
 // #region FUNC_literalScan
 /**
- * @purpose Find a short word without the index, so a zh or ja query still gives an answer.
- * @invariants The test is literal containment of the text. No tokenizer and no exclusion word applies.
+ * @purpose Match query words without the index, so short zh or ja words follow the same group and exclusion rules.
+ * @invariants Each word uses literal containment. Full matches precede partial matches, then the newest ts, scope, and id.
  * @invariants The LIKE pattern escapes the percent, the underscore, and the backslash.
  */
 function literalScan(
 	db: DatabaseSync,
-	word: string,
+	positive: readonly string[],
+	excluded: readonly string[],
 	tail: SqlTail,
 	limit: number,
 ): readonly IndexHit[] {
-	const pattern = likePattern(word);
+	const contains =
+		"(n.body LIKE ? ESCAPE '\\' OR coalesce(n.longform, '') LIKE ? ESCAPE '\\')";
+	const patterns = (words: readonly string[]) =>
+		words.flatMap((word) => [likePattern(word), likePattern(word)]);
+	const any = positive.map(() => contains).join(" OR ");
+	const all = positive.map(() => contains).join(" AND ");
+	const exclusions = excluded.map(() => ` AND NOT ${contains}`).join("");
 	const hits = hitsFromRows(
 		db
 			.prepare(
-				`SELECT ${HIT_COLUMNS} FROM notes n
+				`SELECT ${HIT_COLUMNS}, (${all}) AS full_match FROM notes n
 				WHERE n.state = 'live' AND n.cleared = 0
-					AND (n.body LIKE ? ESCAPE '\\' OR n.longform LIKE ? ESCAPE '\\')${tail.clause}
-				ORDER BY n.ts DESC, n.scope, n.id
+					AND (${any})${exclusions}${tail.clause}
+				ORDER BY full_match DESC, n.ts DESC, n.scope, n.id
 				LIMIT ?`,
 			)
-			.all(pattern, pattern, ...tail.args, limit),
+			.all(
+				...patterns(positive),
+				...patterns(positive),
+				...patterns(excluded),
+				...tail.args,
+				limit,
+			),
 	);
 	debug("Search scanned", {
 		event: "search",
@@ -350,7 +356,8 @@ function literalScan(
 		hits: hits.length,
 		scopes: tail.scopes,
 		limit,
-		wordChars: word.length,
+		positive: positive.length,
+		excluded: excluded.length,
 	});
 	return hits;
 }

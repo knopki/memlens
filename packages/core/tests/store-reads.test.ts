@@ -138,7 +138,6 @@ function addNode(
 // #region FUNC_test_search
 /**
  * @purpose Prove the match grammar, the live filter, the order, and the empty query.
- * @invariants Each call gives a limit of ten.
  */
 describe("search", () => {
 	const seek = (store: Store, query: string, scopes?: readonly ScopeKey[]) =>
@@ -153,6 +152,174 @@ describe("search", () => {
 		assert.equal(hits[0]?.id, "n1");
 		assert.equal(hits[0]?.addr, "p:x#0");
 		assert.equal(hits[0]?.longformChars, 0);
+	});
+
+	it("finds separate subjects when no note holds all query words", () => {
+		const store = newStore();
+		for (const [pos, body] of [
+			"git gh escalate sandbox",
+			"passwords KeePass database",
+			"unrelated subject",
+		].entries()) {
+			addNote(store, { id: `n${pos}`, pos, body });
+			indexNote(store, `n${pos}`, body);
+		}
+		assert.deepEqual(
+			seek(store, "git gh escalate passwords").map((hit) => hit.id),
+			["n0", "n1"],
+		);
+		assert.equal(seek(store, "git absentword")[0]?.id, "n0");
+	});
+
+	it("places full matches before better-ranked partial matches before the limit", () => {
+		const store = newStore();
+		const rows = [
+			{
+				id: "full-long",
+				body: `git gh escalate ${"filler ".repeat(2000)}`,
+				ts: T3,
+			},
+			{ id: "partial", body: "git gh", ts: T2 },
+			{ id: "full-short", body: "git gh escalate", ts: T1 },
+		];
+		for (const [pos, row] of rows.entries()) {
+			addNote(store, { ...row, pos });
+			indexNote(store, row.id, row.body);
+		}
+		const ranked = store
+			.handle()
+			.prepare("SELECT rowid FROM fts WHERE fts MATCH ? ORDER BY rank")
+			.all('"git"* OR "gh"* OR "escalate"*');
+		const fullLong = store
+			.handle()
+			.prepare("SELECT n FROM notes WHERE id = 'full-long'")
+			.get();
+		assert.equal(ranked.at(-1)?.rowid, fullLong?.n);
+		assert.deepEqual(
+			search(store, { query: "git gh escalate", limit: 2 }, NOW).map(
+				(hit) => hit.id,
+			),
+			["full-short", "full-long"],
+		);
+		assert.deepEqual(
+			seek(store, "git gh escalate").map((hit) => hit.id),
+			["full-short", "full-long", "partial"],
+		);
+	});
+
+	it("keeps relevance order within partial matches ahead of recency", () => {
+		const store = newStore();
+		for (const [pos, row] of [
+			{ id: "new", body: "git", ts: T3 },
+			{ id: "old", body: "git git git", ts: T1 },
+		].entries()) {
+			addNote(store, { ...row, pos });
+			indexNote(store, row.id, row.body);
+		}
+		assert.deepEqual(
+			seek(store, "git absentword").map((hit) => hit.id),
+			["old", "new"],
+		);
+	});
+
+	it("excludes prefixes from full and partial matches in either text field", () => {
+		const store = newStore();
+		const rows = [
+			{ id: "full", body: "git gh escalate" },
+			{ id: "partial", body: "git" },
+			{ id: "excluded-full", body: "git gh escalate passwords" },
+			{ id: "excluded-partial", body: "gh windows" },
+			{
+				id: "excluded-document",
+				body: "git gh escalate",
+				longform: "passwords",
+			},
+			{ id: "document", body: "unrelated", longform: "git gh escalate" },
+		];
+		for (const [pos, row] of rows.entries()) {
+			addNote(store, { ...row, pos });
+			indexNote(store, row.id, row.body, row.longform ?? null);
+		}
+		const hits = seek(store, "git gh escalate -pass -windows");
+		assert.deepEqual(
+			hits
+				.slice(0, 2)
+				.map((hit) => hit.id)
+				.sort(),
+			["document", "full"],
+		);
+		assert.deepEqual(
+			hits.slice(2).map((hit) => hit.id),
+			["partial"],
+		);
+	});
+
+	it("applies filters and live state to both groups before the limit", () => {
+		const store = newStore();
+		const rows: readonly Row[] = [
+			{ id: "full", pos: 0, body: "git gh", kind: "task", ts: T1 },
+			{ id: "partial", pos: 1, body: "git", kind: "task", ts: T2 },
+			{ id: "kind", pos: 2, body: "git gh", ts: T1 },
+			{ id: "date", pos: 3, body: "git gh", kind: "task", ts: T3 },
+			{
+				id: "scope",
+				pos: 0,
+				body: "git gh",
+				kind: "task",
+				ts: T1,
+				scope: "p:y",
+			},
+			{
+				id: "hidden",
+				pos: 4,
+				body: "git gh",
+				kind: "task",
+				ts: T1,
+				state: "hidden",
+			},
+			{
+				id: "deleted",
+				pos: 5,
+				body: "git",
+				kind: "task",
+				ts: T1,
+				state: "deleted",
+			},
+			{ id: "cleared", pos: 6, body: "git gh", kind: "task", ts: T1 },
+		];
+		for (const row of rows) {
+			addNote(store, row);
+			indexNote(store, row.id, row.body);
+		}
+		store
+			.handle()
+			.prepare(
+				"UPDATE notes SET cleared = 1, state = 'deleted', body = '', longform = NULL WHERE id = 'cleared'",
+			)
+			.run();
+		assert.deepEqual(
+			search(
+				store,
+				{
+					query: "git gh",
+					scopes: ["p:x"],
+					kinds: ["task"],
+					since: "2026-02-01",
+					until: "2026-03-01",
+					limit: 2,
+				},
+				NOW,
+			).map((hit) => hit.id),
+			["full", "partial"],
+		);
+	});
+
+	it("treats FTS operators and quotes as query text", () => {
+		const store = newStore();
+		addNote(store, { id: "n1", pos: 0, body: "literal OR marker" });
+		indexNote(store, "n1", "literal OR marker");
+		assert.equal(seek(store, 'OR absentword"')[0]?.id, "n1");
+		assert.deepEqual(seek(store, 'absentword -"marker"'), []);
 	});
 
 	it("records the longform length of a hit", () => {
@@ -401,6 +568,61 @@ describe("find filters", () => {
  * @purpose Prove the literal fallback under the trigram tokenizer.
  */
 describe("trigram", () => {
+	it("orders full matches first and excludes words from both text fields", () => {
+		const store = newStore("zh");
+		const rows = [
+			{ id: "full", body: "東京 会議", ts: T0 },
+			{ id: "partial-new", body: "会議", ts: T3 },
+			{ id: "partial-old", body: "東京", ts: T1 },
+			{ id: "excluded-full", body: "東京 会議 秘密", ts: T3 },
+			{ id: "excluded-partial", body: "会議", longform: "秘密", ts: T3 },
+			{ id: "document", body: "東京", longform: "会議", ts: T1 },
+		];
+		for (const [pos, row] of rows.entries()) {
+			addNote(store, { ...row, pos });
+			indexNote(store, row.id, row.body, row.longform ?? null);
+		}
+		assert.deepEqual(
+			search(store, { query: "東京 会議 -秘密", limit: 3 }, NOW).map(
+				(hit) => hit.id,
+			),
+			["document", "full", "partial-new"],
+		);
+		assert.deepEqual(
+			search(store, { query: "東京 会議 -秘密", scopes: ["p:y"] }, NOW),
+			[],
+		);
+	});
+
+	it("applies a short exclusion when all positive words fit the index", () => {
+		const store = newStore("ja");
+		for (const [pos, body] of ["会議案 東京", "会議案 大阪"].entries()) {
+			addNote(store, { id: `n${pos}`, pos, body });
+			indexNote(store, `n${pos}`, body);
+		}
+		assert.deepEqual(
+			search(store, { query: "会議案 -東京" }, NOW).map((hit) => hit.id),
+			["n1"],
+		);
+	});
+
+	it("treats LIKE metacharacters as literal query text", () => {
+		const store = newStore("zh");
+		for (const [pos, body] of [
+			"東京 100%",
+			"東京 100x",
+			"東京 a_b",
+			"東京 a\\b",
+		].entries()) {
+			addNote(store, { id: `n${pos}`, pos, body });
+			indexNote(store, `n${pos}`, body);
+		}
+		assert.deepEqual(
+			search(store, { query: "東京 -% -_ -\\" }, NOW).map((hit) => hit.id),
+			["n1"],
+		);
+	});
+
 	it("finds a two-character CJK substring by literal containment", () => {
 		const store = newStore("zh");
 		assert.ok((store.meta("fts_tokenizer") ?? "").includes("trigram"));
