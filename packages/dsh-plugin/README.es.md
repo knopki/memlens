@@ -291,6 +291,10 @@ esquemas de respuesta de `src/tools`. El conjunto de cada agente depende del mod
 
 Un hijo `off` no recibe ninguna herramienta y ningún contexto de memoria.
 
+El almacén asigna la hora de escritura a las notas de `memory_note`.
+Una nota de una propuesta recibe su fecha cuando una persona acepta la propuesta.
+Los filtros de fecha usan la hora de la nota.
+
 Cada llamada responde con un texto generado. La tabla da el texto de cada herramienta:
 
 | Tool            | El texto que lee el modelo                                                                         |

@@ -297,6 +297,10 @@ Antwortschemata aus `src/tools`. Die Menge jedes Agenten hängt vom Modus des Pr
 
 Ein Kind mit `off` bekommt kein Werkzeug und keinen Speicherkontext.
 
+Der Speicher weist Notizen aus `memory_note` den Schreibzeitpunkt zu.
+Eine Notiz aus einem Vorschlag erhält ihren Zeitpunkt, wenn ein Mensch den Vorschlag annimmt.
+Datumsfilter verwenden den Zeitpunkt der Notiz.
+
 Jeder Aufruf antwortet mit einem gerenderten Text. Die Tabelle nennt den Text jedes Werkzeugs:
 
 | Werkzeug        | Der Text, den das Modell liest                                                                               |

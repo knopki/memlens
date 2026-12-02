@@ -284,6 +284,10 @@ resposta de `src/tools`. O conjunto de cada agente depende do modo do perfil:
 
 Um filho `off` não recebe ferramenta nem contexto de memória.
 
+O armazenamento atribui a hora da escrita às notas de `memory_note`.
+Uma nota de uma proposta recebe a data quando uma pessoa aceita a proposta.
+Os filtros de data usam a hora da nota.
+
 Cada chamada responde com um texto renderizado. A tabela dá o texto de cada ferramenta:
 
 | Ferramenta      | O texto que o modelo lê                                                                                     |
