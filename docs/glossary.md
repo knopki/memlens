@@ -107,7 +107,7 @@ for ASD-STE100 rule 1.8. The project approves each technical noun in this table.
 | eight languages      | The set `de`, `en`, `es`, `fr`, `ja`, `pt`, `ru`, and `zh`. The product, the README files, and the user documents hold the set, and English is the default and the fallback. |
 | agent preset         | The harness composition that selects the child plugins and the config of one agent.                                                                                          |
 | profile patch        | The plugin row in `cordis.patch.yml` of a harness profile. It gives the config for the agents of that profile.                                                               |
-| memory_note          | The tool that saves one note. Its parameters are `body`, `longform`, `scope`, `kind`, `supersedes`, `reviewIn`, and `ts`.                                                     |
+| memory_note          | The tool that saves one note. Its parameters are `body`, `longform`, `scope`, `kind`, `supersedes`, and `reviewIn`.                                                     |
 | memory_find          | The tool that searches the notes by words and gives the matching lines.                                                                                                      |
 | memory_forget        | The tool that hides records from the map. It takes `targets`, `scope`, and `reason`.                                                                                         |
 | memory_open          | The tool that gives a note and its longform, or the non-empty child lines of a node.                                                                                         |

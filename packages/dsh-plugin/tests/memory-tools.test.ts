@@ -388,57 +388,41 @@ describe("memory tools of one agent", () => {
 		);
 	});
 
-	it("writes a note of a past time before the newer notes", async () => {
+	it("omits the date input and ignores it in a direct handler call", async () => {
 		const main = subject("main", "all");
-		const newer = (await call(main, "memory_note", {
-			body: "A fact of the write time.",
-		})) as { addr: string };
-
-		expect(newer.addr).toBe("user:notes#0");
-		const older = (await call(main, "memory_note", {
-			body: "A fact of the past.",
-			ts: "2026-01-02T03:04:05Z",
-		})) as { addr: string };
-
-		expect(older.addr).toBe("user:notes#0");
-		expect(render(main, "memory_note", {}, older)).toBe(
-			"saved user:notes#0\nmoved: notes #0..#0 of user:notes are now #1..#1. Re-read with memory_map, or find a note with memory_find.",
-		);
-		expect(
-			await call(main, "memory_open", { target: older.addr }),
-		).toMatchObject({
-			body: "A fact of the past.",
-			ts: dayOf("2026-01-02T03:04:05.000Z"),
-		});
-		expect(
-			await call(main, "memory_open", { target: "user:notes#1" }),
-		).toMatchObject({ body: "A fact of the write time." });
+		expect(tool(main, "memory_note").parameters).not.toHaveProperty("ts");
+		seed("user:notes", "An existing fact.", null, "2020-01-01T00:00:00.000Z");
+		const before = Date.now();
+		const saved = (await call(main, "memory_note", {
+			body: "The event took place on 2000-01-02.",
+			ts: "2000-01-02",
+		})) as { addr: string; id: string };
+		const after = Date.now();
+		const row = host.store
+			.handle()
+			.prepare("SELECT ts, body FROM notes WHERE id = ?")
+			.get(saved.id) as { ts: string; body: string };
+		expect(Date.parse(row.ts)).toBeGreaterThanOrEqual(before);
+		expect(Date.parse(row.ts)).toBeLessThanOrEqual(after);
+		expect(row.body).toBe("The event took place on 2000-01-02.");
+		expect(saved.addr).toBe("user:notes#1");
+		expect(render(main, "memory_note", {}, saved)).toBe("saved user:notes#1");
 	});
 
 	it("includes hidden and cleared tail slots in the moved range of only that scope", async () => {
 		seed("user:notes", "January.", null, "2026-01-01T12:00:00Z");
-		const hidden = seed("user:notes", "March.", null, "2026-03-01T12:00:00Z");
-		const cleared = seed("user:notes", "April.", null, "2026-04-01T12:00:00Z");
+		const hidden = seed("user:notes", "March.", null, "2999-03-01T12:00:00Z");
+		const cleared = seed("user:notes", "April.", null, "2999-04-01T12:00:00Z");
 		hide(host.store, hidden.id);
 		redact(host.store, cleared.id, "test");
 		for (let i = 0; i < 5; i++) seed("global:prefs", `Foreign ${i}.`);
 		const main = subject("main", "all");
 		const answer = await call(main, "memory_note", {
 			body: "February.",
-			ts: "2026-02-01T12:00:00Z",
 		});
 		expect(render(main, "memory_note", {}, answer)).toBe(
 			"saved user:notes#1\nmoved: notes #1..#2 of user:notes are now #2..#3. Re-read with memory_map, or find a note with memory_find.",
 		);
-	});
-
-	it("refuses a note time that is not a date", async () => {
-		const main = subject("main", "all");
-
-		await expect(
-			call(main, "memory_note", { body: "A fact.", ts: "yesterday" }),
-		).rejects.toThrow(/is not a date/);
-		expect(pending(host.store)).toHaveLength(0);
 	});
 
 	it("refuses a review period above the date range", async () => {
@@ -467,10 +451,13 @@ describe("memory tools of one agent", () => {
 	it("finds a note of the first hours of a day, and shows that day", async () => {
 		const main = subject("main", "all");
 		// The note is at 00:00 in Moscow, and the store keeps 21:00 of the day before in UTC.
-		const saved = (await call(main, "memory_note", {
-			body: "A note at midnight.",
-			ts: "2025-05-03T00:00:00+03:00",
-		})) as { addr: string };
+		const record = seed(
+			"user:notes",
+			"A note at midnight.",
+			"never",
+			"2025-05-02T21:00:00.000Z",
+		);
+		const saved = { addr: `user:notes#${record.pos}` };
 		const day = dayOf("2025-05-02T21:00:00.000Z");
 		const args = { query: "midnight", since: day, until: day };
 
@@ -541,21 +528,6 @@ describe("memory tools of one agent", () => {
 		expect(render(main, "memory_open", {}, opened)).not.toContain("longform");
 	});
 
-	it("gives the model back the day that the model wrote", async () => {
-		const main = subject("main", "all");
-
-		for (const ts of ["2000-01-02", "2000-01-02T00:00:00"]) {
-			const saved = (await call(main, "memory_note", {
-				body: "A note of the day.",
-				ts,
-			})) as { addr: string };
-			const opened = (await call(main, "memory_open", {
-				target: saved.addr,
-			})) as { ts: string };
-			expect(opened.ts).toBe("2000-01-02");
-		}
-	});
-
 	it("keeps the find limit", async () => {
 		for (let index = 0; index < 3; index += 1)
 			seed("user:notes", `The note number ${index}.`);
@@ -575,7 +547,6 @@ describe("memory tools of one agent", () => {
 		const task = (await call(main, "memory_note", {
 			body: "An old task about the deploy.",
 			kind: "task",
-			ts: "2020-01-01",
 		})) as { addr: string };
 		for (let index = 0; index < 60; index += 1)
 			seed("user:notes", `A fresh note number ${index}.`);
@@ -973,7 +944,7 @@ describe("memory tools of one agent", () => {
 		expect(open[0]?.payload).toContain(child.agent.id);
 	});
 
-	it("keeps the time of a note proposal for the parent", async () => {
+	it("omits the note time from a proposal despite a direct handler input", async () => {
 		const child = subject("child", "propose", { origin: "subagent" });
 
 		const answer = (await call(child, "memory_note", {
@@ -984,7 +955,7 @@ describe("memory tools of one agent", () => {
 		const open = pending(host.store);
 		expect(open).toHaveLength(1);
 		expect(open[0]?.id).toBe(answer.id);
-		expect(open[0]?.payload).toContain("2026-01-02T03:04:05.000Z");
+		expect(JSON.parse(open[0]?.payload ?? "{}")).not.toHaveProperty("ts");
 	});
 
 	it("answers the child with the parent sentence and the body", async () => {
@@ -1127,17 +1098,15 @@ describe("memory tools of one agent", () => {
 
 		const answer = (await call(main, "memory_note", {
 			body: "The note that replaces both targets.",
-			ts: "2026-11-01T12:00:00Z",
 			supersedes: [first.pos, `user:notes#${second.pos}`],
 		})) as { state: string };
 
 		expect(answer.state).toBe("live");
 		expect(render(main, "memory_note", {}, answer)).toBe(
 			[
-				"saved user:notes#1",
+				"saved user:notes#2",
 				`superseded user:notes#0  ${dayOf(first.ts)}  note  ${first.body}`,
-				`superseded user:notes#2  ${dayOf(second.ts)}  note  ${second.body}`,
-				"moved: notes #1..#1 of user:notes are now #2..#2. Re-read with memory_map, or find a note with memory_find.",
+				`superseded user:notes#1  ${dayOf(second.ts)}  note  ${second.body}`,
 			].join("\n"),
 		);
 		const states = host.store

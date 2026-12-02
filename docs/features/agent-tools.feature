@@ -1,7 +1,7 @@
 # Proven by packages/dsh-plugin/tests/memory-tools.test.ts and
 # packages/dsh-plugin/tests/memory-context.test.ts and
 # packages/dsh-plugin/tests/loader.test.ts.
-# Decisions: ADR-0007, ADR-0009, ADR-0021.
+# Decisions: ADR-0007, ADR-0009, ADR-0021, ADR-0028.
 Feature: Agent memory tools
   The main agent reads and writes the memory of its profile.
   The memory slice arrives as runtime context of the session.
@@ -24,6 +24,7 @@ Feature: Agent memory tools
     When the main agent calls `memory_note` with a body
     Then the store holds the note with the state `live`
     And the answer names the saved address
+    And the store assigns the write time
 
   Scenario: The review tool answers the due list
     Given one note is due and one note is later

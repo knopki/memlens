@@ -1,7 +1,7 @@
 /**
  * #region moduleContract
  * @purpose Give each tool module one copy of the tool types and one copy of the store helpers.
- * @scope The input and output types of the tools, the profile check, the target read, the note time,
+ * @scope The input and output types of the tools, the profile check, the target read,
  *  the review time, the line of a row, and the target echoes.
  *  NOT: the full tool schemas, the registration, and the parent report.
  * @keywords memlens, tool, type, scope, profile, target, review, address
@@ -20,7 +20,6 @@ import {
 	type Note,
 	type NoteKind,
 	normalizeScopeKey,
-	parseNoteTime,
 	renderAddress,
 	resolveTarget as resolveCoreTarget,
 	type ScopeKey,
@@ -42,8 +41,6 @@ export interface MemoryNoteInput {
 	kind?: NoteKind | undefined;
 	supersedes?: (number | string)[] | undefined;
 	reviewIn?: string | undefined;
-	// The time of the note. The tool normalizes it to ISO 8601 UTC.
-	ts?: string | undefined;
 }
 
 /** The short target fields that identify an affected note. */
@@ -284,18 +281,3 @@ export function reviewTime(
 	return addDaysAtTime(Date.now(), count);
 }
 // #endregion FUNC_reviewTime
-
-// #region FUNC_noteTime
-/**
- * @purpose Give the time of one note in the stored form, so a call names the moment of the note.
- * @invariants The value is ISO 8601 text or one day as YYYY-MM-DD. An absent value gives undefined,
- *   and the store takes the write time.
- */
-export function noteTime(ts: string | undefined): string | undefined {
-	if (ts === undefined) return undefined;
-	const time = parseNoteTime(ts);
-	if (time === null)
-		throw new MemlensError("Usage", `The time ${ts} is not a date.`);
-	return time;
-}
-// #endregion FUNC_noteTime

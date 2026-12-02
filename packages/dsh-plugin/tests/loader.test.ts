@@ -129,7 +129,6 @@ it("restores a live agent through the built host entry", async () => {
 	).toMatchObject({ hits: [{ body: "Built entry restart." }] });
 	const args = {
 		body: "Earlier correction.",
-		ts: "2000-01-02",
 		supersedes: [0],
 	};
 	const correction = await note.execute(
@@ -138,7 +137,7 @@ it("restores a live agent through the built host entry", async () => {
 	);
 	const forget = root.tools.get("memory_forget", key);
 	if (!forget) throw new Error("The forget tool is absent.");
-	const targets = { targets: [0], reason: "Wrong correction." };
+	const targets = { targets: [1], reason: "Wrong correction." };
 	const hidden = await forget.execute(
 		targets,
 		{} as Parameters<typeof forget.execute>[1],
@@ -154,10 +153,9 @@ it("restores a live agent through the built host entry", async () => {
 		)
 		.join("\n");
 	expect(transcript).toMatchInlineSnapshot(`
-		"saved project:Loader-Workspace#0
-		superseded project:Loader-Workspace#1  <day>  note  Built entry restart.
-		moved: notes #0..#0 of project:Loader-Workspace are now #1..#1. Re-read with memory_map, or find a note with memory_find.
-		hidden project:Loader-Workspace#0  <day>  note  Earlier correction."
+		"saved project:Loader-Workspace#1
+		superseded project:Loader-Workspace#0  <day>  note  Built entry restart.
+		hidden project:Loader-Workspace#1  <day>  note  Earlier correction."
 	`);
 });
 

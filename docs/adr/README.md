@@ -53,3 +53,4 @@ What becomes easy. What becomes difficult. What a reader must know.
 | 0025 | Context refresh     | accepted |
 | 0026 | Memory model        | accepted |
 | 0027 | Proposals           | accepted |
+| 0028 | Agent note time     | accepted |
