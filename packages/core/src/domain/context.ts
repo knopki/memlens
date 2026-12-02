@@ -50,10 +50,13 @@ cause matters. Write only what a later session cannot find in one minute. Do not
 routine tool output, work in progress, or a duplicate.
 
 One note holds one kind: decision, preference, fact, gotcha, task, or note. A gotcha is a failure
-and its cause: what broke, and why. Copy names, numbers, paths, dates, and errors exactly. Give the
-moment of a past event in \`ts\`, as ISO 8601. A write with no \`ts\` takes the write time. When a
-note replaces an older one, give the older one in \`supersedes\`. Never record secrets, credentials,
-or keys.
+and its cause: what broke, and why. Copy names, numbers, paths, dates, and errors exactly.
+
+The store assigns the write time to each note.
+Save current facts, tasks, and other information.
+
+When a note replaces an older one, give the older one in \`supersedes\`.
+Never record secrets, credentials, or keys.
 
 \`memory_forget\` takes an obsolete note out of the view: a fact that changed, or a note that was wrong.`;
 

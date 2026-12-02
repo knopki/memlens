@@ -68,6 +68,9 @@ A note keeps the immutable key `(ts, id)`, and its slot is the rank of that key 
 of its scope. A write of a past moment lands before the notes of a later moment. An insert in the middle
 shifts the later slots by one. A numeric address is not stable in time.
 
+The store assigns the write time to agent notes and to notes from accepted proposals.
+See [ADR-0028](adr/0028-agent-note-time.md).
+
 After a successful insert before the tail, `memory_note` appends one line to its answer:
 
 ```text

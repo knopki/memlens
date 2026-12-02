@@ -1,7 +1,7 @@
 /**
  * #region moduleContract
  * @purpose Write one note, or store one proposal when a child or an invisible scope cannot write it.
- * @scope The memory_note schema, the scope choice, the supersede targets, the note time, the review time, and
+ * @scope The memory_note schema, the scope choice, the supersede targets, the write time, the review time, and
  *  the proposal payload, the target echoes, and the moved addresses.
  *  NOT: the row rules, the proposal table, and the console.
  * @keywords memlens, tool, note, write, supersede, proposal, review
@@ -29,7 +29,6 @@ import {
 	type MemoryNoteInput,
 	type MemoryNoteOutput,
 	noteEcho,
-	noteTime,
 	renderEcho,
 	resolveTarget,
 	reviewTime,
@@ -51,7 +50,6 @@ function noteAnswer(
 			? memory.scope
 			: (normalizeScopeKey(input.scope) as ScopeKey);
 	const reviewAt = reviewTime(memory, kind, input.reviewIn);
-	const ts = noteTime(input.ts);
 	const targets = (input.supersedes ?? []).map((target) => {
 		const resolved = resolveTarget(memory, scope, target);
 		return resolved;
@@ -70,7 +68,6 @@ function noteAnswer(
 				review_at: reviewAt,
 				...longform,
 				...(ids.length === 0 ? {} : { supersedes: ids }),
-				...(ts === undefined ? {} : { ts }),
 				session: agent.id,
 			},
 		});
@@ -86,7 +83,6 @@ function noteAnswer(
 		body: input.body,
 		kind,
 		review_at: reviewAt,
-		...(ts === undefined ? {} : { ts }),
 		session: agent.id,
 		turn: "tool",
 		preset: agent.session.header.agentPreset ?? "memlens",
@@ -165,11 +161,6 @@ export function noteTool(
 				type: "string",
 				description:
 					"The review period as <count>d or never. The default is the period of the kind.",
-			},
-			ts: {
-				type: "string",
-				description:
-					"The time of the note, as ISO 8601. A day alone is that day in the local zone. Give a past moment for a note that records what happened then. The default is the write time.",
 			},
 		},
 		output: {
