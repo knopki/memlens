@@ -159,6 +159,39 @@ it("restores a live agent through the built host entry", async () => {
 		moved: notes #0..#0 of project:Loader-Workspace are now #1..#1. Re-read with memory_map, or find a note with memory_find.
 		hidden project:Loader-Workspace#0  <day>  note  Earlier correction."
 	`);
+	for (const body of [
+		"git gh escalate",
+		"git",
+		"git gh escalate passwords",
+		"gh passwords",
+	]) {
+		await note.execute({ body }, {} as Parameters<typeof note.execute>[1]);
+	}
+	const searchArgs = { query: "git gh escalate -passwords", limit: 2 };
+	const found = await find.execute(
+		searchArgs,
+		{} as Parameters<typeof find.execute>[1],
+	);
+	const searchText = find.output
+		.render(searchArgs, found as never)
+		.map((block) =>
+			block.type === "text"
+				? block.text
+						.replace(/project:Loader-Workspace#\d+/g, "<addr>")
+						.replace(/\d{4}-\d{2}-\d{2}/g, "<day>")
+				: "",
+		)
+		.join("\n");
+	expect({
+		description: find.description,
+		text: searchText,
+	}).toMatchInlineSnapshot(`
+		{
+		  "description": "Find memory notes by words. A word with a leading minus is excluded. An empty query gives the newest notes. Each hit gives its address as scope#pos.",
+		  "text": "<addr>  <day>  note  git gh escalate
+		<addr>  <day>  note  git",
+		}
+	`);
 });
 
 it("loads both built entries and unloads the shared store", async () => {
