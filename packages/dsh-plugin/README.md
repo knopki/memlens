@@ -278,6 +278,10 @@ schemas of `src/tools`. The set of each agent depends on the mode of the profile
 
 An `off` child gets no tool and no memory context.
 
+The store assigns the write time to notes from `memory_note`.
+A note from a proposal receives its time when a human accepts the proposal.
+Date filters use the note time.
+
 Each call answers with one rendered text. The table gives the text of each tool:
 
 | Tool            | The text that the model reads                                                                    |

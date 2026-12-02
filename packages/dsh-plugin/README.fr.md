@@ -292,6 +292,10 @@ schémas de réponse de `src/tools`. Le jeu de chaque agent dépend du mode du p
 
 Un enfant `off` ne reçoit aucun outil et aucun contexte de mémoire.
 
+Le stockage attribue la date et l’heure d’écriture aux notes de `memory_note`.
+Une note issue d’une proposition reçoit sa date lorsqu’une personne accepte la proposition.
+Les filtres de date utilisent la date de la note.
+
 Chaque appel répond avec un texte rendu. La table donne le texte de chaque outil :
 
 | Outil           | Le texte que le modèle lit                                                                               |
