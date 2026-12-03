@@ -245,7 +245,7 @@ memlens работает без файла конфигурации. Чтобы 
 defaultProfile = "default"
 
 [profile.default]
-scopes = ["*"]
+scopes = ["**"]
 
 [profile.default.budget]
 here = 20

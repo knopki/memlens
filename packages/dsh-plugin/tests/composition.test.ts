@@ -29,14 +29,14 @@ const BASE_CONFIG = `language = "en"
 defaultProfile = "a"
 
 [profile.a]
-scopes = ["*"]
+scopes = ["**"]
 
 [profile.a.budget]
 here = 20
 directions = 10
 
 [profile.b]
-scopes = ["*"]
+scopes = ["**"]
 
 [profile.b.budget]
 here = 20
@@ -178,7 +178,7 @@ describe("Memlens preset scoping", () => {
 			`${BASE_CONFIG.replace("here = 20", "here = 3")}
 [[scope_default.rules]]
 match = "path"
-glob = "*/project"
+glob = "**/project"
 key = "project:real"
 `,
 		);

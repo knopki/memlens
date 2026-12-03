@@ -41,14 +41,14 @@ const BASE_CONFIG = `language = "en"
 defaultProfile = "a"
 
 [profile.a]
-scopes = ["*"]
+scopes = ["**"]
 
 [profile.a.budget]
 here = 20
 directions = 10
 
 [profile.child]
-scopes = ["*"]
+scopes = ["**"]
 subagents = "off"
 
 [profile.child.budget]
@@ -67,12 +67,12 @@ default = "user:notes"
 
 [[scope_default.rules]]
 match = "path"
-glob = "*/alpha"
+glob = "**/alpha"
 key = "project:alpha"
 
 [[scope_default.rules]]
 match = "path"
-glob = "*/beta"
+glob = "**/beta"
 key = "project:beta"
 `;
 

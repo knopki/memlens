@@ -246,7 +246,7 @@ Un valor absoluto de `XDG_CONFIG_HOME` o de `XDG_DATA_HOME` sobrescribe las ruta
 defaultProfile = "default"
 
 [profile.default]
-scopes = ["*"]
+scopes = ["**"]
 
 [profile.default.budget]
 here = 20

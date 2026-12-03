@@ -210,7 +210,7 @@ memlens 没有配置文件也能工作。要修改某个值，把需要的部分
 defaultProfile = "default"
 
 [profile.default]
-scopes = ["*"]
+scopes = ["**"]
 
 [profile.default.budget]
 here = 20

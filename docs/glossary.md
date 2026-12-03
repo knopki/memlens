@@ -91,7 +91,7 @@ for ASD-STE100 rule 1.8. The project approves each technical noun in this table.
 | batch                | The input count of one compaction call. The default is 10, and the value is a whole number above zero. The key sets no upper limit.                                          |
 | scope key            | The key of a scope: a kind and a name separated by the first colon. The kind starts with a lowercase letter or digit.                                                            |
 | scope name           | The part after the first colon: any text without whitespace, control or format characters, `#`, commas, and brackets. Normalization composes NFC, and lowercase stays a recommendation.                                     |
-| wildcard             | The part `*` of a scope key. It matches any text of the kind or of the name.                                                                                                 |
+| wildcard             | A Picomatch pattern part: `*` matches within one path segment, and `**` matches across path segments.                                                                                                 |
 | address              | The pointer to one note or one range: `pos`, `pos-pos`, `scope#pos`, or `scope#pos-pos`.                                                                                     |
 | active scope         | The scope of the current workspace. A rule of `[scope_default]` gives it, and the source list applies with no match.                                                         |
 | scope rule           | One entry of `rules`: a match type, a glob or an id, and a key.                                                                                                              |

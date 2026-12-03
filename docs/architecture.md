@@ -26,12 +26,12 @@ holds the terms.
 ## The core
 
 The `@memlens/core` library holds one engine and three boundaries. The domain owns the pure rules:
-the scope grammar, the address form, the profile rules, and the console answers. The domain reads
-no file and parses no format.
+the scope grammar, the address form, and the tree rules. The domain reads no file and parses no format.
+The application layer selects scopes and builds console answers through the configuration and store boundaries.
 
 One config module owns the configuration boundary. Its zod schemas validate the three layers
 against their types, so a type drift fails the build. The module merges the layers into one
-resolved configuration and gives the platform directories.
+resolved configuration and gives the platform directories. Picomatch matches profile patterns and scope rules at this boundary.
 
 The store owns the SQL of the rows. Each frontend imports the engine through the public barrel of
 the library, and the barrel keeps its names.

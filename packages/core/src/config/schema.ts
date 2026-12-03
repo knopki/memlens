@@ -90,7 +90,7 @@ function budgetFull() {
 
 function profileEntry() {
 	return z.strictObject({
-		scopes: z.array(z.string()).default(["*"]),
+		scopes: z.array(z.string()).default(["**"]),
 		budget: budgetFull().default(DEFAULT_BUDGET),
 		subagents: z.enum(["propose", "read", "off"]).exactOptional(),
 	});

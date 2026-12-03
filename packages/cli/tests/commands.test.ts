@@ -133,7 +133,7 @@ default = "user:notes"
 }
 
 /** One base configuration that sees the project scopes only. */
-const WORK_CONFIG = baseConfig("work", '["project:*"]');
+const WORK_CONFIG = baseConfig("work", '["project:{*,*/**}"]');
 
 describe("@memlens/cli commands", () => {
 	it.each(["", " \t\n\r "])("rejects a blank note body %j", async (body) => {
@@ -374,7 +374,7 @@ describe("@memlens/cli commands", () => {
 		const test = makeEnv(
 			WORK_CONFIG.replace(
 				"[scope_default]",
-				'[scope_default]\nrules = [{ match = "path", glob = "*", key = "project:chosen" }]',
+				'[scope_default]\nrules = [{ match = "path", glob = "**", key = "project:chosen" }]',
 			),
 		);
 		execFileSync("git", ["init", "-q", test.home]);
@@ -1300,7 +1300,7 @@ describe("@memlens/cli commands", () => {
 		const scoped = JSON.parse(
 			(await run(work, "config", "show", "--json", "--profile", "work")).out,
 		);
-		expect(scoped.profile.scopes).toEqual(["project:*"]);
+		expect(scoped.profile.scopes).toEqual(["project:{*,*/**}"]);
 		const removed = await run(test, "config", "get", "store.idle");
 		expect(removed.code).toBe(2);
 		expect(removed.err).toContain("unknown command 'get'");
@@ -1524,7 +1524,7 @@ describe("@memlens/cli commands", () => {
 	});
 
 	it("checks a healthy row store without changing its data", async () => {
-		const test = makeEnv(baseConfig("default", '["*"]'));
+		const test = makeEnv(baseConfig("default", '["**"]'));
 		await run(test, "note", "Check note", "--scope", "project:acme/x");
 		const clean = await run(test, "check");
 		expect(clean.code).toBe(0);

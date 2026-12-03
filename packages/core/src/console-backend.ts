@@ -12,6 +12,7 @@
  *   confirmation. An unknown action gives a Usage error.
  * @invariants The one-transaction proposal approval applies an ordinary operation and closes the
  *   proposal together.
+ * @dependencies USES API: zod coerces and validates whole-number request fields.
  * @keywords console, backend, action, route, compact, note, proposal, amend, forget, delete, view,
  *   search, open
  * #endregion moduleContract
@@ -19,6 +20,32 @@
 
 import { debuglog } from "node:util";
 import { z } from "zod";
+import { listed } from "./config/glob.js";
+import type { ConsoleModel } from "./console.js";
+import {
+	CONSOLE_SCREENS,
+	type ConsoleScreen,
+	readConsole,
+	readConsoleCatalog,
+} from "./console.js";
+import { parseAddress } from "./domain/address.js";
+import {
+	applyAnswers,
+	parseAnswerText,
+	prepareJob,
+} from "./domain/compaction.js";
+import type { ResolvedConfig } from "./domain/config-types.js";
+import { dateSpan } from "./domain/date-span.js";
+import {
+	type OpenChildren,
+	type OpenEntry,
+	openNote,
+	openRange,
+} from "./domain/reads.js";
+import { validateScopeKey } from "./domain/scope.js";
+import { resolveTarget } from "./domain/target.js";
+import { addDaysAtTime, nowIso, parseNoteTime } from "./domain/time.js";
+import { alignedRangeOf } from "./domain/tree.js";
 import {
 	amendTx,
 	hide,
@@ -31,39 +58,17 @@ import {
 	review,
 	reviewTx,
 	scopeAction,
-} from "../store/notes.js";
-import { accept, dismiss, pending } from "../store/proposals.js";
-import { supersedesOf } from "../store/reads.js";
-import { search } from "../store/search.js";
-import type { Store } from "../store/store.js";
-import type { IndexHit, Note, NoteState, Proposal } from "../store/types.js";
-import { lineOf, loadView, textOfLine } from "../store/view.js";
-import { MemlensError } from "../types/errors.js";
-import type { NoteKind, ScopeKey } from "../types/primitives.js";
-import { NOTE_KINDS } from "../types/primitives.js";
-import type { BuildInput, SliceLine } from "../types/tree.js";
-import { parseAddress } from "./address.js";
-import { applyAnswers, parseAnswerText, prepareJob } from "./compaction.js";
-import { listed } from "./config.js";
-import type { ResolvedConfig } from "./config-types.js";
-import type { ConsoleModel } from "./console.js";
-import {
-	CONSOLE_SCREENS,
-	type ConsoleScreen,
-	readConsole,
-	readConsoleCatalog,
-} from "./console.js";
-import { dateSpan } from "./date-span.js";
-import {
-	type OpenChildren,
-	type OpenEntry,
-	openNote,
-	openRange,
-} from "./reads.js";
-import { validateScopeKey } from "./scope.js";
-import { resolveTarget } from "./target.js";
-import { addDaysAtTime, nowIso, parseNoteTime } from "./time.js";
-import { alignedRangeOf } from "./tree.js";
+} from "./store/notes.js";
+import { accept, dismiss, pending } from "./store/proposals.js";
+import { supersedesOf } from "./store/reads.js";
+import { search } from "./store/search.js";
+import type { Store } from "./store/store.js";
+import type { IndexHit, Note, NoteState, Proposal } from "./store/types.js";
+import { lineOf, loadView, textOfLine } from "./store/view.js";
+import { MemlensError } from "./types/errors.js";
+import type { NoteKind, ScopeKey } from "./types/primitives.js";
+import { NOTE_KINDS } from "./types/primitives.js";
+import type { BuildInput, SliceLine } from "./types/tree.js";
 
 const debug = debuglog("memlens:console");
 

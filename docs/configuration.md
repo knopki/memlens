@@ -26,8 +26,10 @@ no preset.
   and hyphens, and it starts with a letter or a digit. The name takes any text without whitespace,
   control or format characters, `#`, commas, and brackets. The store lowercases the kind before a
   write, and it keeps the case of the name.
-- A glob matches the whole key. The part `*` matches any text. For example, `project:*` matches each
-  key that starts with `project:`. The kind is free text, so the glob does not split the key.
+- A glob uses [Picomatch](https://github.com/micromatch/picomatch#globbing-features) with `dot: true` and matches the whole text.
+  The part `*` matches within one path segment. The part `**` matches across path segments.
+  Hidden files and directories match. The glob `**` matches all scope keys.
+  The glob `**/.dsh{,/**}` matches a `.dsh` directory and its contents.
 - A duration is one number with one unit: `30s`, `5m`, or `2h`.
 
 ## The base file
@@ -70,7 +72,7 @@ idle = 300
 # One table per profile. The name is your choice.
 [profile.default]
 # The scopes that this profile sees.
-scopes = ["*"]
+scopes = ["**"]
 # The memory of a subagent: propose, read, or off.
 subagents = "propose"
 
@@ -82,7 +84,7 @@ directions = 10
 
 # A second profile that sees the work projects only.
 [profile.work]
-scopes = ["project:dsh/*", "user:notes"]
+scopes = ["project:dsh/**", "user:notes"]
 
 [profile.work.budget]
 here = 40
@@ -106,7 +108,7 @@ key = "project:{repo}"
 # The glob matches the working directory.
 [[scope_default.rules]]
 match = "path"
-glob = "/home/you/prj/*"
+glob = "/home/you/prj/**"
 key = "project:misc"
 
 # The id equals the workspace id of the harness.
@@ -166,7 +168,7 @@ Each `[profile.<name>]` table holds one profile. The name is your choice.
 
 | Key                 | Type      | Default     | Effect                                        |
 | ------------------- | --------- | ----------- | --------------------------------------------- |
-| `scopes`            | glob list | `["*"]`     | The scopes that the profile sees.             |
+| `scopes`            | glob list | `["**"]`     | The scopes that the profile sees.             |
 | `subagents`         | string    | `"propose"` | The memory of a subagent: `propose`, `read`, or `off`. |
 | `budget.here`       | number    | `20`        | The line limit of the tree of the active scope. |
 | `budget.directions` | number    | `10`        | The line limit of the directions list.        |
@@ -299,7 +301,7 @@ The preset holds no compaction key and no store key.
 
 - The profile name comes from the preset `profile`, then the patch `defaultProfile`, then the base
   `defaultProfile`.
-- A profile name that the base file does not list gets the default values: the scopes `["*"]`, the
+- A profile name that the base file does not list gets the default values: the scopes `["**"]`, the
   budgets 20 and 10, and the subagent mode `propose`. No error comes from a missing profile.
 - The store path comes from the flag `--store`, then the patch `store.path`, then
   `MEMLENS_STORE`, then the base file. The CLI gives no patch layer, so its order is the flag,

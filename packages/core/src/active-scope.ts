@@ -26,10 +26,14 @@
  */
 
 import { debuglog } from "node:util";
-import type { ScopeKey } from "../types/primitives.js";
-import { globMatches, listed } from "./config.js";
-import type { Glob, Rule, ScopeDefault } from "./config-types.js";
-import { normalizeScopeKey, sanitizeName, validateScopeKey } from "./scope.js";
+import { globMatches, listed } from "./config/glob.js";
+import type { Glob, Rule, ScopeDefault } from "./domain/config-types.js";
+import {
+	normalizeScopeKey,
+	sanitizeName,
+	validateScopeKey,
+} from "./domain/scope.js";
+import type { ScopeKey } from "./types/primitives.js";
 
 const debug = debuglog("memlens:active-scope");
 
@@ -115,12 +119,7 @@ export function repoName(remote: string): string {
 // #region FUNC_normalizeRemote
 /** @purpose Give one canonical form of a remote URL, so one rule matches each clone of a repository. */
 export function normalizeRemote(remote: string): string {
-	const text = remote
-		.trim()
-		.replace(/^[a-z][a-z0-9+.-]*:\/\/(?:[^@/]+@)?/i, "")
-		.replace(/^[^@/]+@([^:]+):/, "$1/")
-		.replace(/\/+$/, "")
-		.replace(/\.git$/i, "");
+	const { canonical: text } = parseRemote(remote);
 	debug("Remote normalized", { event: "normalize-remote", remote, text });
 	return text;
 }
@@ -247,33 +246,41 @@ function selected(key: ScopeKey, source: AutomaticSource): AutomaticScope {
  * @invariants A local remote gives no key, and a path with no organization gives no key.
  */
 function remoteScope(remote: string): ScopeKey | null {
-	const text = remote.trim();
-	if (text.length === 0) return null;
-
-	const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(text);
-	if (scheme !== null) {
-		if (scheme[1]?.toLowerCase() === "file") return null;
-		const afterScheme = text.slice(scheme[0].length);
-		const slash = afterScheme.indexOf("/");
-		if (slash < 1) return null;
-		return remotePathScope(afterScheme.slice(slash + 1));
-	}
-
-	if (isLocalRemote(text)) return null;
-
-	const port = /^([^/:]+):(\d+)\/(.+)$/.exec(text);
-	if (port !== null) return remotePathScope(port[3] ?? "");
-
-	const scp = /^(?:[^@/]+@)?([^:/]+):(.+)$/.exec(text);
-	if (scp !== null) return remotePathScope(scp[2] ?? "");
-
-	const slash = text.indexOf("/");
-	if (slash < 1) return null;
-	const host = text.slice(0, slash);
-	if (!host.includes(".") && host !== "localhost") return null;
-	return remotePathScope(text.slice(slash + 1));
+	const { path } = parseRemote(remote);
+	return path === null ? null : remotePathScope(path);
 }
 // #endregion FUNC_remoteScope
+
+// #region FUNC_parseRemote
+/** @purpose Give rule matching and automatic scope selection one remote interpretation. */
+function parseRemote(remote: string): {
+	canonical: string;
+	path: string | null;
+} {
+	const text = remote.trim();
+	const local = isLocalRemote(text);
+	const scheme = /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/]+@)?/i.exec(text);
+	const scp =
+		scheme === null && !local ? /^(?:[^@/]+@)?([^:/]+):(.+)$/.exec(text) : null;
+	const address =
+		scheme !== null
+			? text.slice(scheme[0].length)
+			: scp !== null && !/^\d+\//.test(scp[2] ?? "")
+				? `${scp[1]}/${scp[2]}`
+				: text;
+	const canonical = address.replace(/\/+$/, "").replace(/\.git$/i, "");
+	const slash = address.indexOf("/");
+	const host = address.slice(0, slash);
+	const network =
+		!local &&
+		slash > 0 &&
+		(scheme !== null ||
+			scp !== null ||
+			host.includes(".") ||
+			host === "localhost");
+	return { canonical, path: network ? address.slice(slash + 1) : null };
+}
+// #endregion FUNC_parseRemote
 
 function isLocalRemote(remote: string): boolean {
 	if (/^file:/i.test(remote)) return true;

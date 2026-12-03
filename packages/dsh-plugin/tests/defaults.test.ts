@@ -63,7 +63,7 @@ describe("default states of the customer machine", () => {
 
 	it("starts when a profile states no budget", async () => {
 		const { root } = await composition(
-			'defaultProfile = "x"\n[profile.x]\nscopes = ["*"]\n',
+			'defaultProfile = "x"\n[profile.x]\nscopes = ["**"]\n',
 		);
 		await root.plugin(host, {});
 		const memory = root.get("memlens");
@@ -73,7 +73,7 @@ describe("default states of the customer machine", () => {
 
 	it("starts when the file states no scope_default", async () => {
 		const { root } = await composition(
-			'defaultProfile = "x"\n[profile.x]\nscopes = ["*"]\n[profile.x.budget]\nhere = 5\ndirections = 5\n',
+			'defaultProfile = "x"\n[profile.x]\nscopes = ["**"]\n[profile.x.budget]\nhere = 5\ndirections = 5\n',
 		);
 		await root.plugin(host, {});
 		expect(root.get("memlens")).toBeTruthy();

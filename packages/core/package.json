@@ -1,6 +1,6 @@
 {
 	"name": "@memlens/core",
-	"version": "0.2.3",
+	"version": "0.3.0",
 	"description": "The headless library of memlens.",
 	"private": true,
 	"type": "module",
@@ -27,6 +27,7 @@
 	},
 	"devDependencies": {
 		"@types/node": "^22.20.1",
+		"@types/picomatch": "^4.0.3",
 		"typescript": "^7.0.2",
 		"vitest": "^3.2.7"
 	},
@@ -34,6 +35,7 @@
 		"node": "^22.19.0 || >=24.0.0"
 	},
 	"dependencies": {
+		"picomatch": "^4.0.7",
 		"smol-toml": "^1.9.1",
 		"zod": "4.6.6"
 	}

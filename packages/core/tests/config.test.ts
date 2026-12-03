@@ -7,6 +7,7 @@
 import { homedir } from "node:os";
 import { isAbsolute, join, win32 } from "node:path";
 import { describe, expect, it } from "vitest";
+import { concreteScopeKey } from "../src/config/glob.js";
 import {
 	loadBaseConfig,
 	loadPatchConfig,
@@ -14,7 +15,7 @@ import {
 } from "../src/config/load.js";
 import { resolveConfig } from "../src/config/merge.js";
 import { expandTilde, nativeDirs } from "../src/config/paths.js";
-import { globMatches, storePath } from "../src/domain/config.js";
+import { storePath } from "../src/domain/config.js";
 import {
 	DEFAULT_REVIEW_DAYS,
 	NUDGE_TEXTS,
@@ -69,7 +70,7 @@ defaultProfile = "default"
 path = "x"
 
 [profile.default]
-scopes = ["*"]
+scopes = ["**"]
 budget = { here = 1, directions = 1 }
 
 [scope_default]
@@ -177,7 +178,7 @@ describe("loadBaseConfig", () => {
 path = "x"
 
 [profile.default]
-scopes = ["*"]
+scopes = ["**"]
 `;
 		const config = loadBaseConfig(text, "/s");
 		expect(config.profile.default.budget).toEqual({ here: 20, directions: 10 });
@@ -281,7 +282,7 @@ describe("loadPatchConfig and loadPresetConfig", () => {
 	});
 
 	it("rejects an unknown patch key", () => {
-		expect(() => loadPatchConfig({ scopes: ["*"] })).toThrow(
+		expect(() => loadPatchConfig({ scopes: ["**"] })).toThrow(
 			/Unrecognized key/,
 		);
 	});
@@ -390,7 +391,7 @@ describe("resolveConfig", () => {
 			loadPresetConfig({ profile: "nope" }),
 		);
 		expect(resolved.defaultProfile).toBe("nope");
-		expect(resolved.profile.scopes).toEqual(["*"]);
+		expect(resolved.profile.scopes).toEqual(["**"]);
 		expect(resolved.profile.budget).toEqual({ here: 20, directions: 10 });
 	});
 });
@@ -408,26 +409,6 @@ describe("storePath", () => {
 
 	it("takes the file last", () => {
 		expect(storePath(null, null, { path: "/file", idle: 1 })).toBe("/file");
-	});
-});
-
-describe("globMatches", () => {
-	it("matches a star over any text", () => {
-		expect(globMatches("project:dsh/*", "project:dsh/optmem")).toBe(true);
-		expect(globMatches("project:dsh/*", "project:acme/x")).toBe(false);
-		expect(globMatches("*:prefs", "global:prefs")).toBe(true);
-		expect(globMatches("*", "project:dsh/optmem")).toBe(true);
-	});
-
-	it("matches an exact value", () => {
-		expect(globMatches("deepseek/chat", "deepseek/chat")).toBe(true);
-		expect(globMatches("deepseek/chat", "deepseek/v3")).toBe(false);
-	});
-
-	it("keeps one glob strict after another glob matched", () => {
-		expect(globMatches("*", "project:dsh/optmem")).toBe(true);
-		expect(globMatches("project:dsh/*", "project:acme/x")).toBe(false);
-		expect(globMatches("deepseek/chat", "deepseek/v3")).toBe(false);
 	});
 });
 
@@ -533,5 +514,25 @@ describe("paths of the environment", () => {
 		const dirs = nativeDirs({}, "linux");
 		expect(isAbsolute(dirs.configDir)).toBe(true);
 		expect(dirs.dataDir).toBe(join(homedir(), ".local", "share", "memlens"));
+	});
+});
+
+describe("concreteScopeKey", () => {
+	it("accepts a valid key", () => {
+		expect(concreteScopeKey("project:dsh/optmem")).toBe(true);
+	});
+
+	it("rejects a scope pattern", () => {
+		expect(concreteScopeKey("user:*")).toBe(false);
+		expect(concreteScopeKey("*")).toBe(false);
+		expect(concreteScopeKey("project:d*sh")).toBe(false);
+		expect(concreteScopeKey("project:d?sh")).toBe(false);
+		expect(concreteScopeKey("project:@(dsh|memlens)")).toBe(false);
+		expect(concreteScopeKey("!project:dsh")).toBe(false);
+	});
+
+	it("rejects an invalid key", () => {
+		expect(concreteScopeKey("nodash")).toBe(false);
+		expect(concreteScopeKey("kind:")).toBe(false);
 	});
 });

@@ -204,7 +204,7 @@ describe("Memlens host service", () => {
 
 	it("restores an off-mode child after its preset registers again", async () => {
 		const { root, hostFiber } = await composition(
-			`${BASE_TOML}\n[profile.off]\nscopes = ["*"]\nsubagents = "off"\n`,
+			`${BASE_TOML}\n[profile.off]\nscopes = ["**"]\nsubagents = "off"\n`,
 		);
 		const key = {};
 		const scope = createScope(root, key);
@@ -357,7 +357,10 @@ describe("Memlens host service", () => {
 
 	it("skips directory and model checks for an off-mode child", async () => {
 		const { root } = await composition(
-			BASE_TOML.replace('scopes = ["*"]', 'scopes = ["*"]\nsubagents = "off"'),
+			BASE_TOML.replace(
+				'scopes = ["**"]',
+				'scopes = ["**"]\nsubagents = "off"',
+			),
 		);
 		const lookup = vi.fn(async () => {
 			throw new Error("No lookup expected");
@@ -472,7 +475,7 @@ const BASE_TOML = `[store]
 idle = 300
 
 [profile.default]
-scopes = ["*"]
+scopes = ["**"]
 
 [scope_default]
 rules = []
@@ -491,14 +494,14 @@ function baseWithScope(store: string): string {
 	return `${baseWithStore(store).replace("rules = []\n", "")}
 [[scope_default.rules]]
 match = "path"
-glob = "*/alpha"
+glob = "**/alpha"
 key = "project:real"
 `;
 }
 
 /** A base file that names the store, the default profile, and a scope rule of one path. */
 function baseWithProfileScope(store: string): string {
-	return `defaultProfile = "work"\n${baseWithScope(store)}[profile.work]\nscopes = ["*"]\n`;
+	return `defaultProfile = "work"\n${baseWithScope(store)}[profile.work]\nscopes = ["**"]\n`;
 }
 
 // #region FUNC_startHost

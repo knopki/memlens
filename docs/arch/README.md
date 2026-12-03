@@ -140,15 +140,16 @@ graph TB
   end
   subgraph MemlensCore["`@memlens/core`"]
     MemlensCore.Transfer@{ shape: rectangle, label: "Transfer" }
-    MemlensCore.Config@{ shape: rectangle, label: "Config load" }
     MemlensCore.Scope@{ shape: rectangle, label: "Scope context" }
     MemlensCore.Store@{ shape: rectangle, label: "Row store" }
     MemlensCore.Search@{ shape: rectangle, label: "Search index" }
     MemlensCore.Tree@{ shape: rectangle, label: "Tree build" }
     MemlensCore.Domain@{ shape: rectangle, label: "Domain" }
+    MemlensCore.Config@{ shape: rectangle, label: "Config load" }
   end
   MemlensDb@{ shape: disk, label: "SQLite store" }
-  MemlensCore.Scope -. "`applies the scope rules`" .-> MemlensCore.Domain
+  MemlensCore.Scope -. "`validates scope keys`" .-> MemlensCore.Domain
+  MemlensCore.Scope -. "`matches scope rules`" .-> MemlensCore.Config
   MemlensCore.Store -. "`one transaction per write`" .-> MemlensDb
   MemlensCore.Search -. "`holds the FTS5 tables`" .-> MemlensDb
   MemlensPlugin.Worker -. "`collects dirty ranges`" .-> MemlensCore.Tree
@@ -161,8 +162,8 @@ resolves the layers`" .-> MemlensCore.Config
   MemlensPlugin.Tools -. "`calls the engine`" .-> MemlensCore
   MemlensCli.Commands -. "`calls the engine`" .-> MemlensCore
   classDef primary fill:#3b82f6,stroke:#2563eb,color:#eff6ff
-  class MemlensCore.Transfer,MemlensPlugin.Tools,MemlensCli.Commands,MemlensPlugin.Worker,MemlensCore.Config,MemlensCore.Scope,MemlensCore.Store,MemlensCore.Search,MemlensCore.Tree,MemlensCore.Domain,MemlensDb primary
-  linkStyle 0,1,2,3,4,5,6,7,8,9 stroke:#8D8D8D,stroke-dasharray:8 4
+  class MemlensCore.Transfer,MemlensPlugin.Tools,MemlensCli.Commands,MemlensPlugin.Worker,MemlensCore.Scope,MemlensCore.Store,MemlensCore.Search,MemlensCore.Tree,MemlensCore.Domain,MemlensCore.Config,MemlensDb primary
+  linkStyle 0,1,2,3,4,5,6,7,8,9,10 stroke:#8D8D8D,stroke-dasharray:8 4
 ```
 
 ### Plugin components

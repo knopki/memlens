@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { loadBaseConfig } from "../src/config/load.js";
 import { resolveConfig } from "../src/config/merge.js";
-import { readConsole } from "../src/domain/console.js";
+import { readConsole } from "../src/console.js";
 import { candidates, publishJoin, readBuild } from "../src/store/build.js";
 import { amend, note } from "../src/store/notes.js";
 import { Store } from "../src/store/store.js";

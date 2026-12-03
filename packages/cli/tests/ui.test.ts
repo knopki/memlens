@@ -21,7 +21,7 @@ afterEach(async () => {
 
 // #region FUNC_fixture
 /** @purpose Open an isolated console with its own configuration and store. */
-async function fixture(allowDelete = false, scopes = '["*"]', base?: string) {
+async function fixture(allowDelete = false, scopes = '["**"]', base?: string) {
 	const root = await mkdtemp(join(tmpdir(), "memlens-ui-"));
 	cleanups.push(() => rm(root, { recursive: true, force: true }));
 	const config = join(root, "config", "memlens");
@@ -30,13 +30,13 @@ async function fixture(allowDelete = false, scopes = '["*"]', base?: string) {
 		join(config, "config.toml"),
 		(
 			base ??
-			`[profile.default]\nscopes = ["*"]\n\n[scope_default]\nrules = []\ndefault = "project:misc"\n`
+			`[profile.default]\nscopes = ["**"]\n\n[scope_default]\nrules = []\ndefault = "project:misc"\n`
 		)
-			.replace('scopes = ["*"]', `scopes = ${scopes}`)
+			.replace('scopes = ["**"]', `scopes = ${scopes}`)
 			.replace('default = "project:misc"', 'default = "user:notes"')
 			.replace(
 				"rules = []",
-				'rules = [{ match = "path", glob = "*", key = "user:notes" }]',
+				'rules = [{ match = "path", glob = "**", key = "user:notes" }]',
 			),
 	);
 	const env = {
@@ -533,7 +533,7 @@ describe("console", () => {
 		const { host, root, env } = await fixture(
 			false,
 			'["user:*"]',
-			`[profile.default]\nscopes = ["*"]\n\n[scope_default]\nrules = [{ match = "path", glob = "*", key = "project:other" }]\ndefault = "user:notes"\n`,
+			`[profile.default]\nscopes = ["**"]\n\n[scope_default]\nrules = [{ match = "path", glob = "**", key = "project:other" }]\ndefault = "user:notes"\n`,
 		);
 		const action = await fetch(`${host.url}/api/action`, {
 			method: "POST",

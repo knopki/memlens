@@ -17,8 +17,8 @@ import { join } from "node:path";
 import { afterAll, afterEach, expect, it, vi } from "vitest";
 import { loadBaseConfig } from "../src/config/load.js";
 import { resolveConfig } from "../src/config/merge.js";
+import { consoleOpen } from "../src/console-backend.js";
 import type { ResolvedConfig } from "../src/domain/config-types.js";
-import { consoleOpen } from "../src/domain/console-backend.js";
 import { dateSpan } from "../src/domain/date-span.js";
 import {
 	cutAtWord,

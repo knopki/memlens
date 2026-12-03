@@ -243,7 +243,7 @@ An absolute `XDG_CONFIG_HOME` or `XDG_DATA_HOME` overrides the paths of Linux.
 defaultProfile = "default"
 
 [profile.default]
-scopes = ["*"]
+scopes = ["**"]
 
 [profile.default.budget]
 here = 20
