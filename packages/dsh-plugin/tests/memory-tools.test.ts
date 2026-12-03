@@ -59,13 +59,13 @@ provider = "deepseek"
 model = "deepseek-chat"
 
 [profile.all]
-scopes = ["*"]
+scopes = ["**"]
 [profile.all.budget]
 here = 20
 directions = 10
 
 [profile.tight]
-scopes = ["*"]
+scopes = ["**"]
 [profile.tight.budget]
 here = 20
 directions = 1
@@ -77,27 +77,27 @@ here = 20
 directions = 1
 
 [profile.blank]
-scopes = ["p:nothing/*"]
+scopes = ["p:nothing/**"]
 [profile.blank.budget]
 here = 20
 directions = 10
 
 [profile.propose]
-scopes = ["*"]
+scopes = ["**"]
 subagents = "propose"
 [profile.propose.budget]
 here = 20
 directions = 10
 
 [profile.reader]
-scopes = ["*"]
+scopes = ["**"]
 subagents = "read"
 [profile.reader.budget]
 here = 20
 directions = 10
 
 [profile.off]
-scopes = ["*"]
+scopes = ["**"]
 subagents = "off"
 [profile.off.budget]
 here = 20
@@ -105,7 +105,7 @@ directions = 10
 
 [scope_default]
 default = "user:notes"
-rules = [{ match = "path", glob = "*", key = "user:notes" }]
+rules = [{ match = "path", glob = "**", key = "user:notes" }]
 `;
 
 const savedEnv = { ...process.env };

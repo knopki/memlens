@@ -9,14 +9,22 @@
  */
 
 import { debuglog } from "node:util";
+import { visibleScopes } from "./active-scope.js";
+import { concreteScopeKey } from "./config/glob.js";
+import { renderAddress } from "./domain/address-form.js";
+import type { ResolvedConfig } from "./domain/config-types.js";
+import { renderContext } from "./domain/context.js";
+import type { DueRecord } from "./domain/reads.js";
+import { validateScopeKey } from "./domain/scope.js";
+import { nowIso } from "./domain/time.js";
 import {
 	CONSOLE_LIST_LIMIT,
 	reviewRows,
 	type ScopeCount,
 	scopeCounts,
-} from "../store/console.js";
-import { type DirectionLine, directionsData } from "../store/reads.js";
-import type { Store } from "../store/store.js";
+} from "./store/console.js";
+import { type DirectionLine, directionsData } from "./store/reads.js";
+import type { Store } from "./store/store.js";
 import {
 	lineCountOf,
 	loadView,
@@ -25,21 +33,14 @@ import {
 	textOfLine,
 	topLineOf,
 	type View,
-} from "../store/view.js";
-import { MemlensError } from "../types/errors.js";
-import type { ConsoleScreen, NoteKind, ScopeKey } from "../types/primitives.js";
-import type { Range, SliceLine } from "../types/tree.js";
-import { visibleScopes } from "./active-scope.js";
-import { renderAddress } from "./address-form.js";
-import type { ResolvedConfig } from "./config-types.js";
-import { renderContext } from "./context.js";
-import type { DueRecord } from "./reads.js";
-import { concreteScopeKey, validateScopeKey } from "./scope.js";
-import { nowIso } from "./time.js";
+} from "./store/view.js";
+import { MemlensError } from "./types/errors.js";
+import type { ConsoleScreen, NoteKind, ScopeKey } from "./types/primitives.js";
+import type { Range, SliceLine } from "./types/tree.js";
 
 const debug = debuglog("memlens:console");
 
-export { CONSOLE_SCREENS, type ConsoleScreen } from "../types/primitives.js";
+export { CONSOLE_SCREENS, type ConsoleScreen } from "./types/primitives.js";
 
 // #region INTERFACE_ConsoleModel
 export interface ConsoleModel {

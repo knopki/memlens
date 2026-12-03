@@ -246,7 +246,7 @@ Un `XDG_CONFIG_HOME` ou un `XDG_DATA_HOME` absolu remplace les chemins de Linux.
 defaultProfile = "default"
 
 [profile.default]
-scopes = ["*"]
+scopes = ["**"]
 
 [profile.default.budget]
 here = 20

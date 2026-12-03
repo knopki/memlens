@@ -17,7 +17,7 @@ export type Days = number;
 /** A path on the machine. A leading tilde is the home directory. */
 export type Path = string;
 
-/** A glob over the whole key. */
+/** A glob over the whole text. */
 export type Glob = string;
 
 export type SubagentMode = "propose" | "read" | "off";

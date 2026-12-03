@@ -26,7 +26,7 @@ const BASE_CONFIG = `language = "en"
 defaultProfile = "a"
 
 [profile.a]
-scopes = ["*"]
+scopes = ["**"]
 
 [profile.a.budget]
 here = 20

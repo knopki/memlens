@@ -250,7 +250,7 @@ Ein absoluter `XDG_CONFIG_HOME` oder `XDG_DATA_HOME` überschreibt die Pfade von
 defaultProfile = "default"
 
 [profile.default]
-scopes = ["*"]
+scopes = ["**"]
 
 [profile.default.budget]
 here = 20

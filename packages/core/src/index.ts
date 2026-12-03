@@ -12,6 +12,14 @@
 export const NAME = "memlens";
 
 export {
+	activeScope,
+	type RuleTrace,
+	type RuleVerdict,
+	visibleScopes,
+	withActiveScope,
+} from "./active-scope.js";
+export { concreteScopeKey, listed } from "./config/glob.js";
+export {
 	loadBaseConfig,
 	loadPatchConfig,
 	loadPresetConfig,
@@ -19,44 +27,10 @@ export {
 export { resolveConfig } from "./config/merge.js";
 export { expandTilde, nativeDirs } from "./config/paths.js";
 export {
-	activeScope,
-	type RuleTrace,
-	type RuleVerdict,
-	visibleScopes,
-	withActiveScope,
-} from "./domain/active-scope.js";
-export { parseAddress } from "./domain/address.js";
-export { renderAddress, renderRange } from "./domain/address-form.js";
-export {
-	type Answer,
-	type AnswerReject,
-	applyAnswers,
-	compactionPass,
-	parseAnswerText,
-	prepareJob,
-	RateWindow,
-	retryDelay,
-} from "./domain/compaction.js";
-export {
-	listed,
-	profileNames,
-	storePath,
-} from "./domain/config.js";
-
-export type {
-	BaseConfig,
-	CompactionConfig,
-	PatchConfig,
-	PresetConfig,
-	ResolvedConfig,
-	StoreConfig,
-	SubagentMode,
-} from "./domain/config-types.js";
-export {
 	type ConsoleModel,
 	type ConsoleScreen,
 	readConsole,
-} from "./domain/console.js";
+} from "./console.js";
 export {
 	allowedScope,
 	type ConsoleActionAnswer,
@@ -72,7 +46,33 @@ export {
 	consoleViewAnswer,
 	type Fields,
 	text,
-} from "./domain/console-backend.js";
+} from "./console-backend.js";
+export { parseAddress } from "./domain/address.js";
+export { renderAddress, renderRange } from "./domain/address-form.js";
+export {
+	type Answer,
+	type AnswerReject,
+	applyAnswers,
+	compactionPass,
+	parseAnswerText,
+	prepareJob,
+	RateWindow,
+	retryDelay,
+} from "./domain/compaction.js";
+export {
+	profileNames,
+	storePath,
+} from "./domain/config.js";
+
+export type {
+	BaseConfig,
+	CompactionConfig,
+	PatchConfig,
+	PresetConfig,
+	ResolvedConfig,
+	StoreConfig,
+	SubagentMode,
+} from "./domain/config-types.js";
 export {
 	type ContextInput,
 	renderContext,
@@ -91,7 +91,6 @@ export {
 	scopeLines,
 } from "./domain/reads.js";
 export {
-	concreteScopeKey,
 	normalizeScopeKey,
 	validateScopeKey,
 } from "./domain/scope.js";

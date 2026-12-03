@@ -14,13 +14,12 @@ import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { loadBaseConfig } from "../src/config/load.js";
 import { resolveConfig } from "../src/config/merge.js";
-import type { ResolvedConfig } from "../src/domain/config-types.js";
 import {
 	type ConsoleModel,
 	type ConsoleScreen,
 	readConsole,
 	readConsoleCatalog,
-} from "../src/domain/console.js";
+} from "../src/console.js";
 import {
 	type ConsoleChildren,
 	type ConsoleEntry,
@@ -31,7 +30,8 @@ import {
 	consoleOpen,
 	consoleSearch,
 	consoleViewAnswer,
-} from "../src/domain/console-backend.js";
+} from "../src/console-backend.js";
+import type { ResolvedConfig } from "../src/domain/config-types.js";
 import { hereLines } from "../src/domain/context.js";
 import { CONSOLE_LIST_LIMIT, reviewRows } from "../src/store/console.js";
 import { Store } from "../src/store/store.js";

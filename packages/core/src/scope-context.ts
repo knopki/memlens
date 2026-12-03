@@ -14,7 +14,7 @@ import {
 	normalizeRemote,
 	type RuleTrace,
 	resolveScope,
-} from "./domain/active-scope.js";
+} from "./active-scope.js";
 import type { ScopeDefault } from "./domain/config-types.js";
 import type { ScopeKey } from "./types/primitives.js";
 

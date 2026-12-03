@@ -14,7 +14,7 @@ import {
 	type ScopeSubject,
 	visibleScopes,
 	withActiveScope,
-} from "../src/domain/active-scope.js";
+} from "../src/active-scope.js";
 import type { Rule, ScopeDefault } from "../src/domain/config-types.js";
 
 const RULES: Rule[] = [
@@ -36,6 +36,35 @@ describe("repoName", () => {
 });
 
 describe("normalizeRemote", () => {
+	it.each([
+		[
+			"gitserver:acme/MemLens.git",
+			"gitserver/acme/MemLens",
+			"project:acme/MemLens",
+		],
+		[
+			"ssh://git@gitserver:2222/acme/MemLens.git",
+			"gitserver:2222/acme/MemLens",
+			"project:acme/MemLens",
+		],
+		[
+			"gitserver:2222/acme/MemLens.git",
+			"gitserver:2222/acme/MemLens",
+			"project:acme/MemLens",
+		],
+		[
+			"https://github.com/acme/repo.git.git",
+			"github.com/acme/repo.git",
+			"project:acme/repo.git",
+		],
+	])("uses one remote interpretation for %s", (remote, canonical, key) => {
+		expect(normalizeRemote(remote)).toBe(canonical);
+		expect(automaticScope({ gitRemote: remote })).toEqual({
+			key,
+			source: "git_remote",
+		});
+	});
+
 	it("takes the host and the path from an scp remote", () => {
 		expect(normalizeRemote("git@github.com:knopki/yascheduler.git")).toBe(
 			"github.com/knopki/yascheduler",
@@ -101,11 +130,11 @@ describe("resolveScope", () => {
 
 	it("tells an invalid key from a glob miss", () => {
 		const rules: Rule[] = [
-			{ match: "git_remote", glob: "*", key: "project:{repo}" },
+			{ match: "git_remote", glob: "**", key: "project:{repo}" },
 		];
 		const resolution = resolveScope(
 			{ rules, default: "project:misc" },
-			{ gitRemote: "" },
+			{ gitRemote: "github.com/acme/.git" },
 		);
 		expect(resolution.trace[0]).toMatchObject({
 			verdict: "invalid-key",
@@ -137,6 +166,22 @@ describe("activeScope", () => {
 		expect(result).toEqual({ key: "project:acme/x", rule: 1 });
 	});
 
+	it.each([
+		["/home/u/.dsh", "user:settings"],
+		["/home/u/.dsh/storages", "user:settings"],
+		["/home/u/.dsh/.hidden/nested", "user:settings"],
+		["/home/u/.dsh-other", "project:misc"],
+	])("resolves the settings scope for %s", (path, key) => {
+		const result = activeScope(
+			{
+				rules: [{ match: "path", glob: "**/.dsh{,/**}", key: "user:settings" }],
+				default: "project:misc",
+			},
+			{ path },
+		);
+		expect(result.key).toBe(key);
+	});
+
 	it("matches a workspace by id", () => {
 		const result = activeScope(SCOPE_DEFAULT, { workspace: "ws_01H" });
 		expect(result).toEqual({ key: "project:dsh/optmem", rule: 2 });
@@ -159,12 +204,12 @@ describe("activeScope", () => {
 
 	it("skips a rule whose substituted key is invalid", () => {
 		const rules: Rule[] = [
-			{ match: "git_remote", glob: "*", key: "project:{repo}" },
-			{ match: "path", glob: "*", key: "project:fallback" },
+			{ match: "git_remote", glob: "**", key: "project:{repo}" },
+			{ match: "path", glob: "**", key: "project:fallback" },
 		];
 		const result = activeScope(
 			{ rules, default: "project:misc" },
-			{ gitRemote: "", path: "/x" },
+			{ gitRemote: "github.com/acme/.git", path: "/x" },
 		);
 		expect(result).toEqual({ key: "project:fallback", rule: 1 });
 	});
@@ -460,8 +505,8 @@ describe("visibleScopes", () => {
 		]);
 	});
 
-	it("matches each scope with the star alone", () => {
-		expect(visibleScopes(["*"], KNOWN)).toEqual([
+	it("keeps all public scopes with the default glob", () => {
+		expect(visibleScopes(["**"], KNOWN)).toEqual([
 			"global:prefs",
 			"project:dsh/optmem",
 			"project:acme/x",

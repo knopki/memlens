@@ -2,20 +2,17 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Give the configuration rules over plain values, so each frontend picks the same store
- *   path, offers the same profile names, and applies the same glob match.
+ *   path and offers the same profile names.
  * @scope
- *  - The pure rules over typed values: the store path pick, the profile names, the glob match, and
- *    the listing of one scope key.
+ *  - The store path pick and the profile names over typed values.
  *  - NOT: reading a layer, parsing TOML, the platform paths, and the merge of the layers.
- * @invariants This module reads no file and imports no parse library.
- * @keywords config, rule, glob, profile, store path, scope list
+ * @invariants This module reads no file.
+ * @keywords config, profile, store path
  * #endregion moduleContract
  */
 
 import { debuglog } from "node:util";
-import type { ScopeKey } from "../types/primitives.js";
-import type { BaseConfig, Glob, Path, StoreConfig } from "./config-types.js";
-import { isCatalogKey } from "./scope.js";
+import type { BaseConfig, Path, StoreConfig } from "./config-types.js";
 
 const debug = debuglog("memlens:config");
 
@@ -51,32 +48,3 @@ export function profileNames(base: BaseConfig, fallback: string): string[] {
 	return names.includes(fallback) ? names : [...names, fallback];
 }
 // #endregion FUNC_profileNames
-
-const globPatterns = new Map<string, RegExp>();
-
-// #region FUNC_globMatches
-/**
- * @purpose Match one glob, so scope lists, rules, and model globs share one rule.
- * @invariants The part `*` matches any text, and the rest matches itself. One glob text compiles
- *   at most once.
- */
-export function globMatches(glob: Glob, value: string): boolean {
-	let re = globPatterns.get(glob);
-	if (re === undefined) {
-		re = new RegExp(`^${glob.split("*").map(escapeRegExp).join(".*")}$`);
-		globPatterns.set(glob, re);
-	}
-	return re.test(value);
-}
-// #endregion FUNC_globMatches
-
-// #region FUNC_listed
-/** @purpose Tell whether the globs of one profile list one scope key, so one rule serves each caller. */
-export function listed(globs: readonly Glob[], key: ScopeKey): boolean {
-	return !isCatalogKey(key) && globs.some((glob) => globMatches(glob, key));
-}
-// #endregion FUNC_listed
-
-function escapeRegExp(text: string): string {
-	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}

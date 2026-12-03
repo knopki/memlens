@@ -106,7 +106,7 @@ The preset overrides the plugin patch. The plugin patch overrides the base profi
 `profile` selects the profile name. The preset accepts no compaction key and no store key.
 
 The base file is `config.toml` in the configuration directory of the platform. If the file is
-absent, the built-in fallback applies: the profile `default`, the scopes `*`, the budgets 20 and
+absent, the built-in fallback applies: the profile `default`, the scopes `**`, the budgets 20 and
 10, and the scope `project:misc`.
 An absent section of the file gives its default value. An invalid or unreadable file gives the
 built-in fallback, and the store opens from it. The console shows the error, and a later valid file

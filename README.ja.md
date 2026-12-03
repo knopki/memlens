@@ -259,7 +259,7 @@ Linux のパスを上書きします。
 defaultProfile = "default"
 
 [profile.default]
-scopes = ["*"]
+scopes = ["**"]
 
 [profile.default.budget]
 here = 20

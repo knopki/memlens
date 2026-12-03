@@ -23,7 +23,7 @@ import {
 const debug = debuglog("memlens:config");
 
 const defaultProfile = (): ProfileConfig => ({
-	scopes: ["*"],
+	scopes: ["**"],
 	budget: { ...DEFAULT_BUDGET },
 });
 

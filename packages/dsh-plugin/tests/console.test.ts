@@ -156,7 +156,7 @@ const CASE_BASE = `[store]
 idle = 300
 
 [profile.default]
-scopes = ["*"]
+scopes = ["**"]
 
 [profile.default.budget]
 here = 20
@@ -167,7 +167,7 @@ rules = []
 default = "user:notes"
 `.replace(
 	"rules = []",
-	'rules = [{ match = "path", glob = "*", key = "user:notes" }]',
+	'rules = [{ match = "path", glob = "**", key = "user:notes" }]',
 );
 
 // #region FUNC_composition
@@ -414,7 +414,7 @@ describe("console remote registration", () => {
 
 	it("resolves the profile and the scope from the session, not from the request", async () => {
 		const testCase = composition({
-			base: CASE_BASE.replace('scopes = ["*"]', 'scopes = ["user:notes"]'),
+			base: CASE_BASE.replace('scopes = ["**"]', 'scopes = ["user:notes"]'),
 		});
 		await registered(testCase);
 		const view = await call(testCase, "view", {
@@ -446,7 +446,7 @@ describe("console remote registration", () => {
 describe("console profile surface", () => {
 	const twoProfiles = CASE_BASE.replace(
 		"[profile.default.budget]",
-		'[profile.work]\nscopes = ["project:*"]\n\n[profile.default.budget]',
+		'[profile.work]\nscopes = ["project:{*,*/**}"]\n\n[profile.default.budget]',
 	);
 
 	it("reads one named profile with no session and lists each profile", async () => {
