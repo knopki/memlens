@@ -3,16 +3,16 @@
  * @purpose Hide each target of the profile, or store one hide proposal for an invisible scope.
  * @scope The memory_forget schema, the target read, the hide, and the hide proposal.
  *  NOT: the row rules and the console decision.
+ * @invariants A scope key that fails the grammar gives no proposal.
  * #endregion moduleContract
  */
 
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { defineTool, type ToolDefinition } from "@deepseek-ai/dsh-tools";
 import {
+	checkedScope as checkedStoreScope,
 	hideTx,
-	normalizeScopeKey,
 	proposeTx,
-	type ScopeKey,
 } from "@memlens/core";
 import type { AgentMemory } from "../service.js";
 import {
@@ -37,16 +37,9 @@ function forgetAnswer(
 	input: MemoryForgetInput,
 ): MemoryForgetOutput {
 	const fallback =
-		input.scope === undefined
-			? memory.scope
-			: (normalizeScopeKey(input.scope) as ScopeKey);
+		input.scope === undefined ? memory.scope : checkedStoreScope(input.scope);
 	const rows = input.targets.map((target) =>
-		resolveTarget(
-			memory,
-			fallback,
-			target,
-			(raw) => normalizeScopeKey(raw) as ScopeKey,
-		),
+		resolveTarget(memory, fallback, target, checkedStoreScope),
 	);
 	const records: MemoryForgetOutput["records"] = [];
 	memory.store.publish((tx) => {

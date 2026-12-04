@@ -5,19 +5,19 @@
  *  the proposal payload and the target echoes.
  *  NOT: the row rules, the proposal table, and the console.
  * @invariants A write places the note last in its scope, so no answer reports a shift of other notes.
+ * @invariants A scope key that fails the grammar gives no proposal.
  * #endregion moduleContract
  */
 
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { defineTool, type ToolDefinition } from "@deepseek-ai/dsh-tools";
 import {
+	checkedScope as checkedStoreScope,
 	MemlensError,
 	NOTE_KINDS,
-	normalizeScopeKey,
 	note,
 	propose,
 	renderAddress,
-	type ScopeKey,
 } from "@memlens/core";
 import type { AgentMemory } from "../service.js";
 import {
@@ -45,9 +45,7 @@ function noteAnswer(
 ): MemoryNoteOutput {
 	const kind = input.kind ?? "note";
 	const scope =
-		input.scope === undefined
-			? memory.scope
-			: (normalizeScopeKey(input.scope) as ScopeKey);
+		input.scope === undefined ? memory.scope : checkedStoreScope(input.scope);
 	const reviewAt = reviewTime(memory, kind, input.reviewIn);
 	const targets = (input.supersedes ?? []).map((target) => {
 		const resolved = resolveTarget(memory, scope, target);
