@@ -55,3 +55,4 @@ What becomes easy. What becomes difficult. What a reader must know.
 | 0027 | Proposals            | accepted                                  |
 | 0028 | Agent note time      | accepted, 0029 replaces its position rule |
 | 0029 | Note order           | accepted                                  |
+| 0030 | UUIDv7 identifiers   | accepted                                  |

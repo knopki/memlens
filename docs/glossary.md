@@ -55,7 +55,8 @@ for ASD-STE100 rule 1.8. The project approves each technical noun in this table.
 | shrink check         | The rule that a retelling must be shorter than its source.                                                                                                                   |
 | compaction           | The process that builds a dirty node into a summary with model calls. It runs in the background.                                                                           |
 | supersede            | A newer note hides an older note and takes the link `superseded_by`. A merge keeps the link.                                                                         |
-| ULID                 | The identifier format of a note. It is unique, and it sorts by time.                                                                                                         |
+| ULID                 | The identifier format of a legacy note. The migration and the import of a format 1 file give each id its UUIDv7 copy.                                                                                                    |
+| UUIDv7               | The identifier format of a note. The store mints it from its clock, and the text order equals the mint order.                                                                                                         |
 | pos                  | The slot of a note: the rank of its `id` over the note rows of its scope. A hidden note keeps its slot.                                                                      |
 | target               | The field of an op that names the record or the proposal for a change.                                                                                                       |
 | kind                 | The class of a note: `decision`, `preference`, `fact`, `gotcha`, `task`, or `note`.                                                                                          |

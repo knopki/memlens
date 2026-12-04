@@ -4,7 +4,7 @@
 # packages/core/tests/store-reads.test.ts,
 # packages/core/tests/ulid.test.ts,
 # packages/cli/tests/commands.test.ts
-# Decisions: ADR-0020
+# Decisions: ADR-0020, ADR-0030
 Feature: Transfer and store merge
   One JSONL file carries the notes between two stores.
   An import joins the copy with the local row, and no update is lost.
@@ -58,7 +58,19 @@ Feature: Transfer and store merge
     When each store imports the export of the other store
     Then each store holds one row for that id
     And the row fields are equal in both stores
-    And the id is a ULID
+    And the id is a UUIDv7
+
+  Scenario: An import of a format 1 file gives each legacy id its UUIDv7 copy
+    Given a format 1 file that holds one legacy id
+    When the store imports the file
+    Then the note takes the UUIDv7 copy of its id
+    And a repeated import changes no row
+
+  Scenario: A file with an id outside its version does not import
+    Given a format 1 file that holds an id outside the legacy format
+    When the store imports the file
+    Then the import reports one data error
+    And the store writes no row
 
   Scenario: An import of a cleared note deletes each proposal that targets it
     Given a first store that redacts a note

@@ -69,8 +69,9 @@ order, and the store keeps no slot column. A write inserts the note row, and the
 its `id` sorts. The import, the move, and a scope change follow the same order.
 See [ADR-0029](adr/0029-note-order.md).
 
-The store mints the `id` from its clock, so a new note has the greatest `id` of the store and stands
-last. The `id` is a ULID, and it is the only cross-store identity.
+The store mints the `id` from its clock with the `uuid` library, so a new note has the greatest
+`id` of the store and stands last. The `id` is a UUIDv7, and it is the only cross-store identity.
+See [ADR-0030](adr/0030-uuidv7-identifiers.md).
 
 The note time is a label and a search filter, and no write places a note by it. The store assigns the
 write time to agent notes and to notes from accepted proposals.
