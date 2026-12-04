@@ -477,13 +477,14 @@ it("gives the temporary line and the dirty counts of a changed node and a stale 
 		nodes: 4,
 		levels: [
 			{ level: 1, nodes: 3, dirty: 1, candidates: 2 },
-			{ level: 2, nodes: 1, dirty: 0, candidates: 1 },
+			{ level: 2, nodes: 1, dirty: 1, candidates: 2 },
 			{ level: 3, nodes: 0, dirty: 0, candidates: 1 },
 		],
 		candidates: [
 			{ start: 0, level: 1 },
 			{ start: 6, level: 1 },
 			{ start: 0, level: 2 },
+			{ start: 4, level: 2 },
 			{ start: 0, level: 3 },
 		],
 	});
