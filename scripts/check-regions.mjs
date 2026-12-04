@@ -16,8 +16,9 @@
  * #endregion moduleContract
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { listFiles } from "./files.mjs";
 
 const PACKAGES = ["core", "cli", "ui", "dsh-plugin"];
 const REGION = /^\s*\/\/ #(region|endregion) (\w+)/;
@@ -25,25 +26,9 @@ const DECLARATION =
 	/^(export )?(async )?(function|const|let|type|interface|class|declare)\b/;
 const CONTINUES = /[=(,[{|&+:>]$/;
 
-/** Collect each TypeScript file of a source root. */
-function sources(root) {
-	const files = [];
-	for (const entry of readdirSync(root)) {
-		const path = join(root, entry);
-		if (statSync(path).isDirectory()) {
-			if (entry === "node_modules" || entry === "dist" || entry === "lib") {
-				continue;
-			}
-			files.push(...sources(path));
-		} else if (
-			(entry.endsWith(".ts") || entry.endsWith(".tsx")) &&
-			!entry.endsWith(".d.ts")
-		) {
-			files.push(path);
-		}
-	}
-	return files;
-}
+/** Tell whether one path is a source file that carries the markup. */
+const SOURCE = (path) =>
+	(path.endsWith(".ts") || path.endsWith(".tsx")) && !path.endsWith(".d.ts");
 
 /** Report each layout fault of one file. */
 function inspect(file) {
@@ -132,24 +117,16 @@ function inspect(file) {
 	return faults;
 }
 
-const given = process.argv
-	.slice(2)
-	.filter(
-		(path) =>
-			(path.endsWith(".ts") || path.endsWith(".tsx")) &&
-			!path.endsWith(".d.ts"),
-	);
-const checked = given.length > 0 ? given : [];
+const given = process.argv.slice(2).filter(SOURCE);
+const checked = [];
 if (given.length === 0) {
 	for (const pkg of PACKAGES) {
 		for (const dir of ["src", "tests"]) {
-			try {
-				checked.push(...sources(join("packages", pkg, dir)));
-			} catch {
-				// The package holds no such directory.
-			}
+			checked.push(...listFiles(join("packages", pkg, dir), SOURCE));
 		}
 	}
+} else {
+	checked.push(...given);
 }
 
 let violations = 0;
