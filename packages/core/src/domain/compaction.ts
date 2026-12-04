@@ -124,6 +124,7 @@ export interface CompactionRun {
 /**
  * @purpose Build and publish the next batch of dirty lines of one tree.
  * @invariants A pass takes at most `batch` ready inputs, and the batch is a whole number above 0.
+ *   The pass captures no more ready ranges than the batch.
  * @invariants Inputs without a longform publish a copy or fitting join with no model call. Each
  * result checks its captured keys under the write lock. A pass starts no timers.
  */
@@ -143,7 +144,7 @@ export async function compactionPass(
 		calls: 0,
 		failures: [] as ("no_answer" | "not_shorter" | "invalid_batch")[],
 	};
-	const entries = readRound(store, scope).slice(0, batch);
+	const entries = readRound(store, scope, batch);
 	const captured = new Map<BuildInput, BuildRead>(
 		entries.map((entry) => [entry.input, entry.read]),
 	);

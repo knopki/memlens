@@ -925,6 +925,20 @@ describe("MemoryWorker", () => {
 		await vi.advanceTimersByTimeAsync(600_000);
 		expect(llm.log).toHaveLength(0);
 	});
+
+	it("counts the dirty ranges of each scope with one store read", () => {
+		vi.useFakeTimers();
+		const store = dirtyStore(SCOPES);
+		stores.push(store);
+		const root = new Context();
+		roots.push(root);
+		const worker = new MemoryWorker(root, store, inputs(), new StubLlm());
+		const read = vi.spyOn(store, "read");
+		expect(worker.status().dirty).toBe(2);
+		expect(worker.status().dirty).toBe(2);
+		expect(read).toHaveBeenCalledTimes(1);
+		read.mockRestore();
+	});
 });
 
 /** Give the event loop one turn, so an async pass settles before a check. */

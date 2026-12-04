@@ -599,6 +599,37 @@ describe("compactionPass", () => {
 				compactionPass(store, "p:x", async () => "", { batch }),
 			).rejects.toThrow(RangeError);
 	});
+	it("captures the ready ranges of the batch only", async () => {
+		const store = open();
+		for (let i = 0; i < 64; i++)
+			add(store, `${"long body ".repeat(40)}${i}`, i);
+		const db = store.handle();
+		const original = db.prepare.bind(db);
+		let reads = 0;
+		vi.spyOn(db, "prepare").mockImplementation(((text: string) => {
+			const statement = original(text);
+			if (!text.includes("AND id >= ? AND id <= ?")) return statement;
+			return {
+				all: (...args: unknown[]) => {
+					reads += 1;
+					return statement.all(...args);
+				},
+			} as unknown as ReturnType<typeof db.prepare>;
+		}) as typeof db.prepare);
+		const result = await compactionPass(
+			store,
+			"p:x",
+			async (_system, task) =>
+				[...task.matchAll(/<input id="(#\d+-\d+)">/g)]
+					.map((match) => `${match[1]}: summary`)
+					.join("\n"),
+			{ batch: 4 },
+		);
+		vi.restoreAllMocks();
+		expect(result).toMatchObject({ built: 4, calls: 1 });
+		// One slot range read per ready range, and one per half of a level-1 range.
+		expect(reads).toBe(12);
+	});
 	it("states the reason of each failed merge answer", async () => {
 		const store = open();
 		add(store, `${"long body ".repeat(40)}0`, 0);

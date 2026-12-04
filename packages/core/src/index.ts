@@ -106,7 +106,7 @@ export {
 	type ScopeContextResult,
 } from "./scope-context.js";
 
-export { candidates } from "./store/build.js";
+export { candidateCounts, candidates } from "./store/build.js";
 
 export {
 	amendWithSupersedes,
