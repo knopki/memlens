@@ -46,7 +46,7 @@ What becomes easy. What becomes difficult. What a reader must know.
 | 0013 | Tree model           | accepted, 0029 replaces its date span     |
 | 0018 | Amend metadata       | accepted                                  |
 | 0019 | Review time          | accepted                                  |
-| 0020 | Storage pivot        | accepted                                  |
+| 0020 | Storage pivot        | accepted, 0029 replaces its order rule    |
 | 0021 | Scope tool modes     | accepted                                  |
 | 0022 | Plugin configuration | accepted                                  |
 | 0023 | Batch compaction     | accepted                                  |

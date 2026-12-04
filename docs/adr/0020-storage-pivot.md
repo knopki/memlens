@@ -1,6 +1,7 @@
 # 0020. Storage pivot
 
-Status: accepted.
+Status: accepted. [0029 Note order](0029-note-order.md) replaces the rule of note order and the
+reuse of a freed tail slot.
 
 ## Context
 
