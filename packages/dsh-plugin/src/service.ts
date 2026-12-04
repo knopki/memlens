@@ -177,6 +177,8 @@ declare module "@deepseek-ai/cordis" {
  * @purpose Give each agent its preset settings and one host-owned store.
  * @invariants Preset registrations follow the DSH scope chain and unwind with their owner.
  * @invariants Either host disposal or agent disposal removes the cached agent inputs.
+ * @invariants Each configuration read of a surface states the store directory that the host
+ *   opened, so the console names the file that it reads.
  */
 export class Memlens extends Service {
 	base: BaseConfig;
@@ -575,9 +577,20 @@ export class Memlens extends Service {
 				.map((scope) => this.presets.get(scope))
 				.find((config) => config !== undefined) ?? null;
 		const config = resolveConfig(this.base, this.patch, preset);
-		return { ...config, store: { ...config.store, path: this.path } };
+		return this.withStorePath(config);
 	}
 	// #endregion METHOD_configFor
+
+	// #region METHOD_withStorePath
+	/**
+	 * @purpose State the store directory that the host opened, so each surface names the file it
+	 *   reads.
+	 * @invariants The path holds the environment override, the tilde expansion, and the absolute form.
+	 */
+	private withStorePath(config: ResolvedConfig): ResolvedConfig {
+		return { ...config, store: { ...config.store, path: this.path } };
+	}
+	// #endregion METHOD_withStorePath
 
 	// #region METHOD_profiles
 	/**
@@ -625,7 +638,9 @@ export class Memlens extends Service {
 		return this.memoryOf(
 			() =>
 				withSessionScope(
-					resolveConfig(this.base, this.patch, { profile: name }),
+					this.withStorePath(
+						resolveConfig(this.base, this.patch, { profile: name }),
+					),
 					scope,
 				),
 			scope,
