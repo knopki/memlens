@@ -8,8 +8,9 @@
  * @invariants A read of the view uses the one handle of the caller and opens no long transaction.
  * The load reads the slot index and the node keys, and it computes each slot with one window over
  * the scope. A document or a summary loads on the first read of its row. A line reads the body of a
- * note and the head of its document, and never a whole document. The caller reads each accessor
- * before it ends the read that loaded the view.
+ * note and the head of its document, and never a whole document. One statement reads the texts of a
+ * run of adjacent slots, so a line of any width costs one read for each run. The caller reads each
+ * accessor before it ends the read that loaded the view.
  * #endregion moduleContract
  */
 
@@ -72,11 +73,11 @@ interface RecordRow {
 }
 
 /**
- * The text columns of one note for one line limit. The head holds the characters of the document
- * that the limit can show below the body and the newline. The query reads a document with an
- * embedded NUL as a whole, because substr stops at a NUL.
+ * The text columns of one run of live note rows for one line limit. The head holds the characters of
+ * the document that the limit can show below the body and the newline. The query reads a document
+ * with an embedded NUL as a whole, because substr stops at a NUL.
  */
-const NOTE_TEXT_SQL = `SELECT body, CASE WHEN instr(CAST(longform AS BLOB), x'00') > 0 THEN longform ELSE substr(longform, 1, max(1, ? - length(body) - 1)) END AS head FROM notes WHERE id = ?`;
+const NOTE_TEXTS_SQL = `SELECT body, CASE WHEN instr(CAST(longform AS BLOB), x'00') > 0 THEN longform ELSE substr(longform, 1, max(1, ? - length(body) - 1)) END AS head FROM notes WHERE scope = ? AND state = 'live' AND id >= ? AND id <= ? ORDER BY id`;
 
 /** The slot index and the node keys of one scope, as the load of the view reads them. */
 interface Index {
@@ -254,28 +255,78 @@ function recordAt(state: State, pos: Pos): RecordRow | undefined {
 }
 // #endregion FUNC_recordAt
 
-// #region FUNC_noteTextAt
+// #region FUNC_collectLeafTexts
 /**
- * @purpose Give the text of one live note within one line limit, and load no whole document.
- * @invariants The text equals the text of the whole document. The first read of a slot and a limit
- * loads the body and the head of the document, and the cache holds that text only.
+ * @purpose List the slots of one range that hold a live note whose text is not loaded yet.
+ * @invariants The list is in slot order. A valid node ends the walk below it. A hidden or deleted
+ * note gives no slot.
  */
-function noteTextAt(state: State, pos: Pos, limit: number): string {
-	const entry = state.index.notes.get(pos);
-	if (entry?.state !== "live") return "";
-	const key = `${pos}:${limit}`;
-	let text = state.textRows.get(key);
-	if (text === undefined) {
-		const row = state.db.prepare(NOTE_TEXT_SQL).get(limit, entry.id);
-		text =
-			row === undefined
-				? ""
-				: noteText(String(row.body), nullable(row.head), limit);
-		state.textRows.set(key, text);
+function collectLeafTexts(
+	state: State,
+	range: Range,
+	limit: number,
+	pending: Pos[],
+): void {
+	if (range.level === 0) {
+		const entry = state.index.notes.get(range.start);
+		if (entry?.state !== "live") return;
+		if (!state.textRows.has(`${range.start}:${limit}`))
+			pending.push(range.start);
+		return;
 	}
-	return text;
+	if (validNodeAt(state, range.level, range.start) !== undefined) return;
+	for (const half of halves(range))
+		collectLeafTexts(state, half, limit, pending);
 }
-// #endregion FUNC_noteTextAt
+// #endregion FUNC_collectLeafTexts
+
+// #region FUNC_loadLeafTexts
+/**
+ * @purpose Load the texts of one ascending list of slots, with one statement for each run of
+ * adjacent slots, and no whole document.
+ * @invariants The text of a slot equals the text of its whole document. The cache holds that text
+ * under the slot and the limit. The statement reads the ids from its first slot to its last slot,
+ * so its live rows follow the live slots of the run in slot order.
+ */
+function loadLeafTexts(
+	state: State,
+	pending: readonly Pos[],
+	limit: number,
+): void {
+	let at = 0;
+	let runs = 0;
+	while (at < pending.length) {
+		const from = pending[at] as Pos;
+		let last = from;
+		at += 1;
+		while (at < pending.length) {
+			const next = pending[at] as Pos;
+			if (next !== last + 1) break;
+			last = next;
+			at += 1;
+		}
+		const first = state.index.notes.get(from);
+		const end = state.index.notes.get(last);
+		if (first === undefined || end === undefined) continue;
+		runs += 1;
+		const rows = state.db
+			.prepare(NOTE_TEXTS_SQL)
+			.all(limit, state.scope, first.id, end.id);
+		let row = 0;
+		for (let pos = from; pos <= last; pos += 1) {
+			if (state.index.notes.get(pos)?.state !== "live") continue;
+			const text = rows[row];
+			row += 1;
+			if (text === undefined) break;
+			state.textRows.set(
+				`${pos}:${limit}`,
+				noteText(String(text.body), nullable(text.head), limit),
+			);
+		}
+	}
+	debug("Leaf texts loaded", { slots: pending.length, runs });
+}
+// #endregion FUNC_loadLeafTexts
 
 // #region FUNC_nodeRowAt
 /** @purpose Give the node row of one range, or undefined. The first read of a range loads its row. */
@@ -467,21 +518,33 @@ function halves(range: Range): readonly [Range, Range] {
  * @purpose Assemble the text of one range from the rows, without a model call.
  * @invariants A live note gives the text of its body and the head of its document. A valid node gives
  * its summary. Another range joins the two half texts within the limit. A hidden or deleted note
- * gives no text and no row read.
+ * gives no text and no row read. One statement loads the texts of one run of adjacent slots,
+ * whatever its width.
  */
 function rangeText(state: State, range: Range, limit: number): string {
 	if (limit <= 0) return "";
-	if (range.level === 0) return noteTextAt(state, range.start, limit);
+	const pending: Pos[] = [];
+	collectLeafTexts(state, range, limit, pending);
+	loadLeafTexts(state, pending, limit);
+	return assembleText(state, range, limit);
+}
+// #endregion FUNC_rangeText
+
+// #region FUNC_assembleText
+/** @purpose Join the loaded texts of one range, with no row read. */
+function assembleText(state: State, range: Range, limit: number): string {
+	if (range.level === 0)
+		return state.textRows.get(`${range.start}:${limit}`) ?? "";
 	const node = validNodeAt(state, range.level, range.start);
 	if (node !== undefined) return node.summary.slice(0, limit);
 	const [left, right] = halves(range);
 	return joinBody(
-		rangeText(state, left, limit),
-		rangeText(state, right, limit),
+		assembleText(state, left, limit),
+		assembleText(state, right, limit),
 		limit,
 	);
 }
-// #endregion FUNC_rangeText
+// #endregion FUNC_assembleText
 
 // #region FUNC_textOfRange
 /** @purpose Give the text of one range, as the slice renders it. */
