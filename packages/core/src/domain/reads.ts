@@ -26,6 +26,7 @@ import {
 import type { IsoTime, NoteKind, ScopeKey } from "../types/primitives.js";
 import type { Range } from "../types/tree.js";
 import { renderAddress, renderRange } from "./address-form.js";
+import { earliestTime, latestTime } from "./date-span.js";
 import { dayOf } from "./day.js";
 import { alignedRangeOf, cutAtWord, LINE_LIMIT, noteText } from "./tree.js";
 
@@ -316,20 +317,17 @@ export function scopeLines(
 // #region FUNC_period
 /**
  * @purpose Give the date span of one set of notes.
- * @invariants The span runs from the smallest note time to the largest note time. An empty set
+ * @invariants The span runs from the earliest note time to the latest note time. An empty set
  *   gives an empty span.
  */
 function period(notes: readonly { readonly ts: string }[]): {
 	from: string;
 	to: string;
 } {
-	let from = "";
-	let to = "";
-	for (const note of notes) {
-		if (from === "" || note.ts < from) from = note.ts;
-		if (to === "" || note.ts > to) to = note.ts;
-	}
-	return { from, to };
+	return {
+		from: notes.reduce((low, note) => earliestTime(low, note.ts), ""),
+		to: notes.reduce((high, note) => latestTime(high, note.ts), ""),
+	};
 }
 // #endregion FUNC_period
 

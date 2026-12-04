@@ -13,7 +13,7 @@
 import { debuglog } from "node:util";
 import type { ScopeKey } from "../types/primitives.js";
 import type { BuildChild, BuildInput } from "../types/tree.js";
-import { dateSpan } from "./date-span.js";
+import { dateSpan, earliestTime, latestTime } from "./date-span.js";
 import { dayOf } from "./day.js";
 import { address, cutAtWord, LINE_LIMIT } from "./tree.js";
 
@@ -173,18 +173,19 @@ ${blocks.join("\n")}`;
 // #region FUNC_datesOf
 /**
  * @purpose Give the date span of one merge input.
- * @invariants The span runs from the smallest from value of the children to the largest to value.
+ * @invariants The span runs from the earliest child time to the latest child time. An input with
+ *   no child gives an empty span.
  */
 function datesOf(input: BuildInput): { ts_from: string; ts_to: string } {
-	let tsFrom = "";
-	let tsTo = "";
-	for (const child of live(input)) {
-		const from = child.kind === "record" ? child.ts : child.ts_from;
-		const to = child.kind === "record" ? child.ts : child.ts_to;
-		if (tsFrom === "" || from < tsFrom) tsFrom = from;
-		if (tsTo === "" || to > tsTo) tsTo = to;
-	}
-	return { ts_from: tsFrom, ts_to: tsTo };
+	const children = live(input).map((child) =>
+		child.kind === "record"
+			? { from: child.ts, to: child.ts }
+			: { from: child.ts_from, to: child.ts_to },
+	);
+	return {
+		ts_from: children.reduce((low, child) => earliestTime(low, child.from), ""),
+		ts_to: children.reduce((high, child) => latestTime(high, child.to), ""),
+	};
 }
 // #endregion FUNC_datesOf
 

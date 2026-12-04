@@ -8,7 +8,7 @@
  * @invariants The index carries the FTS5 secure-delete option, so a delete removes its tokens.
  * @invariants The meta rows hold schema_version, store_id, clock, and fts_tokenizer.
  * @invariants Schema changes and their version updates commit in one transaction.
- * @invariants The notes table holds no slot column. The index on `(scope, id)` gives the note order.
+ * @invariants The index on `(scope, id)` gives the note order of each scope.
  * @invariants The pragma busy_timeout waits for a lock inside the engine, and the wait stays within one
  *   second, so a caller resumes fast.
  * @invariants BEGIN runs once. A lock error stops the call with a Data error before the work starts.

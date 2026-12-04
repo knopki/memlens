@@ -9,6 +9,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { debuglog } from "node:util";
+import { earliestTime, latestTime } from "../domain/date-span.js";
 import { due } from "../domain/tree.js";
 import type { ScopeKey } from "../types/primitives.js";
 import type { BuildChild, BuildInput, Range } from "../types/tree.js";
@@ -121,14 +122,8 @@ function snapshot(view: View, level: number, start: number): BuildRead | null {
 	const spanOf = (from: number): { from: string; to: string } => {
 		const halfLive = live.filter((n) => n.pos >= from && n.pos < from + width);
 		return {
-			from: halfLive.reduce(
-				(low, note) => (low === "" || note.ts < low ? note.ts : low),
-				"",
-			),
-			to: halfLive.reduce(
-				(high, note) => (high === "" || note.ts > high ? note.ts : high),
-				"",
-			),
+			from: halfLive.reduce((low, note) => earliestTime(low, note.ts), ""),
+			to: halfLive.reduce((high, note) => latestTime(high, note.ts), ""),
 		};
 	};
 	const a = half(view, level - 1, start);
@@ -148,26 +143,12 @@ function snapshot(view: View, level: number, start: number): BuildRead | null {
 		aTo: aSpan.to,
 		bFrom: bSpan.from,
 		bTo: bSpan.to,
-		tsFrom: earliest(aSpan.from, bSpan.from),
-		tsTo: latest(aSpan.to, bSpan.to),
+		tsFrom: earliestTime(aSpan.from, bSpan.from),
+		tsTo: latestTime(aSpan.to, bSpan.to),
 		fits: !a.preview && !b.preview && joinText(a.text ?? "", b.text ?? "").fits,
 	};
 }
 // #endregion FUNC_snapshot
-
-/** Give the smaller of two date texts, where an empty text holds no date. */
-function earliest(left: string, right: string): string {
-	if (left === "") return right;
-	if (right === "") return left;
-	return left < right ? left : right;
-}
-
-/** Give the larger of two date texts, where an empty text holds no date. */
-function latest(left: string, right: string): string {
-	if (left === "") return right;
-	if (right === "") return left;
-	return left > right ? left : right;
-}
 
 // #region FUNC_readBuild
 /** @purpose Capture the ready children of one covered range in one read transaction. */
