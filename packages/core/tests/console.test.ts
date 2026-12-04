@@ -658,6 +658,16 @@ describe("console screens", () => {
 			[NOW, "project:a", CONSOLE_LIST_LIMIT],
 			[NOW, "project:a", 10],
 		]);
+		vi.mocked(store.handle().prepare).mockRestore();
+		for (const call of calls) {
+			const plan = store
+				.handle()
+				.prepare(`EXPLAIN QUERY PLAN ${call.sql}`)
+				.all(...call.args);
+			const details = plan.map((row) => String(row.detail)).join("\n");
+			expect(details).toMatch(/SEARCH notes USING INDEX notes_(due|order)/);
+			expect(details).not.toMatch(/SCAN notes/);
+		}
 		expect(reviewRows(store, "project:empty", NOW, null)).toEqual({
 			due: [],
 			dueTotal: 0,
