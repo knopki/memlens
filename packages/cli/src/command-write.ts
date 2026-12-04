@@ -406,6 +406,13 @@ export async function amendCommand(
 			input.scope === undefined
 				? scope
 				: (normalizeScopeKey(input.scope) as ScopeKey);
+		if (!validateScopeKey(target))
+			throw new MemlensError("Data", "The scope key is not valid.");
+		if (!profileLists(runtime, target))
+			throw new MemlensError(
+				"NotAllowed",
+				`The scope ${target} is not listed.`,
+			);
 		const supersedes = (input.supersedes ?? []).map(
 			(address) => resolveRowTarget(runtime, address, target).record.id,
 		);
