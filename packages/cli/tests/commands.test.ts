@@ -1053,6 +1053,23 @@ describe("@memlens/cli commands", () => {
 		expect(opened.out).not.toContain("Changed text");
 	});
 
+	it("validates the amend destination scope before a write", async () => {
+		const test = makeEnv(WORK_CONFIG);
+		await run(test, "note", "First text", "--scope", "project:acme/x");
+		const bad = await run(test, "amend", "project:acme/x#0", "--scope", "bad");
+		expect(bad.code).toBe(1);
+		const unlisted = await run(
+			test,
+			"amend",
+			"project:acme/x#0",
+			"--scope",
+			"user:other",
+		);
+		expect(unlisted.code).toBe(3);
+		const opened = await run(test, "open", "project:acme/x#0");
+		expect(opened.out).toContain("First text");
+	});
+
 	it("redacts a note and clears the content", async () => {
 		const test = makeEnv();
 		await run(test, "note", "Secret marker", "--scope", "user:private");
