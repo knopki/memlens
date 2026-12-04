@@ -15,7 +15,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { debuglog } from "node:util";
 import { MemlensError } from "../types/errors.js";
-import type { NoteKind, ScopeKey, Ulid } from "../types/primitives.js";
+import type { NoteKind, ScopeKey, Uuid } from "../types/primitives.js";
 import { deleteCovering, deleteFromRank } from "./nodes.js";
 import {
 	checkedReason,
@@ -45,7 +45,7 @@ const debug = debuglog("memlens:notes");
  * @invariants The id field defaults to the identifier that the store clock mints.
  */
 export interface NoteInput {
-	readonly id?: Ulid;
+	readonly id?: Uuid;
 	readonly scope: ScopeKey;
 	readonly kind: NoteKind;
 	readonly body: string;
@@ -56,14 +56,14 @@ export interface NoteInput {
 	readonly turn: string;
 	readonly preset: string;
 	readonly ts?: string;
-	readonly supersedes?: readonly Ulid[];
+	readonly supersedes?: readonly Uuid[];
 }
 // #endregion INTERFACE_NoteInput
 
 // #region INTERFACE_AmendInput
 /** @purpose Let a caller change selected fields of one note. */
 export interface AmendInput {
-	readonly id: Ulid;
+	readonly id: Uuid;
 	readonly body?: string;
 	readonly longform?: string | null;
 	readonly kind?: NoteKind;
@@ -404,7 +404,7 @@ function writeMove(
  * @purpose Remove the note from the view, and keep the row as a lifecycle record.
  * @invariants A deleted or cleared row refuses the hide.
  */
-export function hide(store: Store, id: Ulid, reason?: string): Note {
+export function hide(store: Store, id: Uuid, reason?: string): Note {
 	return store.publish((tx) => hideTx(tx, { id, reason })).value;
 }
 // #endregion FUNC_hide
@@ -413,7 +413,7 @@ export function hide(store: Store, id: Ulid, reason?: string): Note {
 /** @purpose Hide a note within the caller transaction. */
 export function hideTx(
 	tx: Tx,
-	input: { id: Ulid; reason?: string | undefined },
+	input: { id: Uuid; reason?: string | undefined },
 ): Note {
 	const { id, reason } = input;
 	const checked = checkedReason(reason);
@@ -445,7 +445,7 @@ export function hideTx(
  * @purpose Let an operator undo a hide without a new note.
  * @invariants Only a hidden row restores. The slot and the content stay fixed.
  */
-export function restore(store: Store, id: Ulid, reason?: string): Note {
+export function restore(store: Store, id: Uuid, reason?: string): Note {
 	return store.publish((tx) => {
 		const checked = checkedReason(reason);
 		const old = requireRow(tx.db, id);
@@ -481,7 +481,7 @@ export function restore(store: Store, id: Ulid, reason?: string): Note {
  * @purpose Clear the content of one note.
  * @invariants The transaction clears the row, the index row, the covering nodes, and the proposals of the target.
  */
-export function redact(store: Store, id: Ulid, reason: string): Note {
+export function redact(store: Store, id: Uuid, reason: string): Note {
 	const cleared = store.publish((tx) => redactTx(tx, { id, reason }));
 	store.truncate();
 	return cleared.value;
@@ -490,7 +490,7 @@ export function redact(store: Store, id: Ulid, reason: string): Note {
 
 // #region FUNC_redactTx
 /** @purpose Redact one note within the caller transaction. */
-function redactTx(tx: Tx, input: { id: Ulid; reason: string }): Note {
+function redactTx(tx: Tx, input: { id: Uuid; reason: string }): Note {
 	const { id, reason } = input;
 	const checked = checkedReason(reason);
 	const old = requireRow(tx.db, id);
@@ -550,7 +550,7 @@ export function scopeAction(
  * @purpose Record one review of a note, and set the next review time.
  * @invariants The write changes no content, no modified_at, and no node row.
  */
-export function review(store: Store, id: Ulid, reviewAt: string | null): Note {
+export function review(store: Store, id: Uuid, reviewAt: string | null): Note {
 	return store.publish((tx) => reviewTx(tx, { id, reviewAt })).value;
 }
 // #endregion FUNC_review
@@ -559,7 +559,7 @@ export function review(store: Store, id: Ulid, reviewAt: string | null): Note {
 /** @purpose Review a note within the caller transaction. */
 export function reviewTx(
 	tx: Tx,
-	input: { id: Ulid; reviewAt: string | null },
+	input: { id: Uuid; reviewAt: string | null },
 ): Note {
 	const { id, reviewAt } = input;
 	const old = requireRow(tx.db, id);

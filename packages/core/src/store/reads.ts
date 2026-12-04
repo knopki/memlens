@@ -13,8 +13,8 @@
  */
 
 import { debuglog } from "node:util";
-import { ulidTime } from "../domain/ulid.js";
-import type { IsoTime, NoteKind, ScopeKey, Ulid } from "../types/primitives.js";
+import { uuidTime } from "../domain/uuid.js";
+import type { IsoTime, NoteKind, ScopeKey, Uuid } from "../types/primitives.js";
 import {
 	NOTE_COLUMNS,
 	noteFromRow,
@@ -37,7 +37,7 @@ export interface DirectionLine {
 
 	/**
 	 * The time that gives the age of the scope: the minting time of the id of the newest live note,
-	 * or the `created_at` of that row when the id is not a ULID.
+	 * or the `created_at` of that row when the id is not a UUIDv7.
 	 */
 	readonly newestTs: IsoTime;
 
@@ -89,7 +89,7 @@ export function byAddress(
 /**
  * @purpose Read one note by its cross-store identity, so a caller names it after an import.
  */
-export function byId(store: Store, id: Ulid): Note | null {
+export function byId(store: Store, id: Uuid): Note | null {
 	const row = store
 		.handle()
 		.prepare(`SELECT ${NOTE_ROW_COLUMNS} FROM notes WHERE id = ? LIMIT 1`)
@@ -101,7 +101,7 @@ export function byId(store: Store, id: Ulid): Note | null {
 
 // #region FUNC_supersedesOf
 /** @purpose Read the ids of the notes that one note replaced, in id order. */
-export function supersedesOf(store: Store, id: Ulid): readonly Ulid[] {
+export function supersedesOf(store: Store, id: Uuid): readonly Uuid[] {
 	const rows = store
 		.handle()
 		.prepare("SELECT id FROM notes WHERE superseded_by = ? ORDER BY id")
@@ -312,8 +312,8 @@ export function directionsData(
  * @invariants A scope with no live note gives no entry. The newest id comes first, and an equal
  *   time orders by the scope key.
  * @invariants Only the live notes set the rank, so a move or a review of a note moves no scope.
- * @invariants The time is the minting time of the newest id. An import can bring a row with an id
- *   that is not a ULID, and that row gives its `created_at`.
+ * @invariants The time is the minting time of the newest id. A row that the migration kept with an
+ *   id that is not a UUIDv7 gives its `created_at`.
  */
 function newestTimes(
 	store: Store,
@@ -336,7 +336,7 @@ function newestTimes(
 		)
 		.all(...scopes);
 	return rows.map((row) => {
-		const minted = ulidTime(String(row.newest_id));
+		const minted = uuidTime(String(row.newest_id));
 		return {
 			scope: String(row.scope) as ScopeKey,
 			newestTs:
@@ -363,7 +363,7 @@ export interface JournalRow {
 	readonly op: string;
 
 	/** The note id of the target, or null when the event names no note. */
-	readonly target: Ulid | null;
+	readonly target: Uuid | null;
 
 	/** The scope key of the target, or null when the event names no scope. */
 	readonly scope: ScopeKey | null;
@@ -408,7 +408,7 @@ export function journalRows(
 			seq: Number(row.seq),
 			at: String(row.at) as IsoTime,
 			op: String(row.op),
-			target: row.target === null ? null : (String(row.target) as Ulid),
+			target: row.target === null ? null : (String(row.target) as Uuid),
 			scope: row.scope === null ? null : (String(row.scope) as ScopeKey),
 			reason: row.reason === null ? null : String(row.reason),
 		}))

@@ -12,7 +12,7 @@
 
 import type { SQLOutputValue } from "node:sqlite";
 import { debuglog } from "node:util";
-import { ulid } from "../domain/ulid.js";
+import { v7 } from "uuid";
 import { MemlensError } from "../types/errors.js";
 import type { ScopeKey } from "../types/primitives.js";
 import type { Store, Tx } from "./store.js";
@@ -56,7 +56,7 @@ export interface ProposalInput {
  * @ensures The change appends one journal fact without payload content.
  */
 export function propose(store: Store, input: ProposalInput): Proposal {
-	const id = input.id ?? ulid(Date.now());
+	const id = input.id ?? v7();
 	const created_at = new Date().toISOString();
 	const payload = JSON.stringify(input.payload) ?? "null";
 	const proposal: Proposal = {

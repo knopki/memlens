@@ -10,11 +10,12 @@
  * #endregion moduleContract
  */
 
+import { randomUUID } from "node:crypto";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { MessageId } from "@deepseek-ai/dsh-llm";
 import type {} from "@deepseek-ai/dsh-session";
 import type {} from "@deepseek-ai/dsh-tools";
-import { type ResolvedConfig, ulid } from "@memlens/core";
+import type { ResolvedConfig } from "@memlens/core";
 import type { AgentMemory } from "./service.js";
 
 /** The resolved nudge settings of one agent. */
@@ -101,7 +102,7 @@ export function registerMemoryNudge(
 	const deliver = (lines: readonly string[]): void => {
 		for (const text of lines) {
 			agent.inject({
-				id: MessageId(ulid(Date.now())),
+				id: MessageId(randomUUID()),
 				role: "user",
 				content: [{ type: "text", text }],
 				source: { kind: "memlens-nudge" },

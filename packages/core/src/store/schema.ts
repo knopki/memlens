@@ -21,6 +21,7 @@
 
 import { DatabaseSync } from "node:sqlite";
 import { debuglog } from "node:util";
+import { ulidToUuid } from "../domain/ulid.js";
 import { MemlensError } from "../types/errors.js";
 import { storeId } from "./clock.js";
 
@@ -40,6 +41,7 @@ const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [
 	indexOpenProposalExpiry,
 	removeProposalExpiry,
 	removeNoteSlot,
+	convertNoteIds,
 ];
 
 /** The schema version of this build. */
@@ -87,6 +89,41 @@ function removeProposalExpiry(db: DatabaseSync): void {
 	`);
 }
 // #endregion FUNC_removeProposalExpiry
+
+// #region FUNC_convertNoteIds
+/**
+ * @purpose Give each note its UUIDv7 id, so a store with legacy ids opens on the current build.
+ * @invariants The step converts each legacy id with the deterministic copy rule, so two stores that
+ *   hold one row keep merging by id.
+ * @invariants The step rewrites each reference to a converted id: the supersede links, the proposal
+ *   targets, and the journal targets.
+ * @invariants A row with an id that is not a legacy id keeps its id.
+ * @invariants The step keeps each note row, and the search index keeps its target.
+ */
+function convertNoteIds(db: DatabaseSync): void {
+	const map = new Map<string, string>();
+	for (const row of db.prepare("SELECT id FROM notes").all()) {
+		const id = String(row.id);
+		const copy = ulidToUuid(id);
+		if (copy !== null && copy !== id) map.set(id, copy);
+	}
+	if (map.size === 0) return;
+	db.exec("CREATE TEMP TABLE id_map (old TEXT PRIMARY KEY, new TEXT NOT NULL)");
+	const insert = db.prepare("INSERT INTO id_map VALUES (?, ?)");
+	for (const [old, copy] of map) insert.run(old, copy);
+	db.exec(`
+		UPDATE notes SET id = (SELECT new FROM id_map WHERE old = id)
+			WHERE id IN (SELECT old FROM id_map);
+		UPDATE notes SET superseded_by = (SELECT new FROM id_map WHERE old = superseded_by)
+			WHERE superseded_by IN (SELECT old FROM id_map);
+		UPDATE proposals SET target = (SELECT new FROM id_map WHERE old = target)
+			WHERE target IN (SELECT old FROM id_map);
+		UPDATE journal SET target = (SELECT new FROM id_map WHERE old = target)
+			WHERE target IN (SELECT old FROM id_map);
+	`);
+	db.exec("DROP TABLE id_map");
+}
+// #endregion FUNC_convertNoteIds
 
 // #region FUNC_removeNoteSlot
 /**

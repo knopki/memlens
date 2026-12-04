@@ -14,19 +14,38 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { v7 } from "uuid";
 import { afterAll, describe, it } from "vitest";
-import { ulid } from "../src/domain/ulid.js";
+import { ulidToUuid } from "../src/domain/ulid.js";
 import { formatVersion } from "../src/store/clock.js";
 import { note } from "../src/store/notes.js";
 import { RANKED_NOTE_COLUMNS } from "../src/store/rows.js";
 import { setMeta } from "../src/store/schema.js";
 import { Store } from "../src/store/store.js";
 import { exportLines, importLines } from "../src/store/transfer.js";
-import { rowLine } from "../src/store/transfer-format.js";
+import { FORMAT, rowLine } from "../src/store/transfer-format.js";
 import { MemlensError } from "../src/types/errors.js";
 import type { ScopeKey } from "../src/types/primitives.js";
 
 const dirs: string[] = [];
+
+// #region FUNC_test_fixtureId
+/**
+ * Give the id of one fixture: a version 7 UUID with the name packed into its sequence and its tail,
+ * so the id order equals the name order.
+ */
+function fixtureId(name: string): string {
+	const seq =
+		((name.charCodeAt(0) || 0) << 24) |
+		((name.charCodeAt(1) || 0) << 16) |
+		((name.charCodeAt(2) || 0) << 8) |
+		(name.charCodeAt(3) || 0);
+	const random = new Uint8Array(16);
+	for (let index = 0; index < 5; index++)
+		random[11 + index] = name.charCodeAt(4 + index) || 0;
+	return v7({ msecs: 1_760_000_000_000, seq, random });
+}
+// #endregion FUNC_test_fixtureId
 
 const stores: Store[] = [];
 
@@ -150,7 +169,7 @@ describe("transfer of a full store", () => {
 		const target = makeStore();
 		const db = source.handle();
 		addNote(db, {
-			id: "a1",
+			id: fixtureId("a1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			scope: "p:x",
 			kind: "fact",
@@ -164,7 +183,7 @@ describe("transfer of a full store", () => {
 			v: version(1),
 		});
 		addNote(db, {
-			id: "a2",
+			id: fixtureId("a2"),
 			ts: "2026-01-02T00:00:00.000Z",
 			scope: "p:x",
 			state: "hidden",
@@ -172,7 +191,7 @@ describe("transfer of a full store", () => {
 			v: version(2),
 		});
 		addNote(db, {
-			id: "a3",
+			id: fixtureId("a3"),
 			ts: "2026-01-03T00:00:00.000Z",
 			scope: "p:x",
 			state: "deleted",
@@ -182,7 +201,7 @@ describe("transfer of a full store", () => {
 			v_content: version(3),
 		});
 		addNote(db, {
-			id: "b1",
+			id: fixtureId("b1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			scope: "p:y",
 			body: "second scope",
@@ -197,7 +216,7 @@ describe("transfer of a full store", () => {
 		const copied = dump(target);
 		assert.deepEqual(
 			copied.map((row) => row.id),
-			["a1", "a2", "a3", "b1"],
+			[fixtureId("a1"), fixtureId("a2"), fixtureId("a3"), fixtureId("b1")],
 		);
 		assert.deepEqual(
 			copied.map((row) => row.state),
@@ -218,13 +237,13 @@ describe("transfer of a full store", () => {
 		const target = makeStore();
 		const db = source.handle();
 		addNote(db, {
-			id: "a1",
+			id: fixtureId("a1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			body: "alpha",
 			v: version(1),
 		});
 		addNote(db, {
-			id: "a2",
+			id: fixtureId("a2"),
 			ts: "2026-01-02T00:00:00.000Z",
 			body: "beta",
 			v: version(2),
@@ -251,17 +270,86 @@ describe("transfer of a full store", () => {
  */
 describe("file validation", () => {
 	it("refuses another format number", () => {
-		const file = [JSON.stringify({ format: 2 })];
+		const file = [JSON.stringify({ format: 3 })];
 		assert.throws(
 			() => importLines(makeStore(), file),
 			(error) => error instanceof MemlensError && error.code === "Data",
 		);
 	});
 
+	it("refuses a format 1 file with an id that is not a ULID", () => {
+		const file = legacyFileOf([
+			{ id: "note-1", ts: "2026-01-01T00:00:00.000Z", v: version(1) },
+		]);
+		assert.throws(
+			() => importLines(makeStore(), file),
+			/A note id of the file is not a ULID\./,
+		);
+	});
+
+	it("refuses a format 2 file with an id that is not a UUIDv7", () => {
+		const file = fileOf([
+			{ id: "note-1", ts: "2026-01-01T00:00:00.000Z", v: version(1) },
+		]);
+		assert.throws(
+			() => importLines(makeStore(), file),
+			/A note id is not a UUIDv7\./,
+		);
+	});
+
+	it("gives each legacy id of a format 1 file its UUIDv7 copy", () => {
+		const legacy = "01M7BG8C2B17RAMWF1HSCVTNBC";
+		const store = makeStore();
+		const file = legacyFileOf([
+			{
+				id: legacy,
+				ts: "2026-01-01T00:00:00.000Z",
+				body: "a legacy fact",
+				v: version(900),
+			},
+		]);
+		const result = importLines(store, file);
+		assert.equal(result.applied, 1);
+		const row = store.handle().prepare("SELECT id FROM notes LIMIT 1").get() as
+			| { id: string }
+			| undefined;
+		assert.equal(row?.id, ulidToUuid(legacy));
+		const again = importLines(store, file);
+		assert.equal(again.applied, 0);
+		assert.equal(again.merged, 0);
+	});
+
+	it("merges a format 1 file into the stored copy of its id", () => {
+		const legacy = "01M7BG9PEEXTGFJD7S0X4E04NF";
+		const store = makeStore();
+		addNote(store.handle(), {
+			id: ulidToUuid(legacy) ?? "",
+			ts: "2026-01-01T00:00:00.000Z",
+			body: "the local copy",
+			v: version(1),
+		});
+		const file = legacyFileOf([
+			{
+				id: legacy,
+				ts: "2026-01-01T00:00:00.000Z",
+				body: "the incoming copy",
+				v: version(900),
+			},
+		]);
+		const result = importLines(store, file);
+		assert.equal(result.applied, 0);
+		assert.equal(result.merged, 1);
+		const row = store
+			.handle()
+			.prepare("SELECT body FROM notes LIMIT 1")
+			.get() as { body: string } | undefined;
+		assert.equal(row?.body, "the incoming copy");
+	});
+
 	it("imports an empty store from its header alone", () => {
 		const file = exportLines(makeStore());
 		assert.equal(file.length, 1);
-		assert.equal(JSON.parse(file[0] ?? "{}").format, 1);
+		assert.equal(JSON.parse(file[0] ?? "{}").format, FORMAT);
 		const target = makeStore();
 		const result = importLines(target, file);
 		assert.equal(result.applied, 0);
@@ -278,7 +366,7 @@ describe("file validation", () => {
 	it("imports an edited scope when its content version wins", () => {
 		const store = makeStore();
 		addNote(store.handle(), {
-			id: "n1",
+			id: fixtureId("n1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			body: "alpha",
 			v: version(1),
@@ -291,7 +379,7 @@ describe("file validation", () => {
 		file[1] = JSON.stringify(note);
 		assert.equal(importLines(store, file).merged, 1);
 		const [row] = dump(store);
-		assert.equal(row?.id, "n1");
+		assert.equal(row?.id, fixtureId("n1"));
 		assert.equal(row?.scope, "p:destination");
 		assert.equal(row?.body, "alpha");
 	});
@@ -299,7 +387,7 @@ describe("file validation", () => {
 	it("refuses an invalid final note before any write", () => {
 		const source = makeStore();
 		addNote(source.handle(), {
-			id: "n1",
+			id: fixtureId("n1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			body: "alpha",
 			v: version(1),
@@ -317,7 +405,7 @@ describe("file validation", () => {
 	it("refuses a repeated id inside one file", () => {
 		const source = makeStore();
 		addNote(source.handle(), {
-			id: "n1",
+			id: fixtureId("n1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			body: "alpha",
 			v: version(1),
@@ -334,7 +422,7 @@ describe("file validation", () => {
 	it("refuses an invalid as scope key before any write", () => {
 		const source = makeStore();
 		addNote(source.handle(), {
-			id: "n1",
+			id: fixtureId("n1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			body: "alpha",
 			v: version(1),
@@ -359,7 +447,7 @@ describe("the local row of one merge", () => {
 	it("refuses a damaged local refs cell before any write", () => {
 		const store = makeStore();
 		addNote(store.handle(), {
-			id: "n1",
+			id: fixtureId("n1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			body: "alpha",
 			v: version(1),
@@ -368,7 +456,7 @@ describe("the local row of one merge", () => {
 		store
 			.handle()
 			.prepare("UPDATE notes SET refs = ? WHERE id = ?")
-			.run("{", "n1");
+			.run("{", fixtureId("n1"));
 		const before = dump(store);
 		assert.throws(
 			() => importLines(store, file),
@@ -395,7 +483,7 @@ describe("clock receive", () => {
 			store: "remote-store",
 		});
 		addNote(source.handle(), {
-			id: "n1",
+			id: fixtureId("n1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			body: "future version",
 			v: far,
@@ -412,7 +500,7 @@ describe("clock receive", () => {
 		const target = makeStore();
 		const time = Date.parse("2030-06-01T00:00:00.000Z");
 		addNote(source.handle(), {
-			id: ulid(time),
+			id: v7({ msecs: time, seq: 0 }),
 			ts: "2026-01-01T00:00:00.000Z",
 			body: "a note of a later id time",
 			v: version(1),
@@ -447,13 +535,13 @@ describe("merge channels", () => {
 		const source = makeStore();
 		const target = makeStore();
 		addNote(source.handle(), {
-			id: "n1",
+			id: fixtureId("n1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			body: "old live",
 			v: version(1),
 		});
 		addNote(target.handle(), {
-			id: "n1",
+			id: fixtureId("n1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			state: "hidden",
 			body: "local hidden",
@@ -463,7 +551,7 @@ describe("merge channels", () => {
 		importLines(target, exportLines(source));
 		const row = target
 			.handle()
-			.prepare("SELECT state, body FROM notes WHERE id = 'n1'")
+			.prepare(`SELECT state, body FROM notes WHERE id = '${fixtureId("n1")}'`)
 			.get();
 		assert.equal(row?.state, "hidden");
 		assert.equal(row?.body, "local hidden");
@@ -474,7 +562,7 @@ describe("merge channels", () => {
 		const target = makeStore();
 		const marker = "transfer-canary-marker-zzq-42";
 		addNote(source.handle(), {
-			id: "n1",
+			id: fixtureId("n1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			state: "deleted",
 			cleared: true,
@@ -483,7 +571,7 @@ describe("merge channels", () => {
 			v_content: version(3),
 		});
 		addNote(target.handle(), {
-			id: "n1",
+			id: fixtureId("n1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			body: marker,
 			v: version(9),
@@ -495,7 +583,7 @@ describe("merge channels", () => {
 		const row = target
 			.handle()
 			.prepare(
-				"SELECT state, cleared, body, longform FROM notes WHERE id = 'n1'",
+				`SELECT state, cleared, body, longform FROM notes WHERE id = '${fixtureId("n1")}'`,
 			)
 			.get();
 		assert.equal(row?.state, "deleted");
@@ -513,13 +601,13 @@ describe("merge channels", () => {
 		const local = makeStore();
 		const remote = makeStore();
 		addNote(local.handle(), {
-			id: "n1",
+			id: fixtureId("n1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			body: "local body",
 			v: version(1),
 		});
 		addNote(remote.handle(), {
-			id: "n1",
+			id: fixtureId("n1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			body: "incoming body",
 			v: version(3),
@@ -535,16 +623,20 @@ describe("merge channels", () => {
 			clearedApplied: false,
 		});
 		assert.equal(
-			local.handle().prepare("SELECT body FROM notes WHERE id = 'n1'").get()
-				?.body,
+			local
+				.handle()
+				.prepare(`SELECT body FROM notes WHERE id = '${fixtureId("n1")}'`)
+				.get()?.body,
 			"local body",
 		);
 		const real = importLines(local, file);
 		assert.equal(real.merged, 1);
 		assert.equal(real.lost, 1);
 		assert.equal(
-			local.handle().prepare("SELECT body FROM notes WHERE id = 'n1'").get()
-				?.body,
+			local
+				.handle()
+				.prepare(`SELECT body FROM notes WHERE id = '${fixtureId("n1")}'`)
+				.get()?.body,
 			"incoming body",
 		);
 		const facts = local
@@ -552,7 +644,7 @@ describe("merge channels", () => {
 			.prepare("SELECT op, target, reason FROM journal WHERE op = 'merge_lost'")
 			.all();
 		assert.equal(facts.length, 1);
-		assert.equal(facts[0]?.target, "n1");
+		assert.equal(facts[0]?.target, fixtureId("n1"));
 		assert.equal(facts[0]?.reason, "content");
 	});
 });
@@ -568,25 +660,25 @@ describe("dry run", () => {
 		const local = makeStore();
 		const remote = makeStore();
 		addNote(local.handle(), {
-			id: "n1",
+			id: fixtureId("n1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			body: "local body",
 			v: version(1),
 		});
 		addNote(local.handle(), {
-			id: "n2",
+			id: fixtureId("n2"),
 			ts: "2026-01-01T00:00:00.000Z",
 			body: "local body",
 			v: version(1),
 		});
 		addNote(remote.handle(), {
-			id: "n1",
+			id: fixtureId("n1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			body: "incoming body",
 			v: version(3),
 		});
 		addNote(remote.handle(), {
-			id: "n3",
+			id: fixtureId("n3"),
 			ts: "2026-01-02T00:00:00.000Z",
 			body: "incoming body",
 			v: version(4),
@@ -622,15 +714,27 @@ describe("the note order of one import", () => {
 	it("places an imported row between its neighbors by its id", () => {
 		const store = makeStore();
 		seedRows(store.handle(), [
-			{ id: "note-jan", ts: "2026-01-01T00:00:00.000Z", v: version(1) },
-			{ id: "note-mar", ts: "2026-03-01T00:00:00.000Z", v: version(2) },
-			{ id: "note-apr", ts: "2026-04-01T00:00:00.000Z", v: version(3) },
+			{
+				id: fixtureId("note-jan"),
+				ts: "2026-01-01T00:00:00.000Z",
+				v: version(1),
+			},
+			{
+				id: fixtureId("note-mar"),
+				ts: "2026-03-01T00:00:00.000Z",
+				v: version(2),
+			},
+			{
+				id: fixtureId("note-apr"),
+				ts: "2026-04-01T00:00:00.000Z",
+				v: version(3),
+			},
 		]);
 		const result = importLines(
 			store,
 			fileOf([
 				{
-					id: "note-feb",
+					id: fixtureId("note-feb"),
 					ts: "2026-02-01T00:00:00.000Z",
 					body: "A fact of February.",
 					v: version(4),
@@ -639,24 +743,24 @@ describe("the note order of one import", () => {
 		);
 		assert.equal(result.applied, 1);
 		assert.deepEqual(rowsOf(store), [
-			{ id: "note-apr", ts: "2026-04-01T00:00:00.000Z", pos: 0 },
-			{ id: "note-feb", ts: "2026-02-01T00:00:00.000Z", pos: 1 },
-			{ id: "note-jan", ts: "2026-01-01T00:00:00.000Z", pos: 2 },
-			{ id: "note-mar", ts: "2026-03-01T00:00:00.000Z", pos: 3 },
+			{ id: fixtureId("note-apr"), ts: "2026-04-01T00:00:00.000Z", pos: 0 },
+			{ id: fixtureId("note-feb"), ts: "2026-02-01T00:00:00.000Z", pos: 1 },
+			{ id: fixtureId("note-jan"), ts: "2026-01-01T00:00:00.000Z", pos: 2 },
+			{ id: fixtureId("note-mar"), ts: "2026-03-01T00:00:00.000Z", pos: 3 },
 		]);
 	});
 
 	it("gives the last slot to an imported row with the greatest id", () => {
 		const store = makeStore();
 		seedRows(store.handle(), [
-			{ id: "a1", ts: "2026-03-01T00:00:00.000Z", v: version(1) },
-			{ id: "a2", ts: "2026-01-01T00:00:00.000Z", v: version(2) },
+			{ id: fixtureId("a1"), ts: "2026-03-01T00:00:00.000Z", v: version(1) },
+			{ id: fixtureId("a2"), ts: "2026-01-01T00:00:00.000Z", v: version(2) },
 		]);
 		importLines(
 			store,
 			fileOf([
 				{
-					id: "a3",
+					id: fixtureId("a3"),
 					ts: "2025-01-01T00:00:00.000Z",
 					body: "A fact of an early date.",
 					v: version(3),
@@ -664,23 +768,23 @@ describe("the note order of one import", () => {
 			]),
 		);
 		assert.deepEqual(rowsOf(store), [
-			{ id: "a1", ts: "2026-03-01T00:00:00.000Z", pos: 0 },
-			{ id: "a2", ts: "2026-01-01T00:00:00.000Z", pos: 1 },
-			{ id: "a3", ts: "2025-01-01T00:00:00.000Z", pos: 2 },
+			{ id: fixtureId("a1"), ts: "2026-03-01T00:00:00.000Z", pos: 0 },
+			{ id: fixtureId("a2"), ts: "2026-01-01T00:00:00.000Z", pos: 1 },
+			{ id: fixtureId("a3"), ts: "2025-01-01T00:00:00.000Z", pos: 2 },
 		]);
 	});
 
 	it("moves a local row to the scope of a winning content group", () => {
 		const store = makeStore();
 		seedRows(store.handle(), [
-			{ id: "n1", ts: "2026-01-01T00:00:00.000Z", v: version(1) },
-			{ id: "n2", ts: "2026-01-02T00:00:00.000Z", v: version(1) },
+			{ id: fixtureId("n1"), ts: "2026-01-01T00:00:00.000Z", v: version(1) },
+			{ id: fixtureId("n2"), ts: "2026-01-02T00:00:00.000Z", v: version(1) },
 		]);
 		importLines(
 			store,
 			fileOf([
 				{
-					id: "n1",
+					id: fixtureId("n1"),
 					ts: "2026-01-01T00:00:00.000Z",
 					scope: "p:destination",
 					body: "a moved body",
@@ -696,8 +800,8 @@ describe("the note order of one import", () => {
 				.all()
 				.map((row) => [row.id, row.scope]),
 			[
-				["n1", "p:destination"],
-				["n2", "p:x"],
+				[fixtureId("n1"), "p:destination"],
+				[fixtureId("n2"), "p:x"],
 			],
 		);
 	});
@@ -716,7 +820,7 @@ describe("convergence", () => {
 		const dbA = a.handle();
 		const dbB = b.handle();
 		addNote(dbA, {
-			id: "s1",
+			id: fixtureId("s1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			kind: "fact",
 			body: "A one",
@@ -724,7 +828,7 @@ describe("convergence", () => {
 			v: version(10, "store-a"),
 		});
 		addNote(dbB, {
-			id: "s1",
+			id: fixtureId("s1"),
 			ts: "2026-01-01T00:00:00.000Z",
 			kind: "note",
 			body: "B one",
@@ -732,20 +836,20 @@ describe("convergence", () => {
 			v: version(20, "store-b"),
 		});
 		addNote(dbA, {
-			id: "s2",
+			id: fixtureId("s2"),
 			ts: "2026-01-02T00:00:00.000Z",
 			state: "hidden",
 			body: "A two",
 			v: version(30, "store-a"),
 		});
 		addNote(dbB, {
-			id: "s2",
+			id: fixtureId("s2"),
 			ts: "2026-01-02T00:00:00.000Z",
 			body: "B two",
 			v: version(25, "store-b"),
 		});
 		addNote(dbA, {
-			id: "s3",
+			id: fixtureId("s3"),
 			ts: "2026-01-03T00:00:00.000Z",
 			body: "same three",
 			review_at: "2026-03-01T00:00:00.000Z",
@@ -754,7 +858,7 @@ describe("convergence", () => {
 			v_review: version(50, "store-a"),
 		});
 		addNote(dbB, {
-			id: "s3",
+			id: fixtureId("s3"),
 			ts: "2026-01-03T00:00:00.000Z",
 			body: "same three",
 			review_at: "2026-04-01T00:00:00.000Z",
@@ -763,13 +867,13 @@ describe("convergence", () => {
 			v_review: version(60, "store-b"),
 		});
 		addNote(dbA, {
-			id: "s4",
+			id: fixtureId("s4"),
 			ts: "2026-01-04T00:00:00.000Z",
 			body: "amended A",
 			v: version(30, "store-a"),
 		});
 		addNote(dbB, {
-			id: "s4",
+			id: fixtureId("s4"),
 			ts: "2026-01-04T00:00:00.000Z",
 			state: "deleted",
 			cleared: true,
@@ -777,27 +881,27 @@ describe("convergence", () => {
 			v: version(10, "store-b"),
 		});
 		addNote(dbA, {
-			id: "s5",
+			id: fixtureId("s5"),
 			ts: "2026-01-05T00:00:00.000Z",
 			scope: "p:one",
 			body: "moved A",
 			v: version(15, "store-a"),
 		});
 		addNote(dbB, {
-			id: "s5",
+			id: fixtureId("s5"),
 			ts: "2026-01-05T00:00:00.000Z",
 			scope: "p:two",
 			body: "moved B",
 			v: version(35, "store-b"),
 		});
 		addNote(dbA, {
-			id: "a1",
+			id: fixtureId("a1"),
 			ts: "2025-12-01T00:00:00.000Z",
 			body: "only A",
 			v: version(5, "store-a"),
 		});
 		addNote(dbB, {
-			id: "b1",
+			id: fixtureId("b1"),
 			ts: "2025-12-02T00:00:00.000Z",
 			body: "only B",
 			v: version(6, "store-b"),
@@ -896,7 +1000,7 @@ function rowsOf(
 /** @purpose Render one transfer file of the given fixtures, with a header. */
 function fileOf(fixtures: readonly Fixture[]): string[] {
 	const header = JSON.stringify({
-		format: 1,
+		format: FORMAT,
 		store: "remote",
 		version: version(900, "remote"),
 	});
@@ -911,6 +1015,26 @@ function fileOf(fixtures: readonly Fixture[]): string[] {
 	];
 }
 // #endregion FUNC_test_fileOf
+
+// #region FUNC_test_legacyFileOf
+/** @purpose Render one transfer file of the given fixtures in format 1, with legacy ids. */
+function legacyFileOf(fixtures: readonly Fixture[]): string[] {
+	const header = JSON.stringify({
+		format: 1,
+		store: "remote",
+		version: version(900, "remote"),
+	});
+	return [
+		header,
+		...fixtures.map((fixture) =>
+			rowLine({
+				...transferRow(fixture),
+				refs: JSON.stringify(fixture.refs ?? []),
+			} as unknown as Record<string, unknown>),
+		),
+	];
+}
+// #endregion FUNC_test_legacyFileOf
 
 // #region FUNC_test_transferRow
 /** @purpose Turn one fixture into one complete transfer row. */

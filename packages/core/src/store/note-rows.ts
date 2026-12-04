@@ -14,7 +14,7 @@ import { debuglog } from "node:util";
 import { normalizeBody, splitBody } from "../domain/note-body.js";
 import { normalizeScopeKey, validateScopeKey } from "../domain/scope.js";
 import { MemlensError } from "../types/errors.js";
-import type { NoteKind, ScopeKey, Ulid } from "../types/primitives.js";
+import type { NoteKind, ScopeKey, Uuid } from "../types/primitives.js";
 import {
 	NOTE_COLUMN_LIST,
 	NOTE_COLUMNS,
@@ -69,7 +69,7 @@ const SELECT_DUPLICATE = `SELECT ${COLUMNS} FROM notes WHERE scope = ? AND body 
 
 /** The field values of one new note row, in the names of the note domain. */
 export interface NewRowCells {
-	readonly id: Ulid;
+	readonly id: Uuid;
 	readonly scope: ScopeKey;
 	readonly kind: NoteKind;
 	readonly body: string;

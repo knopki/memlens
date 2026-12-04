@@ -9,6 +9,8 @@
  */
 
 import { debuglog } from "node:util";
+import { ulidToUuid } from "../domain/ulid.js";
+import { isUuid7 } from "../domain/uuid.js";
 import { MemlensError } from "../types/errors.js";
 import {
 	NOTE_KINDS,
@@ -20,8 +22,8 @@ import type { NoteState } from "./types.js";
 
 const debug = debuglog("memlens:transfer");
 
-/** The format number of this transfer build. */
-export const FORMAT = 1;
+/** The format number of this transfer build. Format 1 holds legacy ids. */
+export const FORMAT = 2;
 
 /** The greatest count of note lines that one file may hold. */
 const MAX_ROWS = 200_000;
@@ -123,7 +125,9 @@ export function rowLine(row: Record<string, unknown>): string {
 // #region FUNC_parseTransfer
 /**
  * @purpose Read and validate the complete file before the store sees one write.
- * @invariants The header names format 1. Each later line holds one note.
+ * @invariants The header names format 2 or 1. Each later line holds one note.
+ * @invariants A format 1 file holds legacy ids, and the parse gives each id and each supersede link
+ *   its UUIDv7 copy. A format 2 file requires the UUIDv7 form of each id.
  * @invariants One file holds at most 200000 note lines and no duplicate id.
  */
 export function parseTransfer(input: readonly string[]): ParsedFile {
@@ -132,8 +136,8 @@ export function parseTransfer(input: readonly string[]): ParsedFile {
 	if (lines.length === 0)
 		throw new MemlensError("Data", "The transfer file has no header.");
 	const header = parseObject(lines[0], "header");
-	if (header.format !== FORMAT)
-		throw new MemlensError("Data", `The transfer format is not ${FORMAT}.`);
+	if (header.format !== FORMAT && header.format !== 1)
+		throw new MemlensError("Data", "The transfer format is not 1 or 2.");
 	const noteLines = lines.slice(1);
 	if (noteLines.length > MAX_ROWS)
 		throw new MemlensError(
@@ -141,10 +145,47 @@ export function parseTransfer(input: readonly string[]): ParsedFile {
 			`The transfer file holds more than ${MAX_ROWS} note lines.`,
 		);
 	const rows = parseRows(noteLines);
+	if (header.format === 1) convertLegacyIds(rows);
+	else checkUuid7Ids(rows);
 	debug("Transfer parsed", { event: "parse", rows: rows.length });
 	return { rows, versions: versionsOf(header, rows) };
 }
 // #endregion FUNC_parseTransfer
+
+// #region FUNC_convertLegacyIds
+/**
+ * @purpose Give each id of one format 1 file its UUIDv7 copy, so an old export merges by id.
+ * @invariants The conversion uses the deterministic copy rule, so a file row and its stored copy
+ *   produce one id.
+ * @throws Data when an id or a supersede link of the file is not a legacy id.
+ */
+function convertLegacyIds(rows: readonly ParsedRow[]): void {
+	for (const { row } of rows) {
+		const id = ulidToUuid(row.id);
+		if (id === null)
+			throw new MemlensError("Data", "A note id of the file is not a ULID.");
+		row.id = id;
+		const link = row.superseded_by;
+		if (link === null) continue;
+		const copy = ulidToUuid(link);
+		if (copy === null)
+			throw new MemlensError(
+				"Data",
+				"A supersede link of the file is not a ULID.",
+			);
+		row.superseded_by = copy;
+	}
+}
+// #endregion FUNC_convertLegacyIds
+
+// #region FUNC_checkUuid7Ids
+/** @purpose Refuse a format 2 file that holds an id outside the UUIDv7 form. */
+function checkUuid7Ids(rows: readonly ParsedRow[]): void {
+	for (const { row } of rows)
+		if (!isUuid7(row.id))
+			throw new MemlensError("Data", "A note id is not a UUIDv7.");
+}
+// #endregion FUNC_checkUuid7Ids
 
 // #region FUNC_parseRows
 /** @purpose Read each note line, and refuse a duplicate id. */

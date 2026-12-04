@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, describe, it } from "vitest";
+import { ulidToUuid } from "../src/domain/ulid.js";
 import { formatVersion, parseVersion, tick } from "../src/store/clock.js";
 import { NOTE_COLUMN_LIST } from "../src/store/rows.js";
 import { openDatabase, SCHEMA_VERSION } from "../src/store/schema.js";
@@ -539,6 +540,72 @@ describe("migration", () => {
 			assert.deepEqual(bodies(reopened), ["written by the older build"]);
 			reopened.close();
 		}
+	});
+
+	it("converts the legacy ids at open and rewrites each reference", () => {
+		const path = storePath();
+		const db = openDatabase(path, "en");
+		const first = "01M7BG8C2B17RAMWF1HSCVTNBC";
+		const second = "01M7BG9PEEXTGFJD7S0X4E04NF";
+		const insert = db.prepare(
+			"INSERT INTO notes (id, scope, state, kind, body, ts, created_at, modified_at, v, v_content) VALUES (?, 'p:x', 'live', 'note', ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'a', 'a')",
+		);
+		insert.run(first, "first body");
+		const n = Number(
+			db.prepare("SELECT last_insert_rowid() AS n").get()?.n ?? 0,
+		);
+		db.prepare(
+			"INSERT INTO fts (rowid, body, longform) VALUES (?, ?, NULL)",
+		).run(n, "first body");
+		insert.run(second, "second body");
+		db.prepare("UPDATE notes SET superseded_by = ? WHERE id = ?").run(
+			second,
+			first,
+		);
+		db.prepare(
+			"INSERT INTO journal (at, store, op, target, scope) VALUES ('2026-01-01T00:00:00.000Z', 's', 'note', ?, 'p:x')",
+		).run(first);
+		db.prepare(
+			"INSERT INTO proposals (id, scope, op, target, payload, created_at) VALUES ('prop-1', 'p:x', 'hide', ?, '', '2026-01-01T00:00:00.000Z')",
+		).run(second);
+		db.prepare(
+			"UPDATE meta SET value = '6' WHERE key = 'schema_version'",
+		).run();
+		db.close();
+
+		const upgraded = openDatabase(path, "en");
+		assert.equal(version(upgraded), String(SCHEMA_VERSION));
+		const rows = upgraded
+			.prepare("SELECT id, superseded_by FROM notes ORDER BY id")
+			.all() as Array<{ id: string; superseded_by: string | null }>;
+		assert.equal(rows.length, 2);
+		assert.equal(rows[0]?.id, ulidToUuid(first));
+		assert.equal(rows[1]?.id, ulidToUuid(second));
+		assert.equal(rows[0]?.superseded_by, ulidToUuid(second));
+		assert.equal(
+			Number(
+				upgraded
+					.prepare("SELECT COUNT(*) AS c FROM journal WHERE target = ?")
+					.get(ulidToUuid(first))?.c,
+			),
+			1,
+		);
+		assert.equal(
+			Number(
+				upgraded
+					.prepare("SELECT COUNT(*) AS c FROM proposals WHERE target = ?")
+					.get(ulidToUuid(second))?.c,
+			),
+			1,
+		);
+		assert.deepEqual(
+			upgraded
+				.prepare("SELECT rowid FROM fts WHERE fts MATCH 'first'")
+				.all()
+				.map((row) => Number(row.rowid)),
+			[n],
+		);
+		upgraded.close();
 	});
 
 	it("refuses a database that holds tables but no meta", () => {
