@@ -234,6 +234,47 @@ describe("MemoryWorker", () => {
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
+	it("tells the owner when the timer read fails, so the owner restarts", () => {
+		vi.useFakeTimers();
+		const store = dirtyStore();
+		stores.push(store);
+		const root = new Context();
+		roots.push(root);
+		const llm = new StubLlm();
+		let starts = 1;
+		const start = (): void => {
+			starts += 1;
+			new MemoryWorker(root, store, inputs(), llm, start);
+		};
+		new MemoryWorker(root, store, inputs(), llm, start);
+		store.close();
+		expect(() => vi.advanceTimersByTime(10_000)).not.toThrow();
+		expect(starts).toBe(2);
+		expect(llm.log).toHaveLength(0);
+	});
+
+	it("tells the owner when a memory tool read fails, without a throw", () => {
+		vi.useFakeTimers();
+		const store = dirtyStore();
+		stores.push(store);
+		const root = new Context();
+		roots.push(root);
+		let retired = 0;
+		const worker = new MemoryWorker(
+			root,
+			store,
+			inputs(),
+			new StubLlm(),
+			() => {
+				retired += 1;
+			},
+		);
+		store.close();
+		expect(() => worker.onMemoryTool("memory_note")).not.toThrow();
+		expect(retired).toBe(1);
+		expect(worker.status().lastError).not.toBeNull();
+	});
+
 	it("starts a pass at the idle limit through fake time", async () => {
 		vi.useFakeTimers();
 		const store = new Store(mkdtempSync(join(tmpdir(), "memlens-worker-")));

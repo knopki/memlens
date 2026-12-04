@@ -74,10 +74,22 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
 
 	/** The store handle that the worker reads. A replaced handle retires the worker. */
 	let workerStore: Store | undefined;
+	// A retired worker frees its place, so the next start reads the store again. A closed
+	// store stays without a worker, because startWorker refuses a store that is not ready.
+	const retireWorker = (): void => {
+		worker = undefined;
+		startWorker();
+	};
 	const startWorker = (): void => {
 		if (worker !== undefined || !memlens.storeState().ready) return;
 		workerStore = memlens.store;
-		worker = new MemoryWorker(ctx, workerStore, workerInputs(), ctx.llm);
+		worker = new MemoryWorker(
+			ctx,
+			workerStore,
+			workerInputs(),
+			ctx.llm,
+			retireWorker,
+		);
 		debug("Worker started", { event: "start", path: memlens.path });
 	};
 	startWorker();
