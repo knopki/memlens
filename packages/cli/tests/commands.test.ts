@@ -793,6 +793,27 @@ describe("@memlens/cli commands", () => {
 		expect(opened.out).not.toContain("longform");
 	});
 
+	it("gives no longform section when the option omits it", async () => {
+		const test = makeEnv();
+		const file = join(test.home, "doc.md");
+		writeFileSync(file, "doc ".repeat(2000));
+		const saved = await run(
+			test,
+			"note",
+			"A decision",
+			"--scope",
+			"project:acme/x",
+			"--longform",
+			file,
+		);
+		expect(saved.code).toBe(0);
+
+		const opened = await run(test, "open", "project:acme/x#0", "--no-longform");
+
+		expect(opened.code).toBe(0);
+		expect(opened.out).not.toContain("longform");
+	});
+
 	it("opens a range in days and with the text of each half", async () => {
 		const test = makeEnv();
 		for (const [index, body] of [
