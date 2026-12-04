@@ -665,6 +665,34 @@ describe("console controller open", () => {
 		expect(callsOf(h, "view")[0]?.fields).toMatchObject({ screen: "tree" });
 	});
 
+	it("takes the scope of the opened record in the tree", async () => {
+		const h = harness({ open: async () => entryOf("team:beta", 3) });
+		await h.call.openInTree("team:beta#3");
+		expect(h.state().screen).toBe("tree");
+		expect(h.state().scope).toBe("team:beta");
+		expect(h.state().model?.scope).toBe("team:beta");
+		expect(callsOf(h, "view")[0]?.fields).toMatchObject({
+			screen: "tree",
+			scope: "team:beta",
+		});
+		expect(h.writes.at(-1)?.route).toMatchObject({
+			screen: "tree",
+			scope: "team:beta",
+			target: "team:beta#3",
+		});
+	});
+
+	it("keeps the scope of the state when the open gives a range", async () => {
+		const h = harness({
+			open: async () => ({ kind: "children", children: [], text: "" }),
+		});
+		await h.call.openInTree("#0-1");
+		expect(h.state().scope).toBe("project:alpha");
+		expect(callsOf(h, "view")[0]?.fields).toMatchObject({
+			scope: "project:alpha",
+		});
+	});
+
 	it("opens the tree of one scope with no selection", async () => {
 		const h = harness();
 		h.store.set({
