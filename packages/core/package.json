@@ -1,6 +1,6 @@
 {
 	"name": "@memlens/core",
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"description": "The headless library of memlens.",
 	"private": true,
 	"type": "module",
