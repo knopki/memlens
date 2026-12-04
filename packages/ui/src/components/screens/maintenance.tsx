@@ -54,9 +54,13 @@ export function Maintenance({ api }: ScreenProps): JSX.Element | null {
 			</div>
 			{model.budgets ? (
 				<Panel title={t("lineBudgets")}>
-					{bar("here", model.budgets.here, t("lines", model.budgets.here))}
 					{bar(
-						"directions",
+						t("budgetHere"),
+						model.budgets.here,
+						t("lines", model.budgets.here),
+					)}
+					{bar(
+						t("budgetDirections"),
 						model.budgets.directions,
 						t("lines", model.budgets.directions),
 					)}

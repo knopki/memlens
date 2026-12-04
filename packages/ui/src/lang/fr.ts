@@ -111,6 +111,8 @@ export const fr: Table = {
 	treeNodes: "Nœuds de l’arbre",
 	mergeCandidates: "Candidats à la fusion",
 	lineBudgets: "Budgets de lignes",
+	budgetHere: "Domaine actuel",
+	budgetDirections: "Liste des domaines",
 	level: "Niveau",
 	nodes: "Nœuds",
 	candidates: "Candidats",

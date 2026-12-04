@@ -89,6 +89,8 @@ describe("maintenance screen", () => {
 		expect(markup).toContain('class="tiles"');
 		expect(markup).toContain("width:40%");
 		expect(markup).toContain("4 / 10 lines");
+		expect(markup).toContain("Active scope");
+		expect(markup).toContain("Scope list");
 		expect(markup).toContain('<span class="r">1 / 1</span>');
 		expect(markup).toContain("project:alpha#0-1");
 		expect(markup).not.toContain("<th>State</th>");
