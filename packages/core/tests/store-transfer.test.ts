@@ -13,8 +13,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { v7 } from "uuid";
 import { afterAll, describe, it } from "vitest";
+import { uuidV7Text } from "../src/domain/uuid.js";
 import { formatVersion } from "../src/store/clock.js";
 import { ulidToUuid } from "../src/store/legacy-id.js";
 import { note } from "../src/store/notes.js";
@@ -39,10 +39,10 @@ function fixtureId(name: string): string {
 		((name.charCodeAt(1) || 0) << 16) |
 		((name.charCodeAt(2) || 0) << 8) |
 		(name.charCodeAt(3) || 0);
-	const random = new Uint8Array(16);
+	const tail = new Uint8Array(6);
 	for (let index = 0; index < 5; index++)
-		random[11 + index] = name.charCodeAt(4 + index) || 0;
-	return v7({ msecs: 1_760_000_000_000, seq, random });
+		tail[1 + index] = name.charCodeAt(4 + index) || 0;
+	return uuidV7Text(1_760_000_000_000, seq, tail);
 }
 // #endregion FUNC_test_fixtureId
 
@@ -499,7 +499,7 @@ describe("clock receive", () => {
 		const target = makeStore();
 		const time = Date.parse("2030-06-01T00:00:00.000Z");
 		addNote(source.handle(), {
-			id: v7({ msecs: time, seq: 0 }),
+			id: uuidV7Text(time, 0),
 			ts: "2026-01-01T00:00:00.000Z",
 			body: "a note of a later id time",
 			v: version(1),

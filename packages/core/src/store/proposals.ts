@@ -11,7 +11,7 @@
 
 import type { SQLOutputValue } from "node:sqlite";
 import { debuglog } from "node:util";
-import { v7 } from "uuid";
+import { uuidV7Text } from "../domain/uuid.js";
 import { MemlensError } from "../types/errors.js";
 import type { ScopeKey } from "../types/primitives.js";
 import type { Store, Tx } from "./store.js";
@@ -38,7 +38,7 @@ const STATUS: Record<number, ProposalStatus> = {
  * @invariants A caller gives a scope, an operation, and a payload. The id and the target are optional.
  */
 export interface ProposalInput {
-	/** The id of the row. The store mints a ULID when the caller gives none. */
+	/** The id of the row. The store mints a UUIDv7 when the caller gives none. */
 	readonly id?: string;
 	readonly scope: ScopeKey;
 	readonly op: string;
@@ -55,7 +55,7 @@ export interface ProposalInput {
  * @ensures The change appends one journal fact without payload content.
  */
 export function propose(store: Store, input: ProposalInput): Proposal {
-	const id = input.id ?? v7();
+	const id = input.id ?? uuidV7Text(Date.now());
 	const created_at = new Date().toISOString();
 	const payload = JSON.stringify(input.payload) ?? "null";
 	const proposal: Proposal = {

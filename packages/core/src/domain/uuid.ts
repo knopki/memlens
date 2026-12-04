@@ -1,12 +1,40 @@
 /**
  * #region moduleContract
  * @modulecontract
- * @purpose Name the canonical UUIDv7 form of one id, so the store and the import check one shape in one place.
- * @scope The canonical text of a version 7 UUID, and its minting time.
- *  NOT: the mint of an id, and the legacy id.
+ * @purpose Encode and check UUIDv7 ids, so the store and the import share one format.
+ * @scope The canonical text of a version 7 UUID, its time, and its encoder.
+ *  NOT: the store clock and the legacy id.
  * @invariants The canonical form is lowercase, so the text order of two ids equals their bit order.
+ * @invariants The encoder keeps no state. Its caller supplies the time and, for notes, the sequence.
  * #endregion moduleContract
  */
+
+import { randomBytes } from "node:crypto";
+
+// #region FUNC_uuidV7Text
+/**
+ * @purpose Encode a time and sequence as UUIDv7 text without a separate generator clock.
+ * @requires The time is an unsigned 48-bit integer in milliseconds. The sequence is an unsigned 32-bit integer.
+ * @requires The tail holds six bytes. Its low 42 bits supply the random tail of the id.
+ * @invariants An omitted sequence supplies 32 random bits. An omitted tail supplies 42 random bits.
+ */
+export function uuidV7Text(
+	msecs: number,
+	seq = randomBytes(4).readUInt32BE(0),
+	tail: Uint8Array = randomBytes(6),
+): string {
+	const bytes = Buffer.alloc(16);
+	bytes.writeUIntBE(msecs, 0, 6);
+	bytes[6] = 0x70 | ((seq >>> 28) & 0x0f);
+	bytes[7] = (seq >>> 20) & 0xff;
+	bytes[8] = 0x80 | ((seq >>> 14) & 0x3f);
+	bytes[9] = (seq >>> 6) & 0xff;
+	bytes[10] = ((seq << 2) & 0xff) | ((tail[0] ?? 0) & 0x03);
+	bytes.set(tail.subarray(1, 6), 11);
+	const hex = bytes.toString("hex");
+	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+// #endregion FUNC_uuidV7Text
 
 /** The canonical lowercase form of a version 7 UUID. */
 const UUIDV7_PATTERN =
