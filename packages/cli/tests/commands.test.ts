@@ -1425,6 +1425,14 @@ describe("@memlens/cli commands", () => {
 		expect(removed.err).toContain("unknown command 'get'");
 	});
 
+	it("shows the store directory that the commands open", async () => {
+		const test = makeEnv();
+		const store = join(test.home, "usb", "memory");
+		test.io.env.MEMLENS_STORE = store;
+		const json = JSON.parse((await run(test, "config", "show", "--json")).out);
+		expect(json.store.path).toBe(store);
+	});
+
 	it("publishes one copy input and gives a compaction job with --max", async () => {
 		const test = makeEnv();
 		await run(

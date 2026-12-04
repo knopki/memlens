@@ -92,6 +92,25 @@ export function readCliFile(path: string): string | null {
 }
 // #endregion FUNC_readCliFile
 
+// #region FUNC_cliStorePath
+/**
+ * @purpose Select the store directory of one command, so the open and the printed
+ *   configuration name the same directory.
+ * @invariants The order is --store, then MEMLENS_STORE, then the base file. The path holds the
+ *   tilde expansion.
+ */
+export function cliStorePath(
+	base: BaseConfig,
+	flag: string | null,
+	env: Record<string, string | undefined>,
+): string {
+	return expandTilde(
+		storePath(flag, env.MEMLENS_STORE ?? null, base.store),
+		env,
+	);
+}
+// #endregion FUNC_cliStorePath
+
 // #region FUNC_openRuntime
 /**
  * @purpose Give one command one consistent runtime, so each command sees the same store rules.
@@ -107,10 +126,7 @@ export async function openRuntime(options: {
 	const base = loadCliBaseConfig(env);
 	const profile = options.profile ?? base.defaultProfile;
 	const config = resolveForProfile(base, profile);
-	const path = expandTilde(
-		storePath(options.storeFlag, env.MEMLENS_STORE ?? null, base.store),
-		env,
-	);
+	const path = cliStorePath(base, options.storeFlag, env);
 	const store = new Store(path, config.language);
 	const known = [...liveCounts(store).keys()];
 	const scopes = visibleScopes(config.profile.scopes, known);
