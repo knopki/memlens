@@ -3,8 +3,10 @@
  *
  * #region moduleContract
  * @modulecontract
- * @purpose Prove the bounded lock wait, the single run of one change, and the duplicate rule across processes.
- * @scope The publish gate, the open, the concurrent writers, and the duplicate check of one note write.
+ * @purpose Prove the bounded lock wait, the single run of one change, the duplicate rule across processes, and the
+ *   repair of one snapshot.
+ * @scope The publish gate, the open, the concurrent writers, the duplicate check of one note write, and the node row
+ *   that another process publishes during a repair.
  *  NOT: the redaction bytes.
  * @invariants Each holder of a lock is a child process, so no test waits on a lock of its own thread.
  * @invariants A child runs the library source, so a test needs no build.
@@ -19,8 +21,10 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, describe, it } from "vitest";
 import { note } from "../src/store/notes.js";
+import { check } from "../src/store/repair.js";
 import { openDatabase, SCHEMA_VERSION } from "../src/store/schema.js";
 import { Store } from "../src/store/store.js";
+import { leafKeyOf } from "../src/store/view.js";
 import { MemlensError } from "../src/types/errors.js";
 import type { ScopeKey } from "../src/types/primitives.js";
 
@@ -152,6 +156,39 @@ function insertScript(input: {
 		${JSON.stringify(ts)},
 	);
 	process.stdout.write("inserted\\n");
+	const wait = () => {
+		if (!existsSync(${JSON.stringify(input.go)})) {
+			setTimeout(wait, 2);
+			return;
+		}
+		setTimeout(() => {
+			db.exec("COMMIT");
+			db.close();
+			process.exit(0);
+		}, ${input.delayMs});
+	};
+	wait();
+`;
+}
+
+/** @purpose Name a child that publishes one valid node row, and commits it after the parent starts a write. */
+function nodeScript(input: {
+	path: string;
+	scope: string;
+	key: string;
+	go: string;
+	delayMs: number;
+}): string {
+	return `
+	import { existsSync } from "node:fs";
+	import { DatabaseSync } from "node:sqlite";
+	const db = new DatabaseSync(${JSON.stringify(input.path)});
+	db.exec("BEGIN IMMEDIATE");
+	db.prepare("UPDATE nodes SET summary = 'fresh summary', built_v = 'build2', a_key = ? WHERE scope = ? AND level = 1 AND start = 0").run(
+		${JSON.stringify(input.key)},
+		${JSON.stringify(input.scope)},
+	);
+	process.stdout.write("updated\\n");
 	const wait = () => {
 		if (!existsSync(${JSON.stringify(input.go)})) {
 			setTimeout(wait, 2);
@@ -374,6 +411,55 @@ describe("duplicate under a lock", () => {
 	});
 });
 // #endregion FUNC_test_duplicate_lock
+
+// #region FUNC_test_repair_lock
+/**
+ * @purpose Prove that a repair keeps a node row that another process publishes during the repair.
+ * @invariants A stale node row holds the plan of the repair, and the child makes it valid before the repair
+ *   takes the write lock.
+ */
+describe("repair under a lock", () => {
+	it("keeps a node row that another process publishes during the repair", async () => {
+		const dir = temp();
+		const path = join(dir, "memlens.db");
+		const go = join(dir, "go");
+		const ts = "2026-01-01T00:00:00.000Z";
+		const store = new Store(dir);
+		let child: Child | undefined;
+		try {
+			const written = note(store, { ...BASE, body: "A live fact." });
+			assert.equal(written.ok, true);
+			const key = leafKeyOf(
+				String(
+					store.handle().prepare("SELECT v_content FROM notes").get()
+						?.v_content,
+				),
+				"live",
+			);
+			// A node over the live slot with a stale left key: the repair plans to delete it.
+			store
+				.handle()
+				.prepare(
+					"INSERT INTO nodes (scope, level, start, summary, ts_from, ts_to, built_v, a_key, b_key) VALUES (?, 1, 0, 'stale summary', ?, ?, 'build1', 'stale|live', NULL)",
+				)
+				.run(BASE.scope, ts, ts);
+			child = run(
+				nodeScript({ path, scope: BASE.scope, key, go, delayMs: 300 }),
+			);
+			assert.equal(await child.next(), "updated");
+			writeFileSync(go, "1");
+			// The child keeps the write lock until it commits the valid node row.
+			assert.deepEqual(check(store), []);
+			assert.equal(count(store, "SELECT count(*) AS c FROM nodes"), 1);
+			assert.equal(await child.exited, 0);
+		} finally {
+			child?.stop();
+			if (child !== undefined) await child.exited;
+			store.close();
+		}
+	});
+});
+// #endregion FUNC_test_repair_lock
 
 // #region FUNC_test_open_lock
 /**

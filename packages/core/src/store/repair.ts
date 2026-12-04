@@ -4,7 +4,8 @@
  * @purpose Find the damaged cache rows of a store and bound the audit journal, so a read never sees a stale summary.
  * @scope The quick check, the index drift, the invalid and the empty node rows, and the journal retention.
  *        NOT: the note rows, the schema, or the clock.
- * @invariants The scan runs in one read transaction. The fixes run in one publish call.
+ * @invariants The scan and the fixes of a repair run in one write transaction, so a row that another
+ *   process publishes between them stays. A dry run scans in one read transaction.
  * @invariants A clean store returns no action. The check changes no row of a clean store.
  * #endregion moduleContract
  */
@@ -57,6 +58,8 @@ interface Plan {
 // #region FUNC_check
 /**
  * @purpose Find each damaged row, repair what a cache may lose, and prune the journal, so a store stays consistent.
+ * @invariants The plan of a repair and its fixes run in one write transaction. A node row that another
+ *   process publishes after the probe stays. A clean store takes no write lock.
  * @invariants The node rows that fail the validity rules go. The node rows over no live note go.
  * @invariants A difference between the index rows and the live notes rebuilds the index.
  * @invariants The journal keeps the newest rows inside the age limit and the row limit.
@@ -67,7 +70,38 @@ export function check(
 	opts: RepairOptions = {},
 ): readonly string[] {
 	const cutoff = new Date(Date.now() - JOURNAL_DAYS * DAY_MS).toISOString();
-	const plan = store.read((db) => scan(db, cutoff, JOURNAL_MAX));
+	const dryRun = opts.dryRun === true;
+	// A clean store takes no write lock, so the probe is also the result of a repair.
+	const probe = store.read((db) => audit(db, cutoff, false));
+	if (dryRun || probe.texts.length === 0) {
+		debug(dryRun ? "Check dry run" : "Check clean", {
+			event: "check",
+			actions: probe.texts.length,
+		});
+		return [...probe.findings, ...probe.texts];
+	}
+	// The fixes run in one write transaction with a fresh scan, so a row that another process
+	// publishes after the probe stays.
+	const applied = store.publish((tx) => audit(tx.db, cutoff, true)).value;
+	debug("Check done", { event: "check", actions: applied.texts.length });
+	return [...applied.findings, ...applied.texts];
+}
+// #endregion FUNC_check
+
+/** The findings of one snapshot and the texts of its actions. */
+interface Outcome {
+	readonly findings: readonly string[];
+	readonly texts: readonly string[];
+}
+
+// #region FUNC_audit
+/**
+ * @purpose Read one snapshot of the store, and apply its fixes when the caller owns the transaction.
+ * @invariants One call reads one state, so each write of the call matches the scan of the call.
+ * @invariants A call without the write permission changes no row.
+ */
+function audit(db: DatabaseSync, cutoff: string, write: boolean): Outcome {
+	const plan = scan(db, cutoff, JOURNAL_MAX);
 	const findings = plan.problems.map(
 		(text) => `quick_check found an error: ${text}`,
 	);
@@ -77,25 +111,15 @@ export function check(
 		cutoff,
 		JOURNAL_MAX,
 	);
-	if (actions.length === 0) {
-		debug("Check clean", { event: "check", actions: 0 });
-		return findings;
-	}
-	if (opts.dryRun) {
-		debug("Check dry run", { event: "check", actions: actions.length });
-		return [...findings, ...actions.map((action) => action.text)];
-	}
-	const applied = store.publish((tx) => {
+	if (write) {
 		for (const action of actions) {
-			action.apply(tx.db);
+			action.apply(db);
 			debug("Repair action", { event: "action", action: action.text });
 		}
-		return actions.map((action) => action.text);
-	}).value;
-	debug("Check done", { event: "check", actions: applied.length });
-	return [...findings, ...applied];
+	}
+	return { findings, texts: actions.map((action) => action.text) };
 }
-// #endregion FUNC_check
+// #endregion FUNC_audit
 
 /** One planned fix: the report text and the write that makes the text true. */
 interface PlannedAction {
