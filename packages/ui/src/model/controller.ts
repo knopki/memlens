@@ -627,6 +627,8 @@ export function createConsoleController(
 	 * @invariants A job without a merge input stays in the state with no error.
 	 */
 	async function prepareCompaction(): Promise<void> {
+		const profile = get().profile;
+		const scope = get().scope;
 		const result = (await runAction("compact", {})) as {
 			inputs: BuildInput[];
 			job: string;
@@ -636,8 +638,8 @@ export function createConsoleController(
 			job: {
 				inputs: result.inputs,
 				job: result.job,
-				profile: get().profile,
-				scope: get().scope,
+				profile,
+				scope,
 			},
 			jobError: "",
 		});
