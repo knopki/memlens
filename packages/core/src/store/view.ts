@@ -10,12 +10,13 @@
  * the scope. A document or a summary loads on the first read of its row. A line reads the body of a
  * note and the head of its document, and never a whole document. The caller reads each accessor
  * before it ends the read that loaded the view.
- * @keywords view, frontier, slice, node, note, validity, join, temporary, slot, lazy, rank
+ * @keywords view, frontier, slice, node, note, validity, join, temporary, slot, lazy
  * #endregion moduleContract
  */
 
 import type { DatabaseSync } from "node:sqlite";
 import { debuglog } from "node:util";
+import { earliestTime, latestTime } from "../domain/date-span.js";
 import {
 	cutAtWord,
 	foldPositions,
@@ -381,7 +382,7 @@ export function nodeAt(
 /**
  * @purpose Give the live notes of one half-open slot range, so an open of a range reads rows only.
  * @invariants The result is in slot order. Hidden and deleted rows give no line.
- * @invariants The read takes the slot and the id from the index, so it needs no slot column.
+ * @invariants The read takes the slot and the id of each note from the index.
  */
 export function notesInRange(view: View, from: Pos, to: Pos): readonly Note[] {
 	const state = stateOf(view);
@@ -542,8 +543,8 @@ function periodOf(
 	let to = "";
 	for (let cursor = start; cursor < end; cursor++) {
 		const ts = index.live[cursor]?.ts ?? "";
-		if (from === "" || ts < from) from = ts;
-		if (to === "" || ts > to) to = ts;
+		from = earliestTime(from, ts);
+		to = latestTime(to, ts);
 	}
 	return { from, to };
 }

@@ -6,9 +6,9 @@
  *   scope notes, the directions data, and the journal rows.
  * @invariants The note reads give a row in any state. A hidden row is evidence, not content loss.
  * @invariants Each read uses one statement on the store handle. No read opens a long transaction.
- * @invariants The notes table holds no slot column, so a read computes the slot: a bulk read uses one
- *   window over the scope, and a point read counts the earlier ids of the scope.
- * @keywords read, note, due, review, count, scope, directions, journal, slot, rank
+ * @invariants A read computes the slot of each note: a bulk read uses one window over the scope,
+ *   and a point read counts the earlier ids of the scope.
+ * @keywords read, note, due, review, count, scope, directions, journal, rest
  * #endregion moduleContract
  */
 
@@ -312,8 +312,8 @@ export function directionsData(
  * @invariants A scope with no live note gives no entry. The newest id comes first, and an equal
  *   time orders by the scope key.
  * @invariants Only the live notes set the rank, so a move or a review of a note moves no scope.
- * @invariants The time is the minting time of the newest id, or the `created_at` of its row when the
- *   id is not a ULID.
+ * @invariants The time is the minting time of the newest id. An import can bring a row with an id
+ *   that is not a ULID, and that row gives its `created_at`.
  */
 function newestTimes(
 	store: Store,

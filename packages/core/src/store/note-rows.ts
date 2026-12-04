@@ -4,9 +4,8 @@
  * @purpose Read and change the stored note row, so each note write keeps the row and the index in step.
  * @scope The row shape, the new-row write, the index row, the row read, the slot read, the duplicate test, and the body limits.
  *  NOT: the operations, the transactions, the journal, and the nodes.
- * @invariants The notes table holds no slot column. The slot of a note is the count of the rows
- *   of its scope with a smaller id.
- * @keywords note, row, slot, rank, fts, index, refs, duplicate, body
+ * @invariants The slot of a note is the count of the rows of its scope with a smaller id.
+ * @keywords note, row, slot, fts, index, refs, duplicate, body
  * #endregion moduleContract
  */
 

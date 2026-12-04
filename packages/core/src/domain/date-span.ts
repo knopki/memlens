@@ -1,8 +1,8 @@
 /**
  * #region moduleContract
  * @modulecontract
- * @purpose Give the date form of one range, so a range line names its span once.
- * @scope The date text of two ISO 8601 times. NOT: the clock, the time of day, and the tree.
+ * @purpose Give the date form of one range, and the earliest and the latest of two time texts.
+ * @scope The date text of ISO 8601 times. NOT: the clock, the time of day, and the tree.
  * @keywords date, span, range, text, view
  * #endregion moduleContract
  */
@@ -27,3 +27,27 @@ export function dateSpan(from: string, to: string): string {
 	return `${first}..${last}`;
 }
 // #endregion FUNC_dateSpan
+
+// #region FUNC_earliestTime
+/**
+ * @purpose Give the earlier of two time texts.
+ * @invariants An empty text holds no time, so the other text wins.
+ */
+export function earliestTime(left: string, right: string): string {
+	if (left === "") return right;
+	if (right === "") return left;
+	return left < right ? left : right;
+}
+// #endregion FUNC_earliestTime
+
+// #region FUNC_latestTime
+/**
+ * @purpose Give the later of two time texts.
+ * @invariants An empty text holds no time, so the other text wins.
+ */
+export function latestTime(left: string, right: string): string {
+	if (left === "") return right;
+	if (right === "") return left;
+	return left > right ? left : right;
+}
+// #endregion FUNC_latestTime

@@ -222,7 +222,7 @@ export function amend(store: Store, input: AmendInput): Note {
 // #region FUNC_amendTx
 /**
  * @purpose Amend a note within the caller transaction.
- * @invariants The note time places no note, so an amend of the time changes no slot.
+ * @invariants An amend of the note time changes no slot, because the note time sets no order.
  * @invariants A scope change moves the row out of the source order and into the destination order by
  *   its id. Both scopes drop each node from the lowest changed slot.
  */
