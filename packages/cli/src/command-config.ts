@@ -9,6 +9,7 @@
  * @invariants The command opens no store.
  * @invariants The answer holds every key of the resolved configuration, and a dotted path names no
  *   single key.
+ * @invariants The store path is the directory that a command opens, with no flag and no patch.
  * #endregion moduleContract
  */
 
@@ -22,7 +23,11 @@ import {
 	type Run,
 	reply,
 } from "./commands.js";
-import { loadCliBaseConfig, resolveForProfile } from "./runtime.js";
+import {
+	cliStorePath,
+	loadCliBaseConfig,
+	resolveForProfile,
+} from "./runtime.js";
 
 const debug = debuglog("memlens:commands");
 
@@ -60,7 +65,11 @@ export function configCommand(
 ): string {
 	const base = loadCliBaseConfig(io.env);
 	const profile = input.profile ?? base.defaultProfile;
-	const config = resolveForProfile(base, profile);
+	const resolved = resolveForProfile(base, profile);
+	const config = {
+		...resolved,
+		store: { ...resolved.store, path: cliStorePath(base, null, io.env) },
+	};
 	const plain = JSON.parse(JSON.stringify(config)) as Record<string, unknown>;
 	debug("Config shown", { event: "config", profile, json: input.json });
 	return input.json
