@@ -2,8 +2,9 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Answer each memory read from the rows of one store, so no read scans the log.
- * @scope Note targets and supersede links, due reviews and their count, live counts and live marks,
- *   scope notes, the directions data, and the journal rows.
+ * @scope The reads of one note: its row and its supersede links. The reads of the scopes: the due
+ *   reviews with their count, the live counts and marks, the scope notes, and the directions data.
+ *   The journal rows.
  * @invariants The note reads give a row in any state. A hidden row is evidence, not content loss.
  * @invariants Each read uses one statement on the store handle. No read opens a long transaction.
  * @invariants A read computes the slot of each note: a bulk read uses one window over the scope,

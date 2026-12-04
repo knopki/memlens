@@ -26,7 +26,8 @@ holds the terms.
 ## The core
 
 The `@memlens/core` library holds one engine and three boundaries. The domain owns the pure rules:
-the scope grammar, the address form, and the tree rules. The domain reads no file and parses no format.
+the scope grammar, the address form, and the tree rules. The domain reads no file, parses no
+format, and imports no package.
 The application layer selects scopes and builds console answers through the configuration and store boundaries.
 
 One config module owns the configuration boundary. Its zod schemas validate the three layers

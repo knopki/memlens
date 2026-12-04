@@ -10,6 +10,8 @@
  * @invariants The copy is deterministic, so two stores that hold one row produce one id. Two copies
  *   of one millisecond keep the order of the top 74 random bits of their sources.
  * @invariants A text that is not a legacy id gives no copy.
+ * @invariants The uuid library builds the copy, so this module lives in the store and not in the
+ *   domain, which imports no package.
  * @keywords ulid, uuid, id, convert, base32, legacy
  * #endregion moduleContract
  */

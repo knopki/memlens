@@ -9,7 +9,6 @@
  */
 
 import { debuglog } from "node:util";
-import { ulidToUuid } from "../domain/ulid.js";
 import { isUuid7 } from "../domain/uuid.js";
 import { MemlensError } from "../types/errors.js";
 import {
@@ -17,6 +16,7 @@ import {
 	type NoteKind,
 	type ScopeKey,
 } from "../types/primitives.js";
+import { ulidToUuid } from "./legacy-id.js";
 import { nullable } from "./rows.js";
 import type { NoteState } from "./types.js";
 
