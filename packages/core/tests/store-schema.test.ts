@@ -569,6 +569,16 @@ describe("migration", () => {
 			"INSERT INTO proposals (id, scope, op, target, payload, created_at) VALUES ('prop-1', 'p:x', 'hide', ?, '', '2026-01-01T00:00:00.000Z')",
 		).run(second);
 		db.prepare(
+			"INSERT INTO proposals (id, scope, op, target, payload, created_at) VALUES ('prop-2', 'p:x', 'note', NULL, ?, '2026-01-01T00:00:00.000Z')",
+		).run(
+			JSON.stringify({
+				body: "third body",
+				kind: "note",
+				scope: "p:x",
+				supersedes: [first],
+			}),
+		);
+		db.prepare(
 			"UPDATE meta SET value = '6' WHERE key = 'schema_version'",
 		).run();
 		db.close();
@@ -598,6 +608,14 @@ describe("migration", () => {
 			),
 			1,
 		);
+		const proposed = JSON.parse(
+			String(
+				upgraded
+					.prepare("SELECT payload FROM proposals WHERE id = 'prop-2'")
+					.get()?.payload,
+			),
+		) as { supersedes: string[] };
+		assert.deepEqual(proposed.supersedes, [ulidToUuid(first)]);
 		assert.deepEqual(
 			upgraded
 				.prepare("SELECT rowid FROM fts WHERE fts MATCH 'first'")
