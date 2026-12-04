@@ -56,6 +56,24 @@ describe("console controller guard", () => {
 		expect(h.state().busy).toBe(false);
 	});
 
+	it("keeps the place that a save crosses", async () => {
+		const gate = deferred<unknown>();
+		const h = harness({ action: () => gate.promise });
+		const saving = h.call.action("review", { target: "project:alpha#1" });
+		await h.call.restore({
+			...DEFAULT_ROUTE,
+			profile: "default",
+			scope: "project:alpha",
+			target: "project:alpha#4",
+		});
+		const writes = h.writes.length;
+		gate.resolve({ ok: true });
+		await saving;
+		expect(h.state().selection?.target).toBe("project:alpha#4");
+		expect(h.writes).toHaveLength(writes);
+		expect(callsOf(h, "view")).toHaveLength(1);
+	});
+
 	it("keeps the view of the newest generation", async () => {
 		const older = deferred<View>();
 		const newer = deferred<View>();
