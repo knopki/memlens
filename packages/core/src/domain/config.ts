@@ -7,7 +7,6 @@
  *  - The store path pick and the profile names over typed values.
  *  - NOT: reading a layer, parsing TOML, the platform paths, and the merge of the layers.
  * @invariants This module reads no file.
- * @keywords config, profile, store path
  * #endregion moduleContract
  */
 

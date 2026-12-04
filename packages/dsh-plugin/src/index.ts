@@ -10,7 +10,6 @@
  * @invariants A respawn removes the old surface first, because the host registries reject a second
  *  registration of one name. A failed attach repeats a bounded count of times, so a transient
  *  failure costs no memory surface. A respawn that exhausts its attempts logs the loss.
- * @keywords dsh, plugin, memlens, configuration, registration, context, nudge, worker
  * #endregion moduleContract
  */
 

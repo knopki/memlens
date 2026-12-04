@@ -5,7 +5,6 @@
  *  the proposal payload and the target echoes.
  *  NOT: the row rules, the proposal table, and the console.
  * @invariants A write places the note last in its scope, so no answer reports a shift of other notes.
- * @keywords memlens, tool, note, write, supersede, proposal, review
  * #endregion moduleContract
  */
 

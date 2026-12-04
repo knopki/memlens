@@ -12,7 +12,6 @@
  *   read holds them.
  * @invariants The live refresh starts on mount and stops on cleanup, so another screen holds no
  *   timer. The refresh reads the runtime state only, so it reloads no view.
- * @keywords maintenance, budget, candidate, level, runtime, snapshot, compaction, journal, refresh
  * #endregion moduleContract
  */
 

@@ -3,7 +3,6 @@
  * @purpose Give each host one first state of the console, so no host writes its own literal of the
  *   state fields.
  * @scope The state of a first visit. NOT: the store, the address rules, and the screen payloads.
- * @keywords state, initial, first visit, default, console
  * #endregion moduleContract
  */
 

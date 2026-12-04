@@ -4,7 +4,6 @@
  * @purpose Provide pure range and text helpers for store views.
  * @scope Search the sorted positions, fold positions, calculate ranges, render the address of a
  *   range, and limit text.
- * @keywords range, fold, position, address, limit, text
  * #endregion moduleContract
  */
 

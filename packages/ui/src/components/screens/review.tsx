@@ -7,7 +7,6 @@
  * @invariants The kind filter keeps one kind in both lists. Each list states its shown count and
  * the count before the cap. The periods panel shows only when the read holds the policy.
  * @invariants A note body goes into a text node.
- * @keywords review, due, next, period, kind, note, actions, react
  * #endregion moduleContract
  */
 

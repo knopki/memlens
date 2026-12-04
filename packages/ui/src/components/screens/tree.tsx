@@ -6,7 +6,6 @@
  * the host calls and the address.
  * @invariants A range line opens its children, and a note line opens its record. A temporary line
  * shows the text of its range.
- * @keywords tree, frontier, line, range, note, inspector, react
  * #endregion moduleContract
  */
 

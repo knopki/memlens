@@ -5,7 +5,6 @@
  * @invariants A preset registration uses the caller scope, not the host scope.
  * @invariants Two agent scopes with different presets receive different profiles from one store.
  * @dependencies USES API: @deepseek-ai/cordis, @deepseek-ai/dsh-scope, @deepseek-ai/dsh-agent
- * @keywords test, cordis, scope, preset, agent, memlens
  * #endregion moduleContract
  */
 

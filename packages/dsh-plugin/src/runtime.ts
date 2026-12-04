@@ -5,7 +5,6 @@
  * @invariants The base read never throws. An absent or rejected file gives the default layer, and a
  *   rejected file states its error text.
  * @invariants The patch store path wins over the environment and the base file. An empty selected path is an error.
- * @keywords plugin, configuration, scope, git, store, paths
  * #endregion moduleContract
  */
 

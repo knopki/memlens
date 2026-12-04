@@ -12,7 +12,6 @@
  * @dependencies USES API: @deepseek-ai/cordis, @deepseek-ai/dsh-llm, @deepseek-ai/dsh-session
  * @deepseek-ai/dsh-scope, @deepseek-ai/dsh-system-prompt, @memlens/core,
  * ../src/memory-context.ts, ../src/service.ts
- * @keywords test, context, snapshot, restore, compaction, subagent, redact
  * #endregion moduleContract
  */
 

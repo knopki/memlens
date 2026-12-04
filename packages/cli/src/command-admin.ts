@@ -5,7 +5,6 @@
  * @scope
  *  - The commands status, check, repair, and journal.
  *  - NOT: the repair rules of the store and the exit code mapping.
- * @keywords status, check, repair, journal, admin, cli
  * #endregion moduleContract
  */
 

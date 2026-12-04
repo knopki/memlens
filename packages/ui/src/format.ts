@@ -4,7 +4,6 @@
  * console shells and the model name one target in the same way.
  * @scope The line address, the line text, the local time, and the localised kind name. NOT: the
  * address grammar, the markup, the store reads, and the state.
- * @keywords address, range, line, text, kind, label
  * #endregion moduleContract
  */
 

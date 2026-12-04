@@ -13,7 +13,6 @@
  *   history.
  * @invariants The API state reads the current snapshot, so the screen store stays stable.
  * @invariants A missing namespace rejects each call, so no call falls back to a second transport.
- * @keywords client, console, port, store, controller, session, address, storage, remote
  * #endregion moduleContract
  */
 

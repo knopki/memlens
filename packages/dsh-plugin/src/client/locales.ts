@@ -10,7 +10,6 @@
  *   slot registrations and the register call type-check its keys.
  * @invariants A refused registration gives the English table, so the tab still draws its text.
  * @invariants The translate function reads the active language at call time.
- * @keywords client, locale, namespace, dictionary, tab, fallback, text
  * #endregion moduleContract
  */
 

@@ -7,7 +7,6 @@
  * @invariants The tab takes its session id and its translate function from the slot props.
  * @invariants The tab renders the stylesheet in a `style` element, so the CSS leaves with the tab.
  * @invariants The tab shows no screen control. The page holds the screens of the console.
- * @keywords client, tab, view, memory, session, slice, profile, scope, status
  * #endregion moduleContract
  */
 

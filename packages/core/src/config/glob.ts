@@ -4,7 +4,6 @@
  * @scope Picomatch matching, scope visibility, and concrete scope keys for profile fallbacks.
  * @invariants Each pattern compiles once with `dot: true`.
  * @dependencies USES API: picomatch compiles glob patterns and scans pattern syntax.
- * @keywords config, glob, picomatch, scope, profile
  * #endregion moduleContract
  */
 

@@ -4,7 +4,6 @@
  *   name and holds no per-screen switch.
  * @scope The seven screen components and their common prop type.
  *   NOT: the screens, the shell, the transport, and the styles.
- * @keywords screens, registry, component, shell, route
  * #endregion moduleContract
  */
 

@@ -4,7 +4,6 @@
  * @purpose Route one failed layer parse to the data error of the library, so the CLI maps it to
  *   an exit code and the operator reads the field.
  * @scope The parse wrapper and the error route of the layer schemas. NOT: the schemas.
- * @keywords config, error, parse, data, path
  * #endregion moduleContract
  */
 

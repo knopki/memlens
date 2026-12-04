@@ -4,7 +4,6 @@
  * @purpose Read and write the portable note text of one transfer file, so an import validates the whole file first.
  * @scope The JSONL header and note lines; the field parsers; the row shapes.
  *  NOT: the merge channels and the write of the store.
- * @keywords transfer, jsonl, export, parse, row, tombstone, header
  * #endregion moduleContract
  */
 

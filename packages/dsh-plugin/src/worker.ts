@@ -12,7 +12,6 @@
  * @invariants A read of the store never waits for this work. The pass writes only through the core.
  * @invariants The journal holds the last hundred events in local state, and the host log mirrors each
  *  entry. A restart clears the journal.
- * @keywords worker, compaction, background, timer, idle, dirty, retry, rate, llm
  * #endregion moduleContract
  */
 

@@ -3,7 +3,6 @@
  * @purpose Give the due records, or set the next review time of the given records.
  * @scope The memory_review schema, the due list, the target read, and the review write.
  *  NOT: the review rows, the due rule, and the console.
- * @keywords memlens, tool, review, due, next, scope
  * #endregion moduleContract
  */
 

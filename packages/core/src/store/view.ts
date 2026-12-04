@@ -10,7 +10,6 @@
  * the scope. A document or a summary loads on the first read of its row. A line reads the body of a
  * note and the head of its document, and never a whole document. The caller reads each accessor
  * before it ends the read that loaded the view.
- * @keywords view, frontier, slice, node, note, validity, join, temporary, slot, lazy
  * #endregion moduleContract
  */
 

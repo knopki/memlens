@@ -15,7 +15,6 @@
  * @invariants Only the WAL mode change repeats after a lock error, within a one-second deadline.
  * @invariants The open builds the index with the tokenizer of the language key when the stored
  *   tokenizer differs, so a language change needs no command.
- * @keywords schema, open, pragma, database, migration, version
  * #endregion moduleContract
  */
 

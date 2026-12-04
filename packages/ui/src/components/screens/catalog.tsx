@@ -6,7 +6,6 @@
  * and the address.
  * @invariants A range line opens its two halves in the panel beside the list. A line over one scope
  * opens the tree of that scope.
- * @keywords catalog, direction, range, scope, budget, children, react
  * #endregion moduleContract
  */
 

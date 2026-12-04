@@ -8,7 +8,6 @@
  *  NOT: the redaction bytes.
  * @invariants Each holder of a lock is a child process, so no test waits on a lock of its own thread.
  * @invariants A child runs the library source, so a test needs no build.
- * @keywords test, lock, busy, transaction, duplicate, process
  * #endregion moduleContract
  */
 

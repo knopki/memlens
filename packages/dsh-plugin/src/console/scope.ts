@@ -8,7 +8,6 @@
  * @invariants The session supplies the active scope and the profile of a session request. A profile
  *   request names its profile, and the host file gives its fallback scope.
  * @invariants The plugin host permits the delete action through the harness Remote service.
- * @keywords console, scope, profile, request, field, host
  * #endregion moduleContract
  */
 

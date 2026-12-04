@@ -21,7 +21,6 @@
  *  - The trace holds one entry for each rule, in the order of the rules.
  *  - The visible list holds only scope keys that a profile glob matches, in the given order.
  *  - The join adds the literal key of the active scope when no profile glob matches it.
- * @keywords active, scope, rule, git_remote, path, workspace, repo, automatic, source, visible, join
  * #endregion moduleContract
  */
 

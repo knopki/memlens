@@ -8,7 +8,6 @@
  *   the same id opens it.
  * @invariants The tab mounts in the slot `conversation.view` with a session id and a translate
  *   function.
- * @keywords client, plugin, panel, tab, sidebar, slot, memory, locale, remote
  * #endregion moduleContract
  */
 

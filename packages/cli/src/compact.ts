@@ -7,7 +7,6 @@
  *  - The command compact, the flags, the answer file, and the output text.
  *  - NOT: the copy and join publication, the answer parse, and the answer apply. The core owns
  *    them, and the console hosts share them.
- * @keywords compact, tree, merge, join, answer, node, cli
  * #endregion moduleContract
  */
 

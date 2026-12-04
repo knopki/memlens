@@ -13,7 +13,6 @@
  *  - A doc block with `@purpose` stands inside a region pair, and the module contract is the one
  *    block that carries its own region.
  *  - A blank line separates each construct from its neighbor.
- * @keywords region, marker, blank line, lint, grace, layout
  * #endregion moduleContract
  */
 

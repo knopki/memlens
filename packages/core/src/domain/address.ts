@@ -6,7 +6,6 @@
  *   resolution, or record lookup.
  * @invariants
  *  - Positions are non-negative integers. A range end is not before its start.
- * @keywords address, pos, range, scope, addr, parse
  * #endregion moduleContract
  */
 

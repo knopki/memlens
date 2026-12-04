@@ -3,7 +3,6 @@
  * @modulecontract
  * @purpose Give the date form of one range, and the earliest and the latest of two time texts.
  * @scope The date text of ISO 8601 times. NOT: the clock, the time of day, and the tree.
- * @keywords date, span, range, text, view
  * #endregion moduleContract
  */
 

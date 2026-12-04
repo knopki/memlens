@@ -7,7 +7,6 @@
  *   temporary line.
  * @invariants A test counts the statements of one store handle and the text that they return through
  *   a spy on its prepare method.
- * @keywords test, view, lazy, statements, document, summary, slice, open, text
  * #endregion moduleContract
  */
 

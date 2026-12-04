@@ -5,7 +5,6 @@
  * @scope The console factory and the facts that it takes. NOT: the transport, the address rules,
  *   and the markup.
  * @invariants A host that gives no first state gets the first state of the package.
- * @keywords console, factory, api, store, controller, text, first state
  * #endregion moduleContract
  */
 

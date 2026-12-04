@@ -14,7 +14,6 @@
  *  - The object branch declares each field with permissive leaves. It states the shape for the
  *    settings page and never rejects a value.
  *  - The service re-reads the merged result with the strict core rule and drops a rejected layer.
- * @keywords dsh, plugin, config, schema, patch, preset, schemastery
  * #endregion moduleContract
  */
 

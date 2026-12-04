@@ -8,7 +8,6 @@
  * @invariants The index changes before the content row, because the external-content table needs the old values.
  * @invariants A write that moves a note into a scope or out of it deletes each node of the scope from
  *   the lowest changed slot. A content or state change deletes the nodes that cover the slot of the note.
- * @keywords note, amend, hide, restore, redact, review, fts, journal, slot, supersede
  * #endregion moduleContract
  */
 

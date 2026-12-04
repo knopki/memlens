@@ -5,7 +5,6 @@
  * @scope The prepare button, the job fields, the typed answers, and the apply step.
  *   NOT: the merge rules, the store writes, the address, and the styles.
  * @invariants The job text and the answers go into text nodes.
- * @keywords compaction, job, answer, summary, range, merge, component
  * #endregion moduleContract
  */
 

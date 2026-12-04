@@ -8,7 +8,6 @@
  *  - Body limit (512 chars), declared size (384 chars), longform limit (16 384 chars).
  *  - Whitespace normalization of the body.
  *  - Overflow: text above the body limit moves into the longform.
- * @keywords body, longform, limit, normalize, overflow
  * #endregion moduleContract
  */
 

@@ -9,7 +9,6 @@
  * @invariants Each read uses one statement on the store handle. No read opens a long transaction.
  * @invariants A read computes the slot of each note. A full scope read uses one window.
  *   Other reads count the earlier ids of the scope.
- * @keywords read, note, due, review, count, scope, directions, journal, rest
  * #endregion moduleContract
  */
 

@@ -5,7 +5,6 @@
  * @scope The page state, the store port, the storage, the API, the screen props, the actions, the
  * dialog, and the host runtime state. NOT: the behaviour, the transport, the markup, and the styles.
  * @invariants This module holds types and interfaces only. It holds no implementation.
- * @keywords console, model, contract, state, port, action, dialog, runtime
  * #endregion moduleContract
  */
 

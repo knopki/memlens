@@ -6,7 +6,6 @@
  *        NOT: the validity rules. The view module owns them.
  * @invariants A node covers the slot range `[start, start + 2^level)` of one scope.
  * @invariants A write that changes a covered slot deletes the node in the same transaction, so the read keys guard against a missed path.
- * @keywords node, summary, cover, delete
  * #endregion moduleContract
  */
 

@@ -6,7 +6,6 @@
  *   filter checkbox of the shared source.
  * @invariants Each test reads the shared source from the package, as the build reads it.
  * @dependencies READS: the shared stylesheet
- * @keywords test, style, css, scope, selector, colour, page element, shared
  * #endregion moduleContract
  */
 

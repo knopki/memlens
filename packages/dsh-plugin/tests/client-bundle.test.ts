@@ -8,7 +8,6 @@
  * @invariants Each required module name belongs to the baseline table of the page.
  * @invariants The factory reads the schema builder of the Remote contribution, so the test gives the
  *   real zod module, as the page does.
- * @keywords client, artifact, bundle, module, table, test, zod
  * #endregion moduleContract
  */
 

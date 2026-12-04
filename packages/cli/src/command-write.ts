@@ -13,7 +13,6 @@
  *    command restore takes each valid scope, because only the CLI restores.
  *  - Each address of --supersedes and --mark must resolve before the first write, so a wrong
  *    address changes nothing.
- * @keywords note, amend, forget, restore, redact, review, write, cli
  * #endregion moduleContract
  */
 

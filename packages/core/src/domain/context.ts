@@ -9,7 +9,6 @@
  * restart gives the same text.
  * - The text holds no review date and no catalog key. It names no review tool: the agent reads a
  * memory and does not plan the review of one.
- * @keywords context, slice, snapshot, directions, frontier, policy, template
  * #endregion moduleContract
  */
 

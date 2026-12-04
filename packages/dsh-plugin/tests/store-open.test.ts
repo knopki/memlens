@@ -6,7 +6,6 @@
  * @invariants The test replaces the store boundary only. The service, its configuration, and its
  *   disposal are real.
  * @dependencies USES API: @deepseek-ai/cordis, @memlens/core
- * @keywords test, store, open, retry, backoff, lock, disposal
  * #endregion moduleContract
  */
 

@@ -3,7 +3,6 @@
  * @modulecontract
  * @purpose Give the day of a stored UTC time in the zone of the process, so a view shows the day of the reader.
  * @scope The day text of one ISO 8601 time, and the reading of one day text that a flag gives. NOT: the stored form of a time and the clock.
- * @keywords day, date, zone, read, reject
  * #endregion moduleContract
  */
 

@@ -10,7 +10,6 @@
  *  - No child gets memory_forget or memory_review.
  *  - A late report reads no closed store.
  *  - Each time of an answer is a day in the zone of the process.
- * @keywords memlens, tools, subagent, proposal, report, scope, registration
  * #endregion moduleContract
  */
 

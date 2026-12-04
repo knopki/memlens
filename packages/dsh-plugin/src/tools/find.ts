@@ -4,7 +4,6 @@
  * @purpose Answer a find call from the index, so the model reads the notes that match its words.
  * @scope The memory_find schema, the scope choice, the filters, and the hit answer.
  *  NOT: the index rules, the profile check, and the registration.
- * @keywords memlens, tool, find, search, scope, hit
  * #endregion moduleContract
  */
 

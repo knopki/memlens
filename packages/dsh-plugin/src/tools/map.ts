@@ -3,7 +3,6 @@
  * @purpose Answer a map call with the visible scopes or the frontier of one scope, so the model finds a next step.
  * @scope The memory_map schema, the direction lines, the frontier lines, and the budget.
  *  NOT: the slice render, the profile check, and the active scope.
- * @keywords memlens, tool, map, scope, direction, frontier, slice
  * #endregion moduleContract
  */
 

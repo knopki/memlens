@@ -7,7 +7,6 @@
  * @rationale
  *  - Q: Why does this module write no log message? A: The client logs the read and the write of the
  *    address. A pure mapping holds no event of its own.
- * @keywords address, route, query, history, reload, screen, scope, filters
  * #endregion moduleContract
  */
 

@@ -7,7 +7,6 @@
  *  - The scope filename encoding, the file header, and one section for each record.
  *  - NOT: an import of Markdown, node rows, or the JSONL transfer format.
  * @invariants The format is export-only: a rebuild gives the tree, so the export holds no node row.
- * @keywords export, markdown, md, filename, encoding, scope, record
  * #endregion moduleContract
  */
 

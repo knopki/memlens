@@ -7,7 +7,6 @@
  *   the browser bundle share one grammar.
  * @scope The render form of a position and of a range, and the range of one range text. NOT: the
  *   scope key, the store read, and the record lookup.
- * @keywords address, pos, range, render, read, width
  * #endregion moduleContract
  */
 

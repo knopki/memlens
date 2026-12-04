@@ -4,7 +4,6 @@
  * with a controlled address.
  * @scope The view, the entry, the state, the port calls, and the harness.
  * @invariants The fakes hold no network, no DOM, and no local storage.
- * @keywords test, fake, port, storage, harness, state
  * #endregion moduleContract
  */
 

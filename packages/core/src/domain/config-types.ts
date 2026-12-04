@@ -4,7 +4,6 @@
  * @purpose Name each configuration layer and its default values, so the readers and the merge share one shape.
  * @scope The layer types, the rule types, the resolved shape, and the default texts and periods.
  *  NOT: reading a layer and merging the layers.
- * @keywords config, type, layer, rule, budget, review, nudge, defaults
  * #endregion moduleContract
  */
 

@@ -6,7 +6,6 @@
  * @scope The probe component, the first render, and the render after a change.
  * @invariants Each test mounts one probe on the real store of the harness.
  * @dependencies USES: React, the console hook, and the harness of the model tests.
- * @keywords test, hook, console, subscribe, rerender, happy-dom
  * #endregion moduleContract
  */
 

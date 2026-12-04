@@ -3,7 +3,6 @@
  * @purpose Give each shell and each screen one read of the console state, so no caller holds the
  *   subscribe call of the store.
  * @scope The React hook over the console API. NOT: the store, the controller, and the screens.
- * @keywords hook, console, state, subscribe, react
  * #endregion moduleContract
  */
 

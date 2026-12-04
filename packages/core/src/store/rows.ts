@@ -7,7 +7,6 @@
  *  NOT: the queries, the validity keys, or the store.
  * @invariants A cleared value of 0 gives false. A missing column gives null. The refs field is JSON text.
  * @invariants Each read computes the slot of a row, and the caller gives it.
- * @keywords row, note, node, map, refs, null
  * #endregion moduleContract
  */
 

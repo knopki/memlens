@@ -5,7 +5,6 @@
  * @modulecontract
  * @purpose Prove the clock order, the schema invariants, and the migration steps under the real SQLite engine.
  * @scope The clock rules, the open, the meta rows, the index flavor, the note column list, the migration steps, and the kind check.
- * @keywords test, clock, schema, migration, version, kind
  * #endregion moduleContract
  */
 

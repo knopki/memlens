@@ -7,7 +7,6 @@
  * @invariants Each test reads rows that the test wrote by raw SQL, except the move test, which
  *   writes through the note API.
  * @invariants The file pins the zone to Europe/Moscow before the search tests.
- * @keywords test, search, find, filter, fts, trigram, read, due, directions
  * #endregion moduleContract
  */
 

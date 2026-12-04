@@ -3,7 +3,6 @@
  * @purpose State one failed screen read with its retry, so each host draws one failure from one
  *   component.
  * @scope The failure block. NOT: the status line, the screens, and the transport.
- * @keywords failure, error, retry, reload, read
  * #endregion moduleContract
  */
 
