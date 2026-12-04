@@ -150,7 +150,8 @@ function completeLines(text: string): string {
  * @invariants The worker holds one timer. Each arm replaces it, and the first arm fires ten seconds
  *  after activation.
  * @invariants A disposed worker starts no pass, answers no late model reply, and starts no timer.
- * @invariants A store that is closed or cannot be read retires the worker, so no timer reads it again.
+ * @invariants A store that is closed or cannot be read retires the worker, so no timer reads it
+ *  again. A retirement tells the owner, so the owner can start a new worker.
  * @invariants An inputs update applies to the next pass. The rate window, the running pass, and the
  *  retry wait keep their state.
  * @invariants The dirty count stays cached until the store change epoch moves, so a read-only call
@@ -183,6 +184,7 @@ export class MemoryWorker {
 		private readonly store: Store,
 		inputs: WorkerInputs,
 		private readonly llm: WorkerLlm,
+		private readonly onRetire?: () => void,
 	) {
 		this.inputs = inputs;
 		this.rate = new RateWindow(inputs.compaction.maxCallsPerHour);
@@ -207,7 +209,11 @@ export class MemoryWorker {
 	onMemoryTool(name: string): void {
 		if (!name.startsWith("memory_")) return;
 		this.lastActivity = Date.now();
-		this.checkThreshold();
+		try {
+			this.checkThreshold();
+		} catch (error) {
+			this.retire(error instanceof Error ? error.message : String(error));
+		}
 	}
 	// #endregion METHOD_onMemoryTool
 
@@ -222,12 +228,18 @@ export class MemoryWorker {
 			this.retryAt === 0
 				? 0
 				: Math.max(0, Math.ceil((this.retryAt - Date.now()) / 1000));
+		let dirty = 0;
+		try {
+			dirty = this.dirtyCount();
+		} catch {
+			// The store cannot be read now. The last error and the journal state why.
+		}
 		return {
 			attempts: this.attempts,
 			active: this.inFlight,
 			backoff,
 			failures: this.failures,
-			dirty: this.dirtyCount(),
+			dirty,
 			provider: this.inputs.compaction.provider,
 			model: this.inputs.compaction.model,
 			lastRunAt: this.lastRunAt === 0 ? null : toIso(this.lastRunAt),
@@ -496,6 +508,19 @@ export class MemoryWorker {
 	}
 	// #endregion METHOD_modelFor
 
+	// #region METHOD_retire
+	/**
+	 * @purpose End the worker after a failed store read, and tell the owner, so the owner can
+	 *   start a new worker.
+	 */
+	private retire(text: string): void {
+		this.lastError = text;
+		this.record("error", `compaction trigger failed: ${text}`);
+		this.dispose();
+		this.onRetire?.();
+	}
+	// #endregion METHOD_retire
+
 	/** Act at the armed time: retry a failed pass, start a pass at dirty work, or wait one idle time. */
 	private onTimer(): void {
 		if (this.disposed || this.running) return;
@@ -508,10 +533,8 @@ export class MemoryWorker {
 		try {
 			dirty = this.dirtyCount();
 		} catch (error) {
-			// A closed or broken store gives no work. Retire the worker, so no timer reads it again.
-			this.lastError = error instanceof Error ? error.message : String(error);
-			this.record("error", `compaction trigger failed: ${this.lastError}`);
-			this.dispose();
+			// A closed or broken store gives no work. Retire it and tell the owner.
+			this.retire(error instanceof Error ? error.message : String(error));
 			return;
 		}
 		if (dirty > 0) {
