@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import {
 	buildInput,
+	candidateCounts,
 	candidates,
 	childOf,
 	publishJoin,
@@ -194,5 +195,33 @@ describe("store build", () => {
 		expect(round).toHaveLength(1);
 		expect(round[0]?.read.fits).toBe(false);
 		expect(store.rev()).toBe(rev);
+	});
+	it("captures the ready ranges of a limit only", () => {
+		const store = open();
+		for (let day = 1; day <= 8; day++) add(store, `note ${day}`, day);
+		const round = readRound(store, "p:x");
+		expect(round.length).toBeGreaterThan(2);
+		expect(readRound(store, "p:x", 2)).toEqual(round.slice(0, 2));
+		expect(readRound(store, "p:x", 0)).toEqual([]);
+	});
+	it("counts the candidates of each live scope in one read", () => {
+		const store = open();
+		add(store, "first", 1);
+		add(store, "second", 2);
+		note(store, {
+			scope: "p:y",
+			kind: "note",
+			body: "only",
+			session: "s",
+			turn: "t",
+			preset: "p",
+			ts: "2026-01-01T00:00:00.000Z",
+		});
+		const counts = candidateCounts(store);
+		expect([...counts]).toEqual([
+			["p:x", candidates(store, "p:x").length],
+			["p:y", candidates(store, "p:y").length],
+		]);
+		expect(candidates(store, "p:x").length).toBe(1);
 	});
 });

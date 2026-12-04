@@ -104,7 +104,8 @@ The compaction derives its candidates from the dirty non-empty ranges up to the 
 row is a dirty candidate. The store keeps no queue, no job row, and no lease. A restart derives the
 candidates again, and the in-flight attempts stay in memory.
 
-A pass sends one batch of ready merge inputs to the configured model. At level 1 each leaf child
+A pass sends one batch of ready merge inputs to the configured model. It captures no more ready
+ranges than the batch. At level 1 each leaf child
 gives its body and its complete longform. Above level 1 a child gives its summary. A join or a copy
 needs no model call. The build applies it only when no child carries a longform and the content
 fits the node limit.

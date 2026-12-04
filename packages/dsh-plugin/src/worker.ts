@@ -25,11 +25,11 @@ import {
 import type { MergeModel } from "@memlens/core";
 import {
 	type CompactionConfig,
-	candidates,
+	candidateCounts,
 	compactionPass,
-	liveCounts,
 	RateWindow,
 	retryDelay,
+	type ScopeKey,
 	type Store,
 	type StoreConfig,
 	toIso,
@@ -153,7 +153,7 @@ function completeLines(text: string): string {
  * @invariants An inputs update applies to the next pass. The rate window, the running pass, and the
  *  retry wait keep their state.
  * @invariants The dirty count stays cached until the store change epoch moves, so a read-only call
- *  loads no scope.
+ *  loads no scope. One scan counts each live scope, and a pass takes its pending scopes from it.
  */
 export class MemoryWorker {
 	private readonly rate: RateWindow;
@@ -289,25 +289,29 @@ export class MemoryWorker {
 	}
 	// #endregion METHOD_scheduleIdle
 
-	/** The store change epoch of the cached dirty count. Null means that no count is cached. */
+	/** The store change epoch of the cached dirty counts. Null means that no scan is cached. */
 	private dirtyRev: string | null = null;
 
-	/** The cached count of dirty ranges of the epoch in `dirtyRev`. */
-	private dirty = 0;
+	/** The cached count of dirty ranges of each live scope, in scope order. */
+	private dirty = new Map<ScopeKey, number>();
 
 	/**
 	 * Count the dirty ranges over each live scope, cached by the store change epoch. A read-only
-	 * call costs one epoch read. A store change refreshes the cache once.
+	 * call costs one epoch read. A store change scans the store once, and the pass takes its
+	 * pending scopes from the same scan.
 	 */
-	private dirtyCount(): number {
+	private dirtyScopes(): Map<ScopeKey, number> {
 		const rev = this.store.rev();
 		if (rev === this.dirtyRev) return this.dirty;
-		let count = 0;
-		for (const scope of liveCounts(this.store).keys()) {
-			count += candidates(this.store, scope).length;
-		}
 		this.dirtyRev = rev;
-		this.dirty = count;
+		this.dirty = candidateCounts(this.store);
+		return this.dirty;
+	}
+
+	/** Count the dirty ranges of the store, cached by the store change epoch. */
+	private dirtyCount(): number {
+		let count = 0;
+		for (const dirty of this.dirtyScopes().values()) count += dirty;
 		return count;
 	}
 
@@ -327,11 +331,7 @@ export class MemoryWorker {
 		try {
 			if (!hasRoute(inputs.compaction)) throw new Error(MISSING_ROUTE);
 			const batch = inputs.compaction.batch;
-			const pending = [...liveCounts(this.store)]
-				.map(
-					([scope]) => [scope, candidates(this.store, scope).length] as const,
-				)
-				.filter(([, dirty]) => dirty > 0);
+			const pending = [...this.dirtyScopes()].filter(([, dirty]) => dirty > 0);
 			this.record(
 				"pass",
 				`pass ${this.attempts} started: batch ${batch}, dirty ${pending.reduce((sum, [, dirty]) => sum + dirty, 0)}`,

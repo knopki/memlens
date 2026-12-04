@@ -2,7 +2,8 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Build summary cache rows from consistent child snapshots.
- * @scope Candidate ranges, build reads, child rows, build inputs, joins, and conditional publication.
+ * @scope Candidate ranges, their counts in each live scope, build reads, child rows, build inputs,
+ *   joins, and conditional publication.
  * @invariants A model call runs outside the store transaction.
  * #endregion moduleContract
  */
@@ -13,6 +14,7 @@ import { earliestTime, latestTime } from "../domain/date-span.js";
 import { due } from "../domain/tree.js";
 import type { ScopeKey } from "../types/primitives.js";
 import type { BuildChild, BuildInput, Range } from "../types/tree.js";
+import { liveCounts } from "./reads.js";
 import type { Store } from "./store.js";
 import type { NoteState } from "./types.js";
 import {
@@ -340,10 +342,15 @@ export interface RoundEntry {
 }
 
 // #region FUNC_captureRound
-/** @purpose Capture each ready range of one view, in candidate order, with the input of each read. */
-export function captureRound(view: View): RoundEntry[] {
+/**
+ * @purpose Capture the ready ranges of one view, in candidate order, with the input of each read.
+ * @invariants A limit captures no more than that count of ready ranges, so a pass reads the ranges
+ *   of its batch only.
+ */
+export function captureRound(view: View, limit = Infinity): RoundEntry[] {
 	const entries: RoundEntry[] = [];
 	for (const range of sortedCandidates(view)) {
+		if (entries.length >= limit) break;
 		const read = snapshot(view, range.level, range.start);
 		if (!read) continue;
 		entries.push({ range, read, input: inputOf(read, range) });
@@ -354,14 +361,32 @@ export function captureRound(view: View): RoundEntry[] {
 // #endregion FUNC_captureRound
 
 // #region FUNC_readRound
-/** @purpose Capture each ready range of one scope from one view, with no write. */
+/** @purpose Capture the ready ranges of one scope from one view, with no write. */
 export function readRound(
 	store: Store,
 	scope: ScopeKey,
+	limit = Infinity,
 ): readonly RoundEntry[] {
-	return store.read((db) => captureRound(loadView(db, scope)));
+	return store.read((db) => captureRound(loadView(db, scope), limit));
 }
 // #endregion FUNC_readRound
+
+// #region FUNC_candidateCounts
+/**
+ * @purpose Count the covered ranges without a valid node in each live scope from one read, so a
+ *   background host asks the store once.
+ * @invariants Each scope loads one view. A scope with no live note gives no entry.
+ */
+export function candidateCounts(store: Store): Map<ScopeKey, number> {
+	return store.read((db) => {
+		const counts = new Map<ScopeKey, number>();
+		for (const scope of liveCounts(store).keys())
+			counts.set(scope, sortedCandidates(loadView(db, scope)).length);
+		debug("Candidate counts", { scopes: counts.size });
+		return counts;
+	});
+}
+// #endregion FUNC_candidateCounts
 
 // #region FUNC_buildInput
 /**
