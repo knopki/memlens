@@ -294,7 +294,6 @@ function rebuildIndex(db: DatabaseSync, language: string): void {
 	const stored = indexTokenizer(db);
 	db.exec("DROP TABLE IF EXISTS fts");
 	db.exec(FTS_SQL.replace("{tokenizer}", tokenizer));
-	db.exec("INSERT INTO fts(fts) VALUES ('delete-all')");
 	db.exec(
 		"INSERT INTO fts(rowid, body, longform) SELECT n, body, longform FROM notes WHERE state = 'live' AND cleared = 0",
 	);
