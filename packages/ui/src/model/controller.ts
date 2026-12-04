@@ -522,6 +522,8 @@ export function createConsoleController(
 	 * @purpose Apply one user action once and refresh its visible result.
 	 * @invariants A second action waits until the first one finishes.
 	 * @invariants A save closes the dialog, clears the selection, and reloads the view.
+	 * @invariants A save of an older generation writes no state and reloads no view, so a place
+	 *   that the user reaches during the write stays.
 	 */
 	async function runAction(
 		name: string,
@@ -530,6 +532,7 @@ export function createConsoleController(
 		if (get().busy) throw new Error(t("busyAction"));
 		set({ busy: true });
 		message(t("saving"));
+		const isCurrent = guarded();
 		try {
 			console.debug("Console action", {
 				event: "action",
@@ -542,6 +545,14 @@ export function createConsoleController(
 				scope: get().scope,
 				...extra,
 			});
+			if (!isCurrent()) {
+				console.debug("Console action crossed a place", {
+					event: "action-stale",
+					action: name,
+				});
+				message(t("saved"));
+				return result;
+			}
 			set({ dialog: null, selection: undefined });
 			await loadView();
 			message(t("saved"));
