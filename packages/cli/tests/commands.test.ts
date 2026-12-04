@@ -1300,6 +1300,47 @@ describe("@memlens/cli commands", () => {
 		expect(done.err).toContain("is larger than");
 	});
 
+	it("refuses one longform file larger than the byte limit on note", async () => {
+		const test = makeEnv();
+		const longform = join(test.home, "big.md");
+		// One sparse file: its size crosses the limit, and it holds no data on the disk.
+		writeFileSync(longform, "");
+		truncateSync(longform, 256 * 1024 * 1024 + 1);
+		const saved = await run(
+			test,
+			"note",
+			"A fact",
+			"--scope",
+			"project:acme/x",
+			"--longform",
+			longform,
+		);
+		expect(saved.code).toBe(1);
+		expect(saved.err).toContain("is larger than");
+		const listed = await run(test, "find", "A fact");
+		expect(listed.out).not.toContain("project:acme/x#0");
+	});
+
+	it("refuses one longform file larger than the byte limit on amend", async () => {
+		const test = makeEnv();
+		await run(test, "note", "Seed note", "--scope", "project:acme/x");
+		const longform = join(test.home, "big.md");
+		// One sparse file: its size crosses the limit, and it holds no data on the disk.
+		writeFileSync(longform, "");
+		truncateSync(longform, 256 * 1024 * 1024 + 1);
+		const done = await run(
+			test,
+			"amend",
+			"project:acme/x#0",
+			"--longform",
+			longform,
+		);
+		expect(done.code).toBe(1);
+		expect(done.err).toContain("is larger than");
+		const opened = await run(test, "open", "project:acme/x#0");
+		expect(opened.out).not.toContain("longform");
+	});
+
 	it("shows the resolved configuration", async () => {
 		const test = makeEnv();
 		const shown = await run(test, "config", "show");

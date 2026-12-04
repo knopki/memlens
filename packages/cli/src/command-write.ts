@@ -16,7 +16,6 @@
  * #endregion moduleContract
  */
 
-import { readFileSync } from "node:fs";
 import { debuglog } from "node:util";
 import type { DueRecord, Note, NoteKind, ScopeKey } from "@memlens/core";
 import {
@@ -52,6 +51,7 @@ import {
 	print,
 	REASON,
 	type Run,
+	readInputText,
 	reply,
 	SCOPE,
 	SCOPES,
@@ -188,7 +188,7 @@ export async function noteCommand(
 			(address) => resolveRowTarget(runtime, address, scope).record.id,
 		);
 		const longform =
-			input.longform === undefined ? null : readBodyFile(input.longform);
+			input.longform === undefined ? null : readInputText(input.longform);
 		const kind = input.kind ?? "note";
 		const reviewAt = nextReview(input.review, runtime.config.review[kind]);
 		if (!profileLists(runtime, scope))
@@ -424,7 +424,7 @@ export async function amendCommand(
 				...(input.body === undefined ? {} : { body: input.body }),
 				...(input.longform === undefined
 					? {}
-					: { longform: readBodyFile(input.longform) }),
+					: { longform: readInputText(input.longform) }),
 				...(input.kind === undefined ? {} : { kind: input.kind }),
 			},
 			supersedes,
@@ -492,11 +492,3 @@ function nextReview(
 		: addDaysAtTime(Date.now(), Number(period.slice(0, -1)));
 }
 // #endregion FUNC_nextReview
-
-function readBodyFile(path: string): string {
-	try {
-		return readFileSync(path, "utf8");
-	} catch {
-		throw new MemlensError("Data", `The file ${path} does not read.`);
-	}
-}
