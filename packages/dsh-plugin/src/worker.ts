@@ -222,17 +222,22 @@ export class MemoryWorker {
 	 * @purpose Give the local compaction state to the console, so the tab states what the worker
 	 *   does now.
 	 * @invariants The read writes no store row and starts no pass.
+	 * @invariants A store read that fails gives the last cached dirty count, and the answer states
+	 *   the error text. The screen that explains a broken store still loads.
 	 */
 	status(): WorkerStatus {
 		const backoff =
 			this.retryAt === 0
 				? 0
 				: Math.max(0, Math.ceil((this.retryAt - Date.now()) / 1000));
-		let dirty = 0;
+		let readError: string | null = null;
+		let dirty: number;
 		try {
 			dirty = this.dirtyCount();
-		} catch {
-			// The store cannot be read now. The last error and the journal state why.
+		} catch (error) {
+			readError = error instanceof Error ? error.message : String(error);
+			dirty = this.cachedDirty();
+			debug("Status read failed", { event: "status", error: readError });
 		}
 		return {
 			attempts: this.attempts,
@@ -245,7 +250,7 @@ export class MemoryWorker {
 			lastRunAt: this.lastRunAt === 0 ? null : toIso(this.lastRunAt),
 			nextRunAt:
 				this.running || this.timerAt === 0 ? null : toIso(this.timerAt),
-			lastError: this.lastError,
+			lastError: readError ?? this.lastError,
 			events: [...this.journal],
 		};
 	}
@@ -312,13 +317,23 @@ export class MemoryWorker {
 	 * Count the dirty ranges over each live scope, cached by the store change epoch. A read-only
 	 * call costs one epoch read. A store change scans the store once, and the pass takes its
 	 * pending scopes from the same scan.
+	 * @invariants A scan that fails keeps the cached count and the cached epoch, so the next call
+	 *   scans again instead of trusting a partial result.
 	 */
 	private dirtyScopes(): Map<ScopeKey, number> {
 		const rev = this.store.rev();
 		if (rev === this.dirtyRev) return this.dirty;
+		const counts = candidateCounts(this.store);
+		this.dirty = counts;
 		this.dirtyRev = rev;
-		this.dirty = candidateCounts(this.store);
 		return this.dirty;
+	}
+
+	/** Count the ranges of the last cached scan. */
+	private cachedDirty(): number {
+		let count = 0;
+		for (const dirty of this.dirty.values()) count += dirty;
+		return count;
 	}
 
 	/** Count the dirty ranges of the store, cached by the store change epoch. */

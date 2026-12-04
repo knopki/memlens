@@ -275,6 +275,26 @@ describe("MemoryWorker", () => {
 		expect(worker.status().lastError).not.toBeNull();
 	});
 
+	it("answers a store read error and keeps the last cached count", () => {
+		const store = dirtyStore();
+		stores.push(store);
+		const root = new Context();
+		roots.push(root);
+		const worker = new MemoryWorker(
+			root,
+			store,
+			inputs({ provider: "", model: "m", batch: 3 }),
+			new StubLlm(),
+		);
+		const cached = worker.status().dirty;
+		expect(cached).toBeGreaterThan(0);
+		store.close();
+		const status = worker.status();
+		expect(status.dirty).toBe(cached);
+		expect(status.lastError).toBe("The store is closed.");
+		expect(status.events).toHaveLength(1);
+	});
+
 	it("starts a pass at the idle limit through fake time", async () => {
 		vi.useFakeTimers();
 		const store = new Store(mkdtempSync(join(tmpdir(), "memlens-worker-")));
