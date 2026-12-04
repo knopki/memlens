@@ -320,6 +320,7 @@ export function Panel({
 /**
  * @purpose Give one block of key and value rows.
  * @invariants Each value is a text node.
+ * @invariants A row key holds the row position, because two rows can carry one label.
  */
 export interface KeyValueProps {
 	readonly rows: readonly (readonly [string, string])[];
@@ -328,8 +329,9 @@ export interface KeyValueProps {
 export function KeyValue({ rows }: KeyValueProps): JSX.Element {
 	return (
 		<div className="kv">
-			{rows.map(([key, value]) => (
-				<Fragment key={key}>
+			{rows.map(([key, value], index) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: a row key is its position, since two rows hold one label
+				<Fragment key={index}>
 					<b>{key}</b>
 					<span>{value}</span>
 				</Fragment>
