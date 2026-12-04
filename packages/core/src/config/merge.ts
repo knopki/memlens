@@ -5,7 +5,6 @@
  *   repeats the merge orders.
  * @scope The merge of the base, the patch, and the preset over typed values. NOT: reading a layer.
  * @invariants A later layer wins over an earlier layer: the base, then the patch, then the preset.
- * @keywords config, merge, resolve, layer, profile, budget
  * #endregion moduleContract
  */
 

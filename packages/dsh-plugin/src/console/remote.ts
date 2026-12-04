@@ -16,7 +16,6 @@
  * @invariants A Memlens error keeps its message and becomes one Remote error of the request.
  * @invariants The status answer states the store, so a surface that cannot read the store reports
  *   the cause and no build of a store that is not open.
- * @keywords console, remote, typert, service, descriptor, session, action, result
  * #endregion moduleContract
  */
 

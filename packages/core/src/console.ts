@@ -4,7 +4,6 @@
  * @scope Visible scopes, context, flat frontier lines, catalog, review, and maintenance counts.
  * @invariants The due list and the candidate list keep at most CONSOLE_LIST_LIMIT rows. A total
  * counts every row before its cap.
- * @keywords console, screen, frontier, catalog, review, selective
  * #endregion moduleContract
  */
 

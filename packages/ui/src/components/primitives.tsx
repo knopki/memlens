@@ -10,7 +10,6 @@
  * stylesheet.
  * @invariants A primitive emits the same element and the same classes as the DOM helper that it
  * replaces.
- * @keywords component, primitive, button, panel, table, dialog, status
  * #endregion moduleContract
  */
 

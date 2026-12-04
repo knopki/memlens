@@ -6,7 +6,6 @@
  * @invariants The filter drafts start from the search filters of the API state, so a restored
  * address shows its own values.
  * @invariants A hit body goes into text nodes. The words of the query mark the matches.
- * @keywords search, find, hit, filter, kind, due, highlight, scope, react
  * #endregion moduleContract
  */
 

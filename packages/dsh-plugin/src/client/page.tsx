@@ -9,7 +9,6 @@
  *   on the default profile.
  * @invariants The body shows the screen only when the model is the payload of that screen, so a load
  *   shows no stale screen data.
- * @keywords client, page, panel, memory, profile, screen, scope, dialog, status
  * #endregion moduleContract
  */
 

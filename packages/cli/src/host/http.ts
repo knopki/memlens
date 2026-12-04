@@ -8,7 +8,6 @@
  *    error answer, and the backend context of one runtime.
  *  - NOT: routing, scope rules, and action semantics.
  * @invariants A request from a foreign host or origin gives NotAllowed.
- * @keywords ui, http, body, header, answer, trust, json, host
  * #endregion moduleContract
  */
 

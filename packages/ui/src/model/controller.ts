@@ -17,7 +17,6 @@
  * writes no busy flag and no status text, so it does not block or clear an action.
  * @invariants One running watch holds one timer. A stop clears the timer and drops each later
  * answer of the stopped watch.
- * @keywords controller, action, busy, generation, status, dialog, reset
  * #endregion moduleContract
  */
 
@@ -82,7 +81,6 @@ export function themeOf(code: string): Choice {
  * @invariants The shell supplies the port, the storage, the store, the text, and the address pair.
  * @invariants The address pair reads the current route and writes the next route. The shell decides
  * whether that is the page address or an in-memory value.
- * @keywords controller, options, port, storage, route
  */
 export interface ControllerOptions {
 	readonly port: StorePort;

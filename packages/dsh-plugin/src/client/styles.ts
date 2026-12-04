@@ -20,7 +20,6 @@
  *   field.
  * @invariants The sheet is a text constant. Each surface renders it in a `style` element, so the
  *   CSS leaves the page with its surface.
- * @keywords client, style, css, token, alias, tab
  * #endregion moduleContract
  */
 

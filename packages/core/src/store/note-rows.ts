@@ -7,7 +7,6 @@
  *  reason, and the body.
  *  NOT: the operations, the transactions, the journal, and the nodes.
  * @invariants The slot of a note is the count of the rows of its scope with a smaller id.
- * @keywords note, row, slot, fts, index, refs, duplicate, body
  * #endregion moduleContract
  */
 

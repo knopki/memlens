@@ -6,7 +6,6 @@
  * @scope
  *  - The commands export and import.
  *  - NOT: the Markdown format and the store rules.
- * @keywords export, import, markdown, jsonl, transfer, cli
  * #endregion moduleContract
  */
 

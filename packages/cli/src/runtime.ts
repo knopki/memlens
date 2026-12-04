@@ -15,7 +15,6 @@
  *    the directory name, and the fallback key of `scope_default.default`.
  *  - The rules read the canonical remote, and the automatic list reads the Git form.
  *  - The Git remote is origin when it exists, and the first remote otherwise.
- * @keywords runtime, config, store, open, profiles, visible, cli
  * #endregion moduleContract
  */
 

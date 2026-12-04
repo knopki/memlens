@@ -6,7 +6,6 @@
  * @invariants A counter counts from the session start, the last nudge, or the last note write.
  * @invariants The line holds `{n}`, and the count of that counter takes its place.
  * @invariants The line goes through injected context only. The memory snapshot holds none of it.
- * @keywords nudge, counter, tool_calls, turns, inject, memlens-nudge
  * #endregion moduleContract
  */
 

@@ -4,7 +4,6 @@
  * @purpose Join one incoming note with the local row through the five merge channels, so no update is lost.
  * @scope The lifecycle, content, review, and supersede channels; the version clock text.
  *  NOT: the transfer text and the store write.
- * @keywords transfer, merge, channel, clock, version, content, review, tombstone
  * #endregion moduleContract
  */
 

@@ -5,7 +5,6 @@
  * @scope The open row, the accept rollback, the dismiss, and each repair action.
  * @scope NOT: the note write path or the node build.
  * @invariants Each transaction check proves both or neither of the two writes.
- * @keywords test, proposal, accept, dismiss, repair, node, fts, journal
  * #endregion moduleContract
  */
 

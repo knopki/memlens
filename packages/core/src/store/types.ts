@@ -5,7 +5,6 @@
  * @scope Notes, nodes, proposals, and their field groups. NOT: SQL, locks, and files.
  * @invariants A node covers the slot range `[start, start + 2^level)` of one scope.
  * @invariants The slot of a note is a computed value, and each read gives it.
- * @keywords note, node, proposal, scope, slot, state, version
  * #endregion moduleContract
  */
 

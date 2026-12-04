@@ -16,7 +16,6 @@
  *   so a screen answer carries no document of another screen.
  * @invariants The wire input of each method holds the surface identity, because the transport
  *   carries no query string.
- * @keywords remote, typert, descriptor, schema, strict, console, method, table
  * #endregion moduleContract
  */
 

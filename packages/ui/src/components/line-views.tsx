@@ -4,7 +4,6 @@
  * screens name a line kind in the same way.
  * @scope The kind labels, the legend, and the children panel. NOT: the line row and the open calls.
  * @invariants Each text comes from the message table of the api.
- * @keywords legend, children, line, kind, panel, react
  * #endregion moduleContract
  */
 

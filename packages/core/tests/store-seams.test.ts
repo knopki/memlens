@@ -4,7 +4,6 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Prove the id order of a scope, the rank of one row, and the three validity rules.
- * @keywords test, slot, rank, node, validity, id
  * #endregion moduleContract
  */
 

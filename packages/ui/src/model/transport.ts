@@ -7,7 +7,6 @@
  * @invariants A read sends no body. An action sends a JSON object.
  * @invariants A failed answer gives the message of its error field. An answer that is not JSON gives
  * a status message.
- * @keywords transport, http, port, fetch, json, error
  * #endregion moduleContract
  */
 

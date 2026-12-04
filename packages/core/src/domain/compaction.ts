@@ -11,7 +11,6 @@
  * unresolved range in a batch half the size, down to one range. A range that still fails stays dirty.
  * @invariants A job publishes each copy and each fitting join with no model call. The answer of a
  * job names one range of the job, and the store checks the input of that range under the write lock.
- * @keywords compaction, merge, batch, retry, rate, pass, node, job, answer
  * #endregion moduleContract
  */
 

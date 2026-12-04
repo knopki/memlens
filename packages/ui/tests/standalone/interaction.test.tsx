@@ -8,7 +8,6 @@
  * @invariants Each test mounts the real shell on a real controller with a fake port.
  * @invariants Each test sends DOM events as a browser sends them, and no state goes in by hand.
  * @dependencies USES: React, the shell, the controller harness of the model tests, and happy-dom.
- * @keywords test, interaction, click, select, keyboard, form, theme, happy-dom
  * #endregion moduleContract
  */
 

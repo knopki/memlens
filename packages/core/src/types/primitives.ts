@@ -3,7 +3,6 @@
  * @modulecontract
  * @purpose Define the shared primitive types of the store and the domain, so each module names one shape.
  * @scope The identifier, the time, the scope key, the note kind, and the console screen.
- * @keywords ulid, iso, scope, note kind, console screen
  * #endregion moduleContract
  */
 

@@ -5,7 +5,6 @@
  *   the same directories.
  * @scope The native directories, the home directory, and the tilde expansion. NOT: the layer load.
  * @invariants An absolute XDG root of the environment wins over the native root.
- * @keywords config, path, xdg, home, tilde, platform
  * #endregion moduleContract
  */
 

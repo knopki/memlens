@@ -7,7 +7,6 @@
  * @scope The help text, the short flags, and the exit code mapping. NOT: the command behavior.
  * @invariants An unknown command and no command give the exit code 2. The help and the version give
  *   the exit code 0. A short flag has one meaning in each command.
- * @keywords cli, test, usage, help, version, exit code
  * #endregion moduleContract
  */
 

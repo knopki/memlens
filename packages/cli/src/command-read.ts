@@ -8,7 +8,6 @@
  *  - NOT: the store rules, the argument parse, and the exit code mapping.
  *  - The reads gate no scope by the profile. The write commands refuse a scope that the profile
  *    does not list.
- * @keywords find, open, scopes, scope, slice, read, cli
  * #endregion moduleContract
  */
 

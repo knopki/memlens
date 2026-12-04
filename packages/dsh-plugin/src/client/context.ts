@@ -8,7 +8,6 @@
  * @invariants Each host import is a type-only import, so the client bundle carries no host code.
  * @invariants The dev packages pin the same harness version as the other dev packages, so an
  *   upgrade of the host shows each drift of the client at the type check.
- * @keywords client, context, slot, locale, service, remote, contract
  * #endregion moduleContract
  */
 

@@ -13,7 +13,6 @@
  *   did.
  * @invariants The tree screen and the search screen hold the inspector. The shell adds no second
  * inspector.
- * @keywords shell, standalone, chrome, rail, header, footer, shortcut, theme, status
  * #endregion moduleContract
  */
 

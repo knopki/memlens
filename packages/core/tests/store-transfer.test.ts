@@ -5,7 +5,6 @@
  *   convergence of two stores.
  * @scope Export and import into real SQLite stores and raw SQL fixtures.
  * @invariants Each test builds its own store directory and removes it at the end.
- * @keywords test, transfer, jsonl, merge, tombstone, convergence, order, clock
  * #endregion moduleContract
  */
 

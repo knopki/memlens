@@ -4,7 +4,6 @@
  * @scope The input and output types of the tools, the profile check, the target read,
  *  the review time, the line of a row, and the target echoes.
  *  NOT: the full tool schemas, the registration, and the parent report.
- * @keywords memlens, tool, type, scope, profile, target, review, address
  * #endregion moduleContract
  */
 

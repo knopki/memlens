@@ -5,7 +5,6 @@
  * @scope
  *  - The requested scope, the newest scope, and the active scope of the directory.
  *  - NOT: the HTTP transport, the action semantics, and the listed scope check.
- * @keywords ui, scope, resolve, active
  * #endregion moduleContract
  */
 

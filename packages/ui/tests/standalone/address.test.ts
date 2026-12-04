@@ -4,7 +4,6 @@
  * console place into the page address.
  * @scope The write to the browser history, and the step that writes nothing.
  * @invariants Each test gives one fixed route and one fixed address.
- * @keywords test, address, history, pushstate, replacestate
  * #endregion moduleContract
  */
 

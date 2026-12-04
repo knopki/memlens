@@ -5,7 +5,6 @@
  * @scope The canonical text of a version 7 UUID, and its minting time.
  *  NOT: the mint of an id, and the legacy id.
  * @invariants The canonical form is lowercase, so the text order of two ids equals their bit order.
- * @keywords uuid, id, version 7, form, time
  * #endregion moduleContract
  */
 

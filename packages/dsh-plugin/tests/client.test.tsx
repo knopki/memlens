@@ -9,7 +9,6 @@
  * NOT: the host service and the built artifact.
  * @invariants Each test renders from a fake namespace or a fake console API. No host call leaves the
  * test.
- * @keywords test, client, tab, session, locale, fallback, screen, style, remote
  * #endregion moduleContract
  */
 

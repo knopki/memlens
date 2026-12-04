@@ -9,7 +9,6 @@
  * @invariants Each request opens its selected profile and closes its store, including on failure.
  * @invariants At most four action requests run at the same time. The console must refuse the excess
  *   with status 429.
- * @keywords ui, console, loopback, http, route, asset, host
  * #endregion moduleContract
  */
 

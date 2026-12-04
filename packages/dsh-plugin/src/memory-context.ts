@@ -13,7 +13,6 @@
  *  - A store that is not open registers the context only when the history holds a saved section.
  *    The model learns the state from the tool errors, and the surface shows the state.
  *  - An `off` subagent gets no registration.
- * @keywords context, snapshot, runtime-context, restore, compaction, subagent
  * #endregion moduleContract
  */
 

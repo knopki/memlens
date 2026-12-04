@@ -6,7 +6,6 @@
  * NOT: the frontier lines, the children of a range, and the maintenance counts. A screen reads those
  * through store/view.ts.
  * @invariants The due list keeps at most CONSOLE_LIST_LIMIT rows. Its total counts every due row.
- * @keywords console, counts, review, due, scope
  * #endregion moduleContract
  */
 

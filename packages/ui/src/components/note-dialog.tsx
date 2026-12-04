@@ -8,7 +8,6 @@
  * from the API.
  * @invariants The body field shows a body of the declared size without a scroll, and it grows with
  * the text. The supersedes field starts with the links of the record. A save adds only new links.
- * @keywords dialog, note, create, amend, supersede, scope, kind, characters, react
  * #endregion moduleContract
  */
 

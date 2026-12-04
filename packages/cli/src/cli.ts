@@ -13,7 +13,6 @@
  *  - commander writes each error of the usage and the help text. The flags --help and --version
  *    give the exit code 0.
  *  - A command error writes its message to the error stream before the return.
- * @keywords cli, terminal, memlens, dispatch, usage, help, exit code
  * #endregion moduleContract
  */
 

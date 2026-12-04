@@ -7,7 +7,6 @@
  *  - NOT: the render of the slice, the snapshot publication, and the compaction rules.
  * @invariants The saved state comes from the derived history. The materialization time comes from
  *   the event time. The plugin sets, starts, or changes no timer.
- * @keywords console, status, snapshot, materialization, trigger, compaction, backoff
  * #endregion moduleContract
  */
 

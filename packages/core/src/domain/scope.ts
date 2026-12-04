@@ -15,7 +15,6 @@
  *    brackets. The case and the script stay as given.
  *  - Normalization composes NFC and lowercases the kind. Validation checks the supplied key
  *    without normalization.
- * @keywords scope, key, validate, normalize, sanitize, segment
  * #endregion moduleContract
  */
 

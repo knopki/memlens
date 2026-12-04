@@ -3,7 +3,6 @@
  * @modulecontract
  * @purpose Prove that each note write keeps the row, the index, the nodes, the journal, and the clock in step.
  * @scope The duplicate check, the slot order, the single and the bulk scope move, the index removal, the restore, the redaction, the review fields, and the scope action.
- * @keywords test, note, amend, move, hide, restore, redact, review, fts, slot
  * #endregion moduleContract
  */
 

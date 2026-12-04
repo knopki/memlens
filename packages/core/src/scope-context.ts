@@ -2,7 +2,6 @@
  * #region moduleContract
  * @purpose Give the CLI and the plugin one scope result from Git and the working context.
  * @scope Git inputs, scope rules, the automatic list, and the rule trace.
- * @keywords scope, context, git, remote, workspace, trace
  * #endregion moduleContract
  */
 

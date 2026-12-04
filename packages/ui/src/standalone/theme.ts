@@ -5,7 +5,6 @@
  * @scope The theme attribute of the document root and the system setting listener. NOT: the theme
  * choice rules, the storage, and the markup.
  * @invariants The attribute holds the resolved theme, light or dark.
- * @keywords theme, dark, light, system, matchmedia, attribute
  * #endregion moduleContract
  */
 

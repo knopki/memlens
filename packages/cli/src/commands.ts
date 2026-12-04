@@ -11,7 +11,6 @@
  *  - Each command body runs inside withRuntime, which closes the runtime, including on a failure.
  *  - A command rejects a positional value outside its signature.
  *  - A short flag has one meaning in each command.
- * @keywords command, io, flag, scope, runtime, answer, json, input file
  * #endregion moduleContract
  */
 

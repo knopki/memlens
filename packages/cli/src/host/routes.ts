@@ -6,7 +6,6 @@
  * @scope
  *  - The routes view, search, open, catalog, and action.
  *  - NOT: the read rules, the action rules, the transport, and the scope resolution.
- * @keywords ui, view, search, open, catalog, action, route
  * #endregion moduleContract
  */
 

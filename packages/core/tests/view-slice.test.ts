@@ -4,7 +4,6 @@
  * @purpose Check the row view of one scope: the load, the validity keys, the join, and the slice lines.
  * @scope A real store built by raw SQL rows, the frontier, and the top line of a scope.
  * @invariants Each fixture writes the rows that the test reads, so no projection is involved.
- * @keywords test, view, slice, node, validity, join, temporary, frontier
  * #endregion moduleContract
  */
 

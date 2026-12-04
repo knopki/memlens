@@ -5,7 +5,6 @@
  * @scope The snapshot, the patch, and the listener list. NOT: the behaviour, the DOM, the storage,
  * and the transport.
  * @invariants The snapshot keeps its reference until a change. A set gives a new state object.
- * @keywords store, state, snapshot, subscribe, patch
  * #endregion moduleContract
  */
 

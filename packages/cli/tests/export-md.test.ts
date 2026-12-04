@@ -5,7 +5,6 @@
  * @modulecontract
  * @purpose Check the scope filename encoding and its length limit, so the export writes one
  * readable and distinct file on each file system.
- * @keywords test, export, filename, encode, limit, hash
  * #endregion moduleContract
  */
 

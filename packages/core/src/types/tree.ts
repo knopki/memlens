@@ -4,7 +4,6 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Define the range, slice, and build types shared by the row-store view.
- * @keywords tree, node, pos, address, revision, slice, frontier
  * #endregion moduleContract
  */
 

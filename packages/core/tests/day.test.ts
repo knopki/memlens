@@ -4,7 +4,6 @@
  * @purpose Check the day of a stored UTC time in the zone of the process.
  * @invariants The file pins the zone to Europe/Moscow before the import, so each environment gives
  *   the same result.
- * @keywords test, day, zone
  * #endregion moduleContract
  */
 

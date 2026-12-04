@@ -5,7 +5,6 @@
  * @scope The public values and the public types of the library. NOT: the CLI, the plugin, the
  *   harness, and the user interface.
  * @invariants Each name of this file has an import from the CLI, the plugin, or the console.
- * @keywords memlens, library, name, types
  * #endregion moduleContract
  */
 

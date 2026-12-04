@@ -7,7 +7,6 @@
  * @invariants The payload text goes into a text node. The session column reads the session of the
  *   payload, and a payload without one shows the empty message.
  * @invariants A decision calls the API intent and holds no state of its own.
- * @keywords proposal, waiting, accept, dismiss, decision, react
  * #endregion moduleContract
  */
 

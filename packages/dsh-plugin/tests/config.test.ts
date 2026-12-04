@@ -9,7 +9,6 @@
  *  - An accepted layer equals the core layer of the same value.
  *  - An omitted field stays absent.
  *  - A rejected value gives the empty layer, so no row value blocks a session.
- * @keywords test, config, schema, patch, preset, tolerance
  * #endregion moduleContract
  */
 

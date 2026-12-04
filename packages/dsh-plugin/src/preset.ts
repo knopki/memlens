@@ -3,7 +3,6 @@
  * @purpose Let one DSH agent preset select its memory profile without replacing the shared host store.
  * @scope The preset entry, schema, dependency declaration, and scoped configuration registration.
  * @invariants The preset supplies no service instance.
- * @keywords preset, configuration, profile, memlens, registration
  * #endregion moduleContract
  */
 

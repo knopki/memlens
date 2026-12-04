@@ -7,7 +7,6 @@
  *  - NOT: the address grammar, the index storage, the locks, the tool schemas, and the find filters.
  * @invariants
  *  - A read uses the supplied rows with no log scan and no wait for a compaction.
- * @keywords open, longform, range, review, due, scopes, reads, store
  * #endregion moduleContract
  */
 

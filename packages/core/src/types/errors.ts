@@ -6,7 +6,6 @@
  * @purpose Define every named error of the library, so the CLI and the plugin map codes to exit codes.
  * @scope The error codes and the MemlensError class. NOT: error handling of the store backends, OS
  *   errors, and model errors.
- * @keywords errors, ErrorCode, NotAllowed, CrossScopeSupersede, Usage, Data
  * #endregion moduleContract
  */
 

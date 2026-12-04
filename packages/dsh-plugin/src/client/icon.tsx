@@ -4,7 +4,6 @@
  *   entry.
  * @scope The one glyph, its stroke, and its two presentation values. NOT: the sidebar row, its
  *   label, and the page.
- * @keywords client, icon, panel, sidebar, glyph, stroke
  * #endregion moduleContract
  */
 

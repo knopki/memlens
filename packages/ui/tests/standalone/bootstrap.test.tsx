@@ -6,7 +6,6 @@
  * @scope The mount node, the class of that node, and the render call of the entry.
  * @invariants The test imports the real entry. It stubs the root renderer and the HTTP port only.
  * @dependencies USES: React, the entry, and happy-dom.
- * @keywords test, bootstrap, entry, mount, root, class, standalone, happy-dom
  * #endregion moduleContract
  */
 

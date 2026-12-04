@@ -4,7 +4,6 @@
  *   that each note action applies its fields.
  * @scope The screen answers, the SQL of one read, and the note save and amendment.
  * @invariants Each test writes its rows by raw SQL, so the read meets the exact store states.
- * @keywords test, console, screen, overview, session, catalog, review, maintenance, sql, action
  * #endregion moduleContract
  */
 

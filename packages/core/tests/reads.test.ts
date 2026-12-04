@@ -4,7 +4,6 @@
  * @purpose Verify the read answers of open, review, and the scope list.
  * @scope The store reads over rows written by raw SQL.
  * @invariants The file pins the zone to Europe/Moscow before the import.
- * @keywords test, read, open, review, scope, store
  * #endregion moduleContract
  */
 

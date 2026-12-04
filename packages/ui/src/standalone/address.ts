@@ -5,7 +5,6 @@
  * @scope The write to the browser history and the popstate listener. NOT: the route format, the
  * read of the query text, the state rules, and the markup.
  * @invariants A write keeps the path of the page, so the host serves the same page for each place.
- * @keywords address, route, history, pushstate, replacestate, popstate
  * #endregion moduleContract
  */
 

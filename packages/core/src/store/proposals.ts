@@ -6,7 +6,6 @@
  *        NOT: the note write of an accepted payload, rendering, or transport.
  * @invariants One publish call writes each change. A closed row keeps no payload.
  * @invariants A closed or stale id changes no row.
- * @keywords proposal, propose, pending, accept, dismiss, scope
  * #endregion moduleContract
  */
 

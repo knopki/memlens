@@ -5,7 +5,6 @@
  *   on plain values and no caller sees a raw file value.
  * @scope The public load of the base TOML text, the harness patch row, and the agent preset row.
  *  NOT: the schemas, the merge, and the platform paths.
- * @keywords config, toml, layer, patch, preset, load
  * #endregion moduleContract
  */
 

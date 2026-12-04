@@ -9,7 +9,6 @@
  * NOT: the library logic, which the core tests cover.
  * @invariants Each test runs in its own temporary home. The tests inject the environment, the
  * working directory, and the confirmation answer, or replace the standard input.
- * @keywords cli, test, command, note, find, export, import, policy
  * #endregion moduleContract
  */
 

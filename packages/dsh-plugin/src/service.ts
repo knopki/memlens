@@ -15,7 +15,6 @@
  *   configuration error, so no layer fails unseen.
  * @invariants Each store read goes through one accessor. An unavailable store throws a Data error
  *   and never gives an empty store.
- * @keywords memlens, service, preset, configuration, agent, lifecycle
  * #endregion moduleContract
  */
 

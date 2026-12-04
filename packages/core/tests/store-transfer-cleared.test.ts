@@ -4,7 +4,6 @@
  * @purpose Prove that a cleared note leaves no proposal payload that targets it after an import.
  * @scope One import of a cleared note into a store with local proposals, through the public store API.
  * @invariants Each test builds its own store directories and removes them at the end.
- * @keywords test, transfer, cleared, proposal, redact, merge
  * #endregion moduleContract
  */
 

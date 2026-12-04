@@ -11,7 +11,6 @@
  *  - NOT: time zones, local time, or a clock display.
  * @invariants
  *  - The text of at sorts by time.
- * @keywords time, iso, utc, format, compare
  * #endregion moduleContract
  */
 

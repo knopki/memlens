@@ -4,7 +4,6 @@
  * @purpose Check the context template, the line forms, the ages, and the budgets.
  * @scope The store branch over row views, the directions order, and the projection branch.
  * @invariants The fixtures write rows by raw SQL. The directions follow the store order of the scopes.
- * @keywords test, context, here, directions, budget, template
  * #endregion moduleContract
  */
 

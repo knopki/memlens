@@ -10,7 +10,6 @@
  *    each key absent when the row gives none.
  *  - A key outside the layer type is an error. A count is a whole number above 0.
  *  - The {repo} placeholder stays inside a git_remote rule.
- * @keywords config, schema, zod, layer, base, patch, preset, validate
  * #endregion moduleContract
  */
 

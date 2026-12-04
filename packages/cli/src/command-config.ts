@@ -9,7 +9,6 @@
  * @invariants The command opens no store.
  * @invariants The answer holds every key of the resolved configuration, and a dotted path names no
  *   single key.
- * @keywords config, toml, show, resolved, cli
  * #endregion moduleContract
  */
 

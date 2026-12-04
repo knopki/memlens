@@ -5,7 +5,6 @@
  * @scope The two local storage calls and the fallback of a blocked storage. NOT: the choice rules
  * and the markup.
  * @invariants A blocked storage keeps the choice for this page only and throws no error.
- * @keywords storage, local storage, language, theme, fallback, browser
  * #endregion moduleContract
  */
 

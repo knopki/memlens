@@ -6,7 +6,6 @@
  * NOT: the markup and the host calls.
  * @invariants The view holds the console model of one screen only. A field of another screen is
  * absent, so a shell renders no empty value.
- * @keywords state, view, job, selection, theme, step, type
  * #endregion moduleContract
  */
 

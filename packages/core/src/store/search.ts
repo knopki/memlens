@@ -9,7 +9,6 @@
  *  - A hidden, deleted, or cleared row gives no hit.
  *  - Each filter cuts the rows before the limit.
  *  - No log holds the query text or a note text.
- * @keywords search, find, filter, fts5, match, prefix, exclusion, trigram, literal, scan, rank, hit
  * #endregion moduleContract
  */
 

@@ -13,8 +13,6 @@
  * @invariants The one-transaction proposal approval applies an ordinary operation and closes the
  *   proposal together.
  * @dependencies USES API: zod coerces and validates whole-number request fields.
- * @keywords console, backend, action, route, compact, note, proposal, amend, forget, delete, view,
- *   search, open
  * #endregion moduleContract
  */
 

@@ -11,7 +11,6 @@
  * @invariants A tombstone travels with no content. A cleared row holds no content after the merge,
  *  and no proposal payload targets it.
  * @invariants A new row is one plain insert. Each row stands by its `id`, and the import assigns no slot.
- * @keywords transfer, jsonl, export, import, merge, row, id, plan, index
  * #endregion moduleContract
  */
 

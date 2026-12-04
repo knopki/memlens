@@ -4,7 +4,6 @@
  * @scope The scope card, the counts, and the slice quote. NOT: the open calls, the address, and the
  *   lines of one scope.
  * @invariants Quote the whole slice as text. The slice holds no height limit and no inner scroll.
- * @keywords overview, scope, card, slice, budget, react
  * #endregion moduleContract
  */
 
