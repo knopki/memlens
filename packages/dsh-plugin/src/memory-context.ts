@@ -46,7 +46,7 @@ const CONTEXT_ORDER = 220;
 /**
  * @purpose Give one agent its memory slice as required runtime context, and refresh the text
  * at the accepted trigger.
- * @invariants A refresh with the same text keeps the old text.
+ * @invariants A refresh with the same text or an unavailable store keeps the old text.
  */
 export function registerMemoryContext(
 	agent: Agent,
@@ -72,6 +72,7 @@ export function registerMemoryContext(
 
 		/** @purpose Install a new text, or keep the old text when the render gives the same text. */
 		const refresh = (trigger: string): void => {
+			if (!memory.storeState.ready) return;
 			const next = renderSlice(memory);
 			const changed = next !== text;
 			if (changed) text = next;

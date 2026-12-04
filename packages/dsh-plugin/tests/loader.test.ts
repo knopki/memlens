@@ -30,6 +30,7 @@ let root: Context | undefined;
 afterEach(async () => {
 	await root?.fiber.dispose();
 	root = undefined;
+	vi.useRealTimers();
 	vi.unstubAllEnvs();
 });
 
@@ -382,6 +383,39 @@ it("keeps the host active when the store does not open, and gives the memory aft
 	).toMatchObject({ state: "live" });
 	const recovered = await sectionOf();
 	expect(recovered).toContain("<memory>");
+});
+
+it("retires the worker after store loss and starts a worker after recovery", async () => {
+	vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+	const directory = mkdtempSync(join(tmpdir(), "memlens-loader-store-loss-"));
+	const blocker = join(directory, "blocker");
+	writeFileSync(blocker, "not a directory");
+	vi.stubEnv("XDG_CONFIG_HOME", directory);
+	vi.stubEnv("XDG_DATA_HOME", directory);
+	vi.stubEnv("MEMLENS_STORE", join(directory, "store"));
+	root = new Context();
+	root.provide("llm", {} as Context["llm"]);
+	await root.plugin(Loader, {
+		baseUrl: new URL("../package.json", import.meta.url).href,
+	});
+	await root.loader.create({ name: "@memlens/dsh-plugin" });
+	await root.loader.await();
+	const old = root.memlens.store;
+	const oldRev = vi.spyOn(old, "rev");
+
+	vi.stubEnv("MEMLENS_STORE", join(blocker, "store"));
+	root.memlens.reloadBase();
+	expect(root.memlens.storeState().ready).toBe(false);
+	expect(() => vi.advanceTimersByTime(10_000)).not.toThrow();
+	expect(oldRev).not.toHaveBeenCalled();
+
+	vi.stubEnv("MEMLENS_STORE", join(directory, "recovered"));
+	root.memlens.reloadBase();
+	expect(root.memlens.storeState().ready).toBe(true);
+	const recoveredRev = vi.spyOn(root.memlens.store, "rev");
+	vi.advanceTimersByTime(10_000);
+	expect(recoveredRev).toHaveBeenCalled();
+	expect(oldRev).not.toHaveBeenCalled();
 });
 
 it("restores the surface when the first respawn attempt of a recovered store fails", async () => {

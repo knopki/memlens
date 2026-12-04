@@ -510,6 +510,36 @@ function blocker(): string {
 // #endregion FUNC_blocker
 
 describe("memory context of a store that does not open", () => {
+	it("keeps the snapshot at compaction after store loss and refreshes after recovery", async () => {
+		const harness = newHarness();
+		try {
+			const mounted = mount(harness, { name: "store-loss" });
+			write(harness.host.store, "project:alpha", "original fact");
+			register(harness, mounted);
+			const before = await sectionOf(harness, mounted.key);
+			process.env.MEMLENS_STORE = blocker();
+			harness.host.reloadBase();
+			expect(harness.host.storeState().ready).toBe(false);
+
+			expect(() =>
+				fire(harness, mounted.agent, "compaction/end", {
+					compactionId: "offline",
+				}),
+			).not.toThrow();
+			expect(await sectionOf(harness, mounted.key)).toBe(before);
+
+			delete process.env.MEMLENS_STORE;
+			harness.host.reloadBase();
+			write(harness.host.store, "project:alpha", "recovered fact");
+			fire(harness, mounted.agent, "compaction/end", {
+				compactionId: "online",
+			});
+			expect(await sectionOf(harness, mounted.key)).toContain("recovered fact");
+		} finally {
+			await harness.root.fiber.dispose();
+		}
+	});
+
 	it("gives no section, then gives the memory after the open", async () => {
 		const harness = newHarness(true, blocker());
 		expect(harness.host.storeState().ready).toBe(false);

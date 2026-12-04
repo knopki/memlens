@@ -97,6 +97,25 @@ describe("store that does not open", () => {
 });
 
 describe("retry of a store that does not open", () => {
+	it("notifies listeners when a moved store fails, then recovers", () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		const { host } = harness();
+		const old = host.store;
+		const states: boolean[] = [];
+		host.onStoreChange(() => states.push(host.storeState().ready));
+		vi.stubEnv("MEMLENS_STORE", join(host.path, "moved"));
+		boundary.fail = () => new Error("EACCES: permission denied");
+
+		host.reloadBase();
+
+		expect(() => old.rev()).toThrow();
+		expect(states).toEqual([false]);
+		boundary.fail = null;
+		host.retry();
+		expect(states).toEqual([false, true]);
+		expect(host.store).not.toBe(old);
+	});
+
 	it("doubles the wait of a failure that another attempt can change", () => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		boundary.fail = () => new Error("EACCES: permission denied");
