@@ -581,16 +581,10 @@ export class Memlens extends Service {
 	}
 	// #endregion METHOD_configFor
 
-	// #region METHOD_withStorePath
-	/**
-	 * @purpose State the store directory that the host opened, so each surface names the file it
-	 *   reads.
-	 * @invariants The path holds the environment override, the tilde expansion, and the absolute form.
-	 */
+	/** The store directory that the host opened, so each surface names the file it reads. */
 	private withStorePath(config: ResolvedConfig): ResolvedConfig {
 		return { ...config, store: { ...config.store, path: this.path } };
 	}
-	// #endregion METHOD_withStorePath
 
 	// #region METHOD_profiles
 	/**
