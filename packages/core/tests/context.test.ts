@@ -46,8 +46,8 @@ interface Row {
 }
 
 const INSERT_NOTE = `INSERT INTO notes
-	(id, scope, pos, state, kind, body, longform, refs, ts, created_at, modified_at, review_at, v, v_content)
-	VALUES (?, ?, ?, ?, 'note', ?, NULL, '[]', ?, ?, ?, NULL, ?, ?)`;
+	(id, scope, state, kind, body, longform, refs, ts, created_at, modified_at, review_at, v, v_content)
+	VALUES (?, ?, ?, 'note', ?, NULL, '[]', ?, ?, ?, NULL, ?, ?)`;
 
 function addNote(store: Store, row: Row): void {
 	const scope = row.scope ?? "project:a";
@@ -57,9 +57,8 @@ function addNote(store: Store, row: Row): void {
 		.handle()
 		.prepare(INSERT_NOTE)
 		.run(
-			`id-${scope}-${row.pos}`,
+			`id-${scope}-${String(row.pos).padStart(4, "0")}`,
 			scope,
-			row.pos,
 			row.state ?? "live",
 			row.body,
 			ts,
@@ -195,8 +194,8 @@ describe("hereLines", () => {
 		});
 		store
 			.handle()
-			.prepare("UPDATE notes SET state = 'hidden' WHERE pos = 0")
-			.run();
+			.prepare("UPDATE notes SET state = 'hidden' WHERE id = ?")
+			.run(`id-project:a-0000`);
 		expect(hereLines(viewOf(store), 2)).toBe(
 			"#1 2026-11-02 body 1\n#2 2026-11-03 body 2",
 		);

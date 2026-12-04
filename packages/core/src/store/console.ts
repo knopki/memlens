@@ -70,9 +70,14 @@ export function reviewRows(
 		const rows = store
 			.handle()
 			.prepare(
-				`SELECT scope, pos, ts, kind, body, review_at, COUNT(*) OVER () AS total
-				FROM notes WHERE ${reviewClause(operator)}${kind === null ? "" : " AND kind = ?"}${scopeNarrow([scope])}
-				ORDER BY review_at, pos LIMIT ?`,
+				`WITH ranked AS (
+					SELECT id, scope, state, ts, kind, body, review_at,
+						ROW_NUMBER() OVER (PARTITION BY scope ORDER BY id) - 1 AS pos
+					FROM notes
+				)
+				SELECT scope, pos, ts, kind, body, review_at, COUNT(*) OVER () AS total
+				FROM ranked WHERE ${reviewClause(operator)}${kind === null ? "" : " AND kind = ?"}${scopeNarrow([scope])}
+				ORDER BY review_at, id LIMIT ?`,
 			)
 			.all(...args, limit) as unknown as (ReviewRow & { total: number })[];
 		return {

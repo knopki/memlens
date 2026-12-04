@@ -39,16 +39,10 @@ function open(): Store {
 
 function addNote(store: Store, id: string, body: string, state = "live"): void {
 	const db = store.handle();
-	const next = db
-		.prepare(
-			"SELECT COALESCE(MAX(pos) + 1, 0) AS next FROM notes WHERE scope = 'p:x'",
-		)
-		.get();
-	const pos = Number(next?.next ?? 0);
 	const at = "2026-01-01T00:00:00.000Z";
 	db.prepare(
-		"INSERT INTO notes (id, scope, pos, state, kind, body, ts, created_at, modified_at, v, v_content) VALUES (?, 'p:x', ?, ?, 'note', ?, ?, ?, ?, 'v1', 'v1')",
-	).run(id, pos, state, body, at, at, at);
+		"INSERT INTO notes (id, scope, state, kind, body, ts, created_at, modified_at, v, v_content) VALUES (?, 'p:x', ?, 'note', ?, ?, ?, ?, 'v1', 'v1')",
+	).run(id, state, body, at, at, at);
 	const row = db.prepare("SELECT n FROM notes WHERE id = ?").get(id);
 	if (state === "live")
 		db.prepare(
@@ -176,7 +170,7 @@ describe("proposals", () => {
 						const body = (payload as { body: string }).body;
 						tx.db
 							.prepare(
-								"INSERT INTO notes (id, scope, pos, state, kind, body, ts, created_at, modified_at, v, v_content) VALUES ('01ROLLEDNOTE', 'p:x', 0, 'live', 'note', ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'v1', 'v1')",
+								"INSERT INTO notes (id, scope, state, kind, body, ts, created_at, modified_at, v, v_content) VALUES ('01ROLLEDNOTE', 'p:x', 'live', 'note', ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'v1', 'v1')",
 							)
 							.run(body);
 						throw new Error("apply failed");

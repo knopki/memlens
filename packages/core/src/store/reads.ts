@@ -3,20 +3,31 @@
  * @modulecontract
  * @purpose Answer each memory read from the rows of one store, so no read scans the log.
  * @scope Note targets and supersede links, due reviews and their count, live counts and live marks,
- *   scope notes, the last slot of a scope, the directions data, and the journal rows.
+ *   scope notes, the directions data, and the journal rows.
  * @invariants The note reads give a row in any state. A hidden row is evidence, not content loss.
  * @invariants Each read uses one statement on the store handle. No read opens a long transaction.
- * @keywords read, note, due, review, count, scope, directions, journal, last, rest
+ * @invariants The notes table holds no slot column, so a read computes the slot: a bulk read uses one
+ *   window over the scope, and a point read counts the earlier ids of the scope.
+ * @keywords read, note, due, review, count, scope, directions, journal, slot, rank
  * #endregion moduleContract
  */
 
 import { debuglog } from "node:util";
+import { ulidTime } from "../domain/ulid.js";
 import type { IsoTime, NoteKind, ScopeKey, Ulid } from "../types/primitives.js";
-import { NOTE_COLUMNS, noteFromRow } from "./rows.js";
+import {
+	NOTE_COLUMNS,
+	noteFromRow,
+	RANKED_NOTE_COLUMNS,
+	slotOf,
+} from "./rows.js";
 import type { Store } from "./store.js";
 import type { Note } from "./types.js";
 
 const debug = debuglog("memlens:reads");
+
+/** The note columns of one point read, with the slot of the row. */
+const NOTE_ROW_COLUMNS = `${NOTE_COLUMNS}, ${slotOf("notes")} AS pos`;
 
 // #region INTERFACE_DirectionLine
 /** @purpose Give the caller one scope line of the directions block. */
@@ -24,7 +35,10 @@ export interface DirectionLine {
 	/** The scope of the line. */
 	readonly scope: ScopeKey;
 
-	/** The `ts` of the newest live note of the scope. */
+	/**
+	 * The time that gives the age of the scope: the minting time of the id of the newest live note,
+	 * or the `created_at` of that row when the id is not a ULID.
+	 */
 	readonly newestTs: IsoTime;
 
 	/** The top node line. The caller joins it after this read. */
@@ -46,33 +60,28 @@ export interface DirectionsData {
 // #region FUNC_byAddress
 /**
  * @purpose Read one note by its slot, so a numeric address maps to one row.
- * @invariants A null scope takes the first scope in key order.
+ * @invariants The slot names the note of that rank in the id order of the scope.
+ * @invariants A slot that is no non-negative whole number gives no note.
  */
 export function byAddress(
 	store: Store,
-	scope: ScopeKey | null,
+	scope: ScopeKey,
 	pos: number,
 ): Note | null {
+	if (!Number.isSafeInteger(pos) || pos < 0) return null;
 	const db = store.handle();
-	const row =
-		scope === null
-			? db
-					.prepare(
-						`SELECT ${NOTE_COLUMNS} FROM notes WHERE pos = ? ORDER BY scope LIMIT 1`,
-					)
-					.get(pos)
-			: db
-					.prepare(
-						`SELECT ${NOTE_COLUMNS} FROM notes WHERE scope = ? AND pos = ? LIMIT 1`,
-					)
-					.get(scope, pos);
+	const row = db
+		.prepare(
+			`SELECT ${NOTE_ROW_COLUMNS} FROM notes WHERE id = (SELECT id FROM notes WHERE scope = ? ORDER BY id LIMIT 1 OFFSET ?)`,
+		)
+		.get(scope, pos);
 	debug("Note by address", {
 		event: "by_address",
 		scope,
 		pos,
 		found: row !== undefined,
 	});
-	return row === undefined ? null : noteFromRow(row);
+	return row === undefined ? null : noteFromRow(row, Number(row.pos));
 }
 // #endregion FUNC_byAddress
 
@@ -83,10 +92,10 @@ export function byAddress(
 export function byId(store: Store, id: Ulid): Note | null {
 	const row = store
 		.handle()
-		.prepare(`SELECT ${NOTE_COLUMNS} FROM notes WHERE id = ? LIMIT 1`)
+		.prepare(`SELECT ${NOTE_ROW_COLUMNS} FROM notes WHERE id = ? LIMIT 1`)
 		.get(id);
 	debug("Note by id", { event: "by_id", found: row !== undefined });
-	return row === undefined ? null : noteFromRow(row);
+	return row === undefined ? null : noteFromRow(row, Number(row.pos));
 }
 // #endregion FUNC_byId
 
@@ -130,7 +139,7 @@ export function scopeNarrow(scopes: readonly ScopeKey[] | null): string {
  * @purpose List the live notes whose review time has come, so a review needs no scan.
  * @invariants A note with no review time or an empty one is never due. A review time equal to the given time is due.
  * A null scope list takes each scope of the store. An empty list gives no note.
- * A null kind keeps each kind. The order is the review time, then scope, then slot.
+ * A null kind keeps each kind. The order is the review time, then scope, then id.
  * A negative limit gives each due note.
  */
 export function dueReviews(
@@ -144,9 +153,10 @@ export function dueReviews(
 	const rows = store
 		.handle()
 		.prepare(
-			`SELECT ${NOTE_COLUMNS} FROM notes
+			`WITH ranked AS (SELECT ${RANKED_NOTE_COLUMNS} FROM notes)
+			SELECT ${NOTE_COLUMNS}, pos FROM ranked
 			WHERE ${DUE_WHERE}${kind === null ? "" : " AND kind = ?"}${scopeNarrow(scopes)}
-			ORDER BY review_at, scope, pos
+			ORDER BY review_at, scope, id
 			LIMIT ?`,
 		)
 		.all(
@@ -162,7 +172,7 @@ export function dueReviews(
 		count: rows.length,
 		limit,
 	});
-	return rows.map(noteFromRow);
+	return rows.map((row) => noteFromRow(row, Number(row.pos)));
 }
 // #endregion FUNC_dueReviews
 
@@ -252,39 +262,25 @@ export function liveMarks(store: Store): Map<ScopeKey, LiveMark> {
 export function scopeNotes(store: Store, scope: ScopeKey): readonly Note[] {
 	const rows = store
 		.handle()
-		.prepare(`SELECT ${NOTE_COLUMNS} FROM notes WHERE scope = ? ORDER BY pos`)
+		.prepare(
+			`SELECT ${RANKED_NOTE_COLUMNS} FROM notes WHERE scope = ? ORDER BY id`,
+		)
 		.all(scope);
 	debug("Scope notes", {
 		event: "scope_notes",
 		scope,
 		count: rows.length,
 	});
-	return rows.map(noteFromRow);
+	return rows.map((row) => noteFromRow(row, Number(row.pos)));
 }
 // #endregion FUNC_scopeNotes
-
-// #region FUNC_lastSlot
-/**
- * @purpose Give the greatest slot in use of a scope, so a caller sees when a write moved rows.
- * @invariants A scope with no row gives 0.
- */
-export function lastSlot(store: Store, scope: ScopeKey): number {
-	const row = store
-		.handle()
-		.prepare("SELECT COALESCE(MAX(pos), 0) AS last FROM notes WHERE scope = ?")
-		.get(scope);
-	const last = Number(row?.last ?? 0);
-	debug("Last slot", { event: "last_slot", scope, last });
-	return last;
-}
-// #endregion FUNC_lastSlot
 
 // #region FUNC_directionsData
 /**
  * @purpose Give the scope lines of the directions block and the older scopes outside its budget.
  * @invariants The read covers the live notes of the supplied scopes. A scope with no live note gives no entry.
  * @invariants The lines are the budget newest scopes, from the oldest to the newest. A scope ranks
- *   by the `ts` of its newest live note.
+ *   by the `id` of its newest live note.
  */
 export function directionsData(
 	store: Store,
@@ -312,11 +308,12 @@ export function directionsData(
 
 // #region FUNC_newestTimes
 /**
- * @purpose Give the `ts` of the newest live note of each scope, so a reader knows how fresh the
- *   records of a scope are.
- * @invariants A scope with no live note gives no entry. The newest time comes first, and an equal
+ * @purpose Give the age base of each scope, so a reader knows how fresh the records of a scope are.
+ * @invariants A scope with no live note gives no entry. The newest id comes first, and an equal
  *   time orders by the scope key.
  * @invariants Only the live notes set the rank, so a move or a review of a note moves no scope.
+ * @invariants The time is the minting time of the newest id, or the `created_at` of its row when the
+ *   id is not a ULID.
  */
 function newestTimes(
 	store: Store,
@@ -328,16 +325,26 @@ function newestTimes(
 	const rows = store
 		.handle()
 		.prepare(
-			`SELECT scope, MAX(ts) AS newest_ts FROM notes
-			WHERE state = 'live' AND scope IN (${marks})
-			GROUP BY scope
-			ORDER BY newest_ts DESC, scope ASC`,
+			`SELECT notes.scope AS scope, notes.id AS newest_id, notes.created_at AS created_at
+			FROM notes
+			JOIN (
+				SELECT scope AS scope, MAX(id) AS newest_id FROM notes
+				WHERE state = 'live' AND scope IN (${marks})
+				GROUP BY scope
+			) AS newest ON notes.id = newest.newest_id
+			ORDER BY newest_id DESC, scope ASC`,
 		)
 		.all(...scopes);
-	return rows.map((row) => ({
-		scope: String(row.scope) as ScopeKey,
-		newestTs: String(row.newest_ts),
-	}));
+	return rows.map((row) => {
+		const minted = ulidTime(String(row.newest_id));
+		return {
+			scope: String(row.scope) as ScopeKey,
+			newestTs:
+				minted === null
+					? String(row.created_at)
+					: new Date(minted).toISOString(),
+		};
+	});
 }
 // #endregion FUNC_newestTimes
 

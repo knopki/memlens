@@ -2,10 +2,11 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Build one row shape from one SQLite row, so each read of a note or a node agrees.
- * @scope The note row, the node row, the note columns, and the refs text.
+ * @scope The note row, the node row, the note columns, the slot expression, and the refs text.
  *  NOT: the queries, the validity keys, or the store.
  * @invariants A cleared value of 0 gives false. A missing column gives null. The refs field is JSON text.
- * @keywords row, note, node, map, refs, null
+ * @invariants The note table holds no slot column. Each read computes the slot, and the caller gives it.
+ * @keywords row, note, node, map, refs, null, slot
  * #endregion moduleContract
  */
 
@@ -15,11 +16,11 @@ import type { Node, Note, NoteState } from "./types.js";
 /**
  * The columns of one note row, in the order of the note shape.
  * Each list of note columns in the store SQL comes from this tuple.
+ * The slot is no column of the table, so the tuple excludes it.
  */
 export const NOTE_COLUMN_LIST = [
 	"id",
 	"scope",
-	"pos",
 	"state",
 	"cleared",
 	"kind",
@@ -49,15 +50,33 @@ export const NOTE_COLUMNS = NOTE_COLUMN_LIST.join(", ");
 /** The insert statement of one note row: one parameter per column of the list. */
 export const INSERT_NOTE = `INSERT INTO notes (${NOTE_COLUMN_LIST.join(", ")}) VALUES (${NOTE_COLUMN_LIST.map(() => "?").join(", ")})`;
 
-// #region FUNC_noteFromRow
+// #region FUNC_slotOf
 /**
- * @purpose Build one note in one place, so each read gives the same note shape.
+ * @purpose Give the SQL text of the slot of one note row.
+ * @invariants The slot is the count of the note rows of the scope that hold a smaller id.
+ * @invariants The caller gives the alias of the row, so a point read and a point read in a scan agree.
  */
-export function noteFromRow(row: Record<string, unknown>): Note {
+export function slotOf(alias: string): string {
+	return `(SELECT COUNT(*) FROM notes m WHERE m.scope = ${alias}.scope AND m.id < ${alias}.id)`;
+}
+// #endregion FUNC_slotOf
+
+/**
+ * The note columns of one bulk read of a scope, with the rank of each row in the scope order.
+ * A bulk read uses one window, so the read of a scope costs one scan.
+ */
+export const RANKED_NOTE_COLUMNS = `${NOTE_COLUMNS}, ROW_NUMBER() OVER (PARTITION BY scope ORDER BY id) - 1 AS pos`;
+
+// #region FUNC_noteFieldsFromRow
+/**
+ * @purpose Build the fields of one note in one place, so each read gives the same note shape.
+ */
+export function noteFieldsFromRow(
+	row: Record<string, unknown>,
+): Omit<Note, "pos"> {
 	return {
 		id: String(row.id) as Ulid,
 		scope: String(row.scope) as ScopeKey,
-		pos: Number(row.pos),
 		state: String(row.state) as NoteState,
 		cleared: Number(row.cleared) !== 0,
 		kind: String(row.kind) as NoteKind,
@@ -77,6 +96,15 @@ export function noteFromRow(row: Record<string, unknown>): Note {
 		v_content: String(row.v_content),
 		v_review: nullable(row.v_review),
 	};
+}
+// #endregion FUNC_noteFieldsFromRow
+
+// #region FUNC_noteFromRow
+/**
+ * @purpose Build one note with the slot that the caller computed.
+ */
+export function noteFromRow(row: Record<string, unknown>, pos: number): Note {
+	return { ...noteFieldsFromRow(row), pos };
 }
 // #endregion FUNC_noteFromRow
 

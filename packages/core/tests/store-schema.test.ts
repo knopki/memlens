@@ -56,8 +56,8 @@ function bodies(db: DatabaseSync): string[] {
 
 function addNote(db: DatabaseSync, pos: number, body: string): void {
 	db.prepare(
-		"INSERT INTO notes (id, scope, pos, state, kind, body, ts, created_at, modified_at, v, v_content) VALUES (?, 'p:x', ?, 'live', 'note', ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'a', 'a')",
-	).run(`note-${pos}`, pos, body);
+		"INSERT INTO notes (id, scope, state, kind, body, ts, created_at, modified_at, v, v_content) VALUES (?, 'p:x', 'live', 'note', ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'a', 'a')",
+	).run(`note-${String(pos).padStart(6, "0")}`, body);
 	const n = Number(db.prepare("SELECT last_insert_rowid() AS n").get()?.n ?? 0);
 	db.prepare("INSERT INTO fts (rowid, body, longform) VALUES (?, ?, NULL)").run(
 		n,
@@ -161,6 +161,108 @@ describe("schema", () => {
 		// A schema column that the list misses drops data on an import, so the test pins the two.
 		// A column move changes the physical order, so the test compares the sets.
 		assert.deepEqual([...columns].sort(), ["n", ...NOTE_COLUMN_LIST].sort());
+		// The slot is computed from the rows, so the table holds no slot column.
+		assert.equal(columns.includes("pos"), false);
+	});
+
+	it("indexes the note order and keeps the two partial indexes", () => {
+		const db = openDatabase(storePath(), "en");
+		const indexes = db
+			.prepare(
+				"SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'notes' AND sql IS NOT NULL ORDER BY name",
+			)
+			.all()
+			.map((row) => String(row.name));
+		db.close();
+		assert.deepEqual(indexes, ["notes_dedupe", "notes_due", "notes_order"]);
+	});
+
+	it("rebuilds the notes table of an older store and keeps each row and the index", () => {
+		const path = storePath();
+		const old = new DatabaseSync(path);
+		old.exec(`
+			CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+			CREATE TABLE notes (
+				n             INTEGER PRIMARY KEY,
+				id            TEXT NOT NULL UNIQUE,
+				scope         TEXT NOT NULL,
+				pos           INTEGER NOT NULL,
+				state         TEXT NOT NULL CHECK (state IN ('live','hidden','deleted')),
+				cleared       INTEGER NOT NULL DEFAULT 0 CHECK (cleared IN (0,1)),
+				kind          TEXT NOT NULL DEFAULT 'note'
+					CHECK (kind IN ('decision','preference','fact','gotcha','task','note')),
+				body          TEXT NOT NULL DEFAULT '',
+				longform      TEXT,
+				refs          TEXT NOT NULL DEFAULT '[]',
+				superseded_by TEXT,
+				ts            TEXT NOT NULL,
+				created_at    TEXT NOT NULL,
+				modified_at   TEXT NOT NULL,
+				review_at     TEXT,
+				reviewed_at   TEXT,
+				session       TEXT NOT NULL DEFAULT '',
+				turn          TEXT NOT NULL DEFAULT '',
+				preset        TEXT NOT NULL DEFAULT '',
+				v             TEXT NOT NULL,
+				v_content     TEXT NOT NULL,
+				v_review      TEXT,
+				CHECK (cleared = 0 OR (state = 'deleted' AND body = '' AND longform IS NULL)),
+				UNIQUE (scope, pos)
+			);
+			CREATE INDEX notes_dedupe ON notes (scope, body) WHERE state = 'live';
+			CREATE INDEX notes_due ON notes (review_at)
+				WHERE state = 'live' AND review_at IS NOT NULL;
+			CREATE VIRTUAL TABLE fts USING fts5(
+				body, longform, content = 'notes', content_rowid = 'n',
+				tokenize = 'porter unicode61 remove_diacritics 1'
+			);
+			INSERT INTO meta (key, value) VALUES ('schema_version', '5');
+			INSERT INTO meta (key, value) VALUES ('store_id', 'store-old');
+			INSERT INTO meta (key, value) VALUES ('fts_tokenizer', 'porter unicode61 remove_diacritics 1');
+		`);
+		const insert = old.prepare(
+			"INSERT INTO notes (id, scope, pos, state, cleared, kind, body, ts, created_at, modified_at, v, v_content) VALUES (?, 'p:x', ?, ?, ?, 'note', ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'a', 'a')",
+		);
+		insert.run("note-a", 0, "live", 0, "the bicycle fact");
+		insert.run("note-b", 1, "hidden", 0, "the hidden fact");
+		insert.run("note-c", 2, "deleted", 1, "");
+		old.exec(
+			"INSERT INTO fts (rowid, body, longform) SELECT n, body, longform FROM notes WHERE state = 'live' AND cleared = 0",
+		);
+		old.close();
+
+		const upgraded = openDatabase(path, "en");
+		assert.equal(version(upgraded), String(SCHEMA_VERSION));
+		assert.deepEqual(
+			upgraded
+				.prepare("SELECT id, scope, state, cleared FROM notes ORDER BY id")
+				.all()
+				.map((row) => ({ ...row })),
+			[
+				{ id: "note-a", scope: "p:x", state: "live", cleared: 0 },
+				{ id: "note-b", scope: "p:x", state: "hidden", cleared: 0 },
+				{ id: "note-c", scope: "p:x", state: "deleted", cleared: 1 },
+			],
+		);
+		assert.ok(
+			upgraded
+				.prepare("PRAGMA table_info(notes)")
+				.all()
+				.every((row) => row.name !== "pos"),
+		);
+		// The index table binds to the rebuilt notes table by name and keeps `n`.
+		assert.deepEqual(
+			upgraded
+				.prepare("SELECT rowid FROM fts WHERE fts MATCH 'bicycle'")
+				.all()
+				.map((row) => Number(row.rowid)),
+			[
+				Number(
+					upgraded.prepare("SELECT n FROM notes WHERE id = 'note-a'").get()?.n,
+				),
+			],
+		);
+		upgraded.close();
 	});
 
 	it("rebuilds the index when the language key names another tokenizer", () => {
@@ -206,7 +308,7 @@ describe("migration", () => {
 			.prepare("SELECT value FROM meta WHERE key = 'store_id'")
 			.get()?.value;
 		const notes = db
-			.prepare("SELECT id, scope, pos, body FROM notes ORDER BY pos")
+			.prepare("SELECT id, scope, body FROM notes ORDER BY id")
 			.all();
 		db.close();
 		const seen: Array<string | undefined> = [];
@@ -225,9 +327,7 @@ describe("migration", () => {
 		assert.deepEqual(seen, ["2", "3"]);
 		assert.equal(version(upgraded), "4");
 		assert.deepEqual(
-			upgraded
-				.prepare("SELECT id, scope, pos, body FROM notes ORDER BY pos")
-				.all(),
+			upgraded.prepare("SELECT id, scope, body FROM notes ORDER BY id").all(),
 			notes,
 		);
 		assert.deepEqual(
@@ -296,18 +396,16 @@ describe("migration", () => {
 		assert.equal(version(db), "2");
 		addNote(db, 0, "the first fact");
 		addNote(db, 1, "the second fact");
-		const slots = db
-			.prepare("SELECT n, id, pos, kind, body FROM notes ORDER BY pos")
+		const rows = db
+			.prepare("SELECT n, id, kind, body FROM notes ORDER BY id")
 			.all();
 		db.close();
 
 		const upgraded = openDatabase(path, "en");
 		assert.equal(version(upgraded), String(SCHEMA_VERSION));
 		assert.deepEqual(
-			upgraded
-				.prepare("SELECT n, id, pos, kind, body FROM notes ORDER BY pos")
-				.all(),
-			slots,
+			upgraded.prepare("SELECT n, id, kind, body FROM notes ORDER BY id").all(),
+			rows,
 		);
 		// The step leaves no extra table, and the schema matches a store of a newer build.
 		assert.deepEqual(
@@ -321,7 +419,7 @@ describe("migration", () => {
 		);
 
 		// The search index still points at the row, because the step keeps `n`.
-		const second = Number(slots[1]?.n);
+		const second = Number(rows[1]?.n);
 		assert.deepEqual(
 			upgraded
 				.prepare("SELECT rowid FROM fts WHERE fts MATCH 'second'")
@@ -331,15 +429,15 @@ describe("migration", () => {
 		);
 
 		const write = upgraded.prepare(
-			"INSERT INTO notes (id, scope, pos, state, kind, body, ts, created_at, modified_at, v, v_content) VALUES (?, 'p:x', ?, 'live', ?, 'a body', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'a', 'a')",
+			"INSERT INTO notes (id, scope, state, kind, body, ts, created_at, modified_at, v, v_content) VALUES (?, 'p:x', 'live', ?, 'a body', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'a', 'a')",
 		);
-		write.run("note-gotcha", 2, "gotcha");
+		write.run("note-gotcha", "gotcha");
 		assert.equal(
 			upgraded.prepare("SELECT kind FROM notes WHERE id = 'note-gotcha'").get()
 				?.kind,
 			"gotcha",
 		);
-		assert.throws(() => write.run("note-unknown", 3, "rumour"), /constraint/i);
+		assert.throws(() => write.run("note-unknown", "rumour"), /constraint/i);
 		upgraded.close();
 	});
 

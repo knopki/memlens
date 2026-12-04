@@ -93,8 +93,8 @@ describe("console", () => {
 				.handle()
 				.prepare(
 					`INSERT INTO notes
-				(id, scope, pos, state, kind, body, refs, ts, created_at, modified_at, v, v_content)
-				VALUES ('legacy-empty', 'user:notes', 1, 'live', 'note', '', '[]',
+				(id, scope, state, kind, body, refs, ts, created_at, modified_at, v, v_content)
+				VALUES ('legacy-empty', 'user:notes', 'live', 'note', '', '[]',
 				'2026-01-01', '2026-01-01', '2026-01-01', 'legacy', 'legacy')`,
 				)
 				.run();

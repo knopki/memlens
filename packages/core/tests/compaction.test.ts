@@ -565,7 +565,8 @@ describe("compactionPass", () => {
 		for (let i = 0; i < 64; i++)
 			add(store, `${"long body ".repeat(40)}${i}`, i);
 		const db = store.handle();
-		const index = "SELECT pos, state, ts, v_content FROM notes WHERE scope = ?";
+		const index =
+			"SELECT id, state, ts, v_content, ROW_NUMBER() OVER (PARTITION BY scope ORDER BY id) - 1 AS pos FROM notes WHERE scope = ?";
 		const original = db.prepare.bind(db);
 		let loads = 0;
 		vi.spyOn(db, "prepare").mockImplementation(((text: string) => {

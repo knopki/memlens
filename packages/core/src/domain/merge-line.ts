@@ -170,15 +170,23 @@ ${blocks.join("\n")}`;
 }
 // #endregion FUNC_batchTask
 
+// #region FUNC_datesOf
+/**
+ * @purpose Give the date span of one merge input.
+ * @invariants The span runs from the smallest from value of the children to the largest to value.
+ */
 function datesOf(input: BuildInput): { ts_from: string; ts_to: string } {
-	const children = live(input);
-	const first = children[0];
-	const last = children[children.length - 1];
-	return {
-		ts_from: first?.kind === "record" ? first.ts : (first?.ts_from ?? ""),
-		ts_to: last?.kind === "record" ? last.ts : (last?.ts_to ?? ""),
-	};
+	let tsFrom = "";
+	let tsTo = "";
+	for (const child of live(input)) {
+		const from = child.kind === "record" ? child.ts : child.ts_from;
+		const to = child.kind === "record" ? child.ts : child.ts_to;
+		if (tsFrom === "" || from < tsFrom) tsFrom = from;
+		if (tsTo === "" || to > tsTo) tsTo = to;
+	}
+	return { ts_from: tsFrom, ts_to: tsTo };
 }
+// #endregion FUNC_datesOf
 
 function lineOk(
 	input: BuildInput,

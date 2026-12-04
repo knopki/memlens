@@ -43,7 +43,7 @@ views 'Use cases' {
         The note time of a row sets no order.
       '
     }
-    memlens.core.transfer -> memlens.db 'one transaction: new rows, merged rows, index rows, one node range delete per scope'
+    memlens.core.transfer -> memlens.db 'one transaction: new rows, merged rows, index rows, node deletes over each change'
   }
 
   dynamic view compaction-pass {

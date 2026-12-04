@@ -1,10 +1,10 @@
 /**
- * Tests of the slot order and the node validity seam.
+ * Tests of the rank read and the node validity seam.
  *
  * #region moduleContract
  * @modulecontract
- * @purpose Prove the rank order, the tail shift, and the three validity rules.
- * @keywords test, slot, rank, node, validity
+ * @purpose Prove the id order of a scope, the rank of one row, and the three validity rules.
+ * @keywords test, slot, rank, node, validity, id
  * #endregion moduleContract
  */
 
@@ -14,9 +14,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { afterAll, describe, it } from "vitest";
-import { deleteCovering } from "../src/store/nodes.js";
+import { deleteCovering, deleteFromRank } from "../src/store/nodes.js";
+import { rankOf } from "../src/store/note-rows.js";
+import { RANKED_NOTE_COLUMNS, slotOf } from "../src/store/rows.js";
 import { openDatabase } from "../src/store/schema.js";
-import { insertSlot, nextSlot } from "../src/store/slots.js";
 import { loadView, nodeValid } from "../src/store/view.js";
 
 const dirs: string[] = [];
@@ -31,76 +32,100 @@ function store(): { db: DatabaseSync; dir: string } {
 }
 
 const INSERT =
-	"INSERT INTO notes (id, scope, pos, state, kind, body, ts, created_at, modified_at, v, v_content) VALUES (?, ?, ?, 'live', 'note', ?, ?, ?, ?, ?, ?)";
+	"INSERT INTO notes (id, scope, state, kind, body, ts, created_at, modified_at, v, v_content) VALUES (?, 'p:x', 'live', 'note', ?, ?, ?, ?, ?, ?)";
 
 function add(db: DatabaseSync, id: string, ts: string, v: string): void {
-	const pos = insertSlot(db, "p:x", ts, id);
-	db.prepare(INSERT).run(id, "p:x", pos, `body-${id}`, ts, ts, ts, v, v);
+	db.prepare(INSERT).run(id, `body-${id}`, ts, ts, ts, v, v);
 }
 
-// #region FUNC_test_slots
+/** Give the ranks of one scope, from the window of one bulk read. */
+function ranks(db: DatabaseSync): readonly number[] {
+	return db
+		.prepare(
+			`SELECT ${RANKED_NOTE_COLUMNS} FROM notes WHERE scope = 'p:x' ORDER BY id`,
+		)
+		.all()
+		.map((row) => Number(row.pos));
+}
+
+// #region FUNC_test_rank
 /**
- * @purpose Prove the rank order and the middle insert.
- * @invariants A backdated key lands between its neighbors and shifts the tail.
+ * @purpose Prove the rank of a row and the one rank rule of the point read and the bulk read.
+ * @invariants The rank of a row equals the count of the rows of its scope with a smaller id.
  */
-describe("slots", () => {
-	it("places a backdated key between its neighbors", () => {
+describe("rank", () => {
+	it("gives the rank of each row in the id order, whatever the note time", () => {
 		const { db } = store();
 		add(db, "a", "2026-01-01T00:00:00.000Z", "v1");
 		add(db, "c", "2026-03-01T00:00:00.000Z", "v2");
 		add(db, "b", "2026-02-01T00:00:00.000Z", "v3");
-		const order = db
-			.prepare("SELECT id FROM notes WHERE scope = 'p:x' ORDER BY pos")
-			.all()
-			.map((row) => row.id);
-		assert.deepEqual(order, ["a", "b", "c"]);
-		assert.equal(nextSlot(db, "p:x"), 3);
-	});
-
-	it("keeps key order when an earlier slot is empty", () => {
-		const { db } = store();
-		add(db, "a", "2026-01-01T00:00:00.000Z", "v1");
-		add(db, "b", "2026-02-01T00:00:00.000Z", "v2");
-		db.prepare("DELETE FROM notes WHERE id = 'a'").run();
-		add(db, "c", "2026-03-01T00:00:00.000Z", "v3");
 		assert.deepEqual(
 			db
-				.prepare("SELECT id, pos FROM notes WHERE scope = 'p:x' ORDER BY pos")
+				.prepare("SELECT id FROM notes ORDER BY id")
 				.all()
-				.map((row) => [row.id, row.pos]),
-			[
-				["b", 1],
-				["c", 2],
-			],
+				.map((r) => r.id),
+			["a", "b", "c"],
 		);
+		assert.deepEqual(ranks(db), [0, 1, 2]);
+		// The point read counts the earlier ids, so it gives the same rank.
+		for (const [index, id] of ["a", "b", "c"].entries()) {
+			assert.equal(rankOf(db, "p:x", id), index);
+			assert.equal(
+				Number(
+					db
+						.prepare(`SELECT ${slotOf("notes")} AS pos FROM notes WHERE id = ?`)
+						.get(id)?.pos,
+				),
+				index,
+			);
+		}
 		db.close();
 	});
 
-	it("breaks a ts tie by id", () => {
+	it("keeps the order after a row leaves the scope", () => {
 		const { db } = store();
-		add(db, "y", "2026-01-01T00:00:00.000Z", "v1");
-		add(db, "x", "2026-01-01T00:00:00.000Z", "v2");
-		const order = db
-			.prepare("SELECT id FROM notes WHERE scope = 'p:x' ORDER BY pos")
-			.all()
-			.map((row) => row.id);
-		assert.deepEqual(order, ["x", "y"]);
-	});
-
-	it("shifts a band of several rows without a unique collision", () => {
-		const { db } = store();
-		for (const id of ["a", "b", "c", "d", "e"])
-			add(db, id, `2026-0${id.charCodeAt(0) - 96}-01T00:00:00.000Z`, `v-${id}`);
-		add(db, "m", "2026-03-15T00:00:00.000Z", "v-m");
-		const order = db
-			.prepare("SELECT id FROM notes WHERE scope = 'p:x' ORDER BY pos")
-			.all()
-			.map((row) => row.id);
-		assert.deepEqual(order, ["a", "b", "c", "m", "d", "e"]);
-		assert.equal(nextSlot(db, "p:x"), 6);
+		for (const id of ["a", "b", "c"])
+			add(db, id, "2026-01-01T00:00:00.000Z", id);
+		db.prepare("DELETE FROM notes WHERE id = 'a'").run();
+		assert.deepEqual(ranks(db), [0, 1]);
+		assert.equal(rankOf(db, "p:x", "c"), 1);
+		db.close();
 	});
 });
-// #endregion FUNC_test_slots
+// #endregion FUNC_test_rank
+
+// #region FUNC_test_nodeDelete
+/**
+ * @purpose Prove that a change of the note order deletes each node from the lowest changed slot.
+ */
+describe("node delete", () => {
+	it("keeps a node below the lowest changed slot and deletes each node above it", () => {
+		const { db } = store();
+		for (const id of ["a", "b", "c", "d"])
+			add(db, id, "2026-01-01T00:00:00.000Z", id);
+		const node = db.prepare(
+			"INSERT INTO nodes (scope, level, start, summary, ts_from, ts_to, built_v, a_key, b_key) VALUES ('p:x', ?, ?, 's', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'vb', NULL, NULL)",
+		);
+		node.run(2, 0);
+		node.run(1, 0);
+		// A change at slot 2 moves the slots above it, and the node over slots 0 and 1 stays.
+		assert.equal(deleteFromRank(db, "p:x", 2), 1);
+		assert.deepEqual(
+			db
+				.prepare(
+					"SELECT level, start FROM nodes WHERE scope = 'p:x' ORDER BY level",
+				)
+				.all()
+				.map((row) => [row.level, row.start]),
+			[[1, 0]],
+		);
+		// A change at slot 0 moves each slot, so the node over it goes.
+		assert.equal(deleteFromRank(db, "p:x", 0), 1);
+		assert.equal(db.prepare("SELECT count(*) AS c FROM nodes").get()?.c, 0);
+		db.close();
+	});
+});
+// #endregion FUNC_test_nodeDelete
 
 // #region FUNC_test_validity
 /**
@@ -108,15 +133,12 @@ describe("slots", () => {
  * @invariants An occupant change, a missing child, and a live note under a null half each invalidate the node.
  */
 describe("node validity", () => {
-	it("rejects a node after its leaf input changed and after an insert into a null half", () => {
+	it("rejects a node after its leaf input changed", () => {
 		const { db } = store();
 		add(db, "a", "2026-01-01T00:00:00.000Z", "v1");
 		add(db, "b", "2026-01-02T00:00:00.000Z", "v2");
-		db.prepare(
-			"INSERT INTO nodes (scope, level, start, summary, ts_from, ts_to, built_v, a_key, b_key) VALUES ('p:x', 1, 0, 's', '2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z', 'vb', 'v1|live', 'v2|live')",
-		).run();
 		const node = {
-			scope: "p:x",
+			scope: "p:x" as const,
 			level: 1,
 			start: 0,
 			summary: "s",
@@ -129,30 +151,35 @@ describe("node validity", () => {
 		assert.ok(nodeValid(loadView(db, "p:x"), node));
 		db.prepare("UPDATE notes SET v_content = 'v1b' WHERE id = 'a'").run();
 		assert.ok(!nodeValid(loadView(db, "p:x"), node));
+		db.close();
 	});
 
 	it("rejects a node when a live note enters a null half", () => {
 		const { db } = store();
 		add(db, "a", "2026-01-01T00:00:00.000Z", "v1");
-		db.prepare(
-			"INSERT INTO nodes (scope, level, start, summary, ts_from, ts_to, built_v, a_key, b_key) VALUES ('p:x', 2, 0, 's', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'vb', 'v1|live', NULL)",
-		).run();
-		const node = {
-			scope: "p:x",
+		add(db, "b", "2026-01-02T00:00:00.000Z", "v2");
+		const node = db.prepare(
+			"INSERT INTO nodes (scope, level, start, summary, ts_from, ts_to, built_v, a_key, b_key) VALUES ('p:x', ?, ?, 's', '2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z', ?, ?, ?)",
+		);
+		node.run(1, 0, "vb1", "v1|live", "v2|live");
+		node.run(2, 0, "vb2", "vb1", null);
+		const pair = {
+			scope: "p:x" as const,
 			level: 2,
 			start: 0,
 			summary: "s",
 			ts_from: "",
 			ts_to: "",
-			built_v: "vb",
-			a_key: "v1|live",
+			built_v: "vb2",
+			a_key: "vb1",
 			b_key: null,
 		};
-		// The null half covers slots 2 and 3. A live note at slot 3 invalidates it.
-		add(db, "z", "2026-05-01T00:00:00.000Z", "v9");
-		db.prepare("UPDATE notes SET pos = 3 WHERE id = 'z'").run();
-		assert.ok(!nodeValid(loadView(db, "p:x"), node));
-		assert.equal(deleteCovering(db, "p:x", 3), 1);
+		assert.ok(nodeValid(loadView(db, "p:x"), pair));
+		// A new row takes the last slot, and the null half then holds a live note.
+		add(db, "c", "2026-05-01T00:00:00.000Z", "v9");
+		assert.ok(!nodeValid(loadView(db, "p:x"), pair));
+		assert.equal(deleteCovering(db, "p:x", 2), 1);
+		db.close();
 	});
 });
 // #endregion FUNC_test_validity

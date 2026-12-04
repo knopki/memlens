@@ -2,9 +2,11 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Read and change the stored note row, so each note write keeps the row and the index in step.
- * @scope The row shape, the new-row write, the index row, the row read, the duplicate test, and the body limits.
+ * @scope The row shape, the new-row write, the index row, the row read, the slot read, the duplicate test, and the body limits.
  *  NOT: the operations, the transactions, the journal, and the nodes.
- * @keywords note, row, slot, fts, index, refs, duplicate, body
+ * @invariants The notes table holds no slot column. The slot of a note is the count of the rows
+ *   of its scope with a smaller id.
+ * @keywords note, row, slot, rank, fts, index, refs, duplicate, body
  * #endregion moduleContract
  */
 
@@ -14,14 +16,12 @@ import { normalizeBody, splitBody } from "../domain/note-body.js";
 import { normalizeScopeKey, validateScopeKey } from "../domain/scope.js";
 import { MemlensError } from "../types/errors.js";
 import type { NoteKind, ScopeKey, Ulid } from "../types/primitives.js";
-import { deleteRange } from "./nodes.js";
 import {
 	NOTE_COLUMN_LIST,
 	NOTE_COLUMNS,
 	type NoteColumn,
 	noteFromRow,
 } from "./rows.js";
-import { nextSlot } from "./slots.js";
 import type { Note, NoteState } from "./types.js";
 
 const debug = debuglog("memlens:notes");
@@ -34,7 +34,6 @@ export type RawNote = {
 	readonly n: number;
 	readonly id: string;
 	readonly scope: ScopeKey;
-	readonly pos: number;
 	readonly state: NoteState;
 	readonly cleared: number;
 	readonly kind: NoteKind;
@@ -73,7 +72,6 @@ const SELECT_DUPLICATE = `SELECT ${COLUMNS} FROM notes WHERE scope = ? AND body 
 export interface NewRowCells {
 	readonly id: Ulid;
 	readonly scope: ScopeKey;
-	readonly pos: number;
 	readonly kind: NoteKind;
 	readonly body: string;
 	readonly longform: string | null;
@@ -96,7 +94,6 @@ export interface NewRowCells {
 const NEW_CELL_OF: Record<NoteColumn, (row: NewRowCells) => SQLInputValue> = {
 	id: (row) => row.id,
 	scope: (row) => row.scope,
-	pos: (row) => row.pos,
 	state: () => "live",
 	cleared: () => 0,
 	kind: (row) => row.kind,
@@ -151,20 +148,18 @@ export function ftsSet(
 }
 // #endregion FUNC_ftsSet
 
-// #region FUNC_deleteShifted
+// #region FUNC_rankOf
 /**
- * @purpose Delete each node over a changed slot and over the tail that moved with it.
- * @invariants The range runs from the changed slot to the slot above the tail.
+ * @purpose Give the slot of one note row: the count of the rows of its scope with a smaller id.
+ * @invariants A hidden or deleted row counts, so the slot of a live note never falls below it.
  */
-export function deleteShifted(
-	db: DatabaseSync,
-	scope: ScopeKey,
-	from: number,
-): void {
-	const to = nextSlot(db, scope);
-	if (to > from) deleteRange(db, scope, from, to);
+export function rankOf(db: DatabaseSync, scope: ScopeKey, id: string): number {
+	const row = db
+		.prepare("SELECT COUNT(*) AS rank FROM notes WHERE scope = ? AND id < ?")
+		.get(scope, id);
+	return Number(row?.rank ?? 0);
 }
-// #endregion FUNC_deleteShifted
+// #endregion FUNC_rankOf
 
 // #region FUNC_rowById
 /** @purpose Read one row by its id, or undefined when the store holds no such row. */
@@ -187,7 +182,8 @@ export function requireRow(db: DatabaseSync, id: string): RawNote {
 // #region FUNC_requireNote
 /** @purpose Read one note by its id, or refuse the call when the row is absent. */
 export function requireNote(db: DatabaseSync, id: string): Note {
-	return noteFromRow(requireRow(db, id));
+	const row = requireRow(db, id);
+	return noteFromRow(row, rankOf(db, row.scope, row.id));
 }
 // #endregion FUNC_requireNote
 

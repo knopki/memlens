@@ -313,14 +313,25 @@ export function scopeLines(
 }
 // #endregion FUNC_scopeLines
 
+// #region FUNC_period
+/**
+ * @purpose Give the date span of one set of notes.
+ * @invariants The span runs from the smallest note time to the largest note time. An empty set
+ *   gives an empty span.
+ */
 function period(notes: readonly { readonly ts: string }[]): {
 	from: string;
 	to: string;
 } {
-	const first = notes[0];
-	const last = notes[notes.length - 1];
-	return { from: first?.ts ?? "", to: last?.ts ?? "" };
+	let from = "";
+	let to = "";
+	for (const note of notes) {
+		if (from === "" || note.ts < from) from = note.ts;
+		if (to === "" || note.ts > to) to = note.ts;
+	}
+	return { from, to };
 }
+// #endregion FUNC_period
 
 function line(
 	scope: ScopeKey,

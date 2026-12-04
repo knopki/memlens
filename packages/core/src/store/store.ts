@@ -16,7 +16,9 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { debuglog } from "node:util";
+import { ulidAt } from "../domain/ulid.js";
 import { MemlensError } from "../types/errors.js";
+import type { Ulid } from "../types/primitives.js";
 import { type ClockState, parseVersion, tick, type Version } from "./clock.js";
 import { beginTransaction, openDatabase, setMeta } from "./schema.js";
 
@@ -51,7 +53,7 @@ export class Store {
 		try {
 			const clock = this.clock();
 			const next = tick(clock);
-			const tx = new Tx(this.db, clock.store, next.version);
+			const tx = new Tx(this.db, clock.store, next.version, next.state);
 			const before = totalChanges(this.db);
 			const value = work(tx);
 			const changed = totalChanges(this.db) > before;
@@ -234,7 +236,20 @@ export class Tx {
 		readonly db: DatabaseSync,
 		readonly store: string,
 		readonly version: Version,
+		readonly clock: ClockState,
 	) {}
+
+	// #region METHOD_mintId
+	/**
+	 * @purpose Mint the identifier of one note from the clock of this transaction.
+	 * @invariants The time part holds the physical milliseconds of the clock, and the counter part
+	 *   holds its counter. A new note thus has the greatest id of the store.
+	 * @invariants One publish mints at most one id. Two ids of one clock state hold no write order.
+	 */
+	mintId(): Ulid {
+		return ulidAt(this.clock.physical, this.clock.counter) as Ulid;
+	}
+	// #endregion METHOD_mintId
 
 	// #region METHOD_journal
 	/**

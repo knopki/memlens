@@ -178,13 +178,12 @@ function addRaw(store: Store, scope: ScopeKey, pos: number, ts: string): void {
 		.handle()
 		.prepare(
 			`INSERT INTO notes
-			(id, scope, pos, state, kind, body, refs, ts, created_at, modified_at, v, v_content)
-			VALUES (?, ?, ?, 'live', 'note', ?, '[]', ?, ?, ?, ?, ?)`,
+			(id, scope, state, kind, body, refs, ts, created_at, modified_at, v, v_content)
+			VALUES (?, ?, 'live', 'note', ?, '[]', ?, ?, ?, ?, ?)`,
 		)
 		.run(
 			`note-${scope}-${pos}`,
 			scope,
-			pos,
 			`note ${pos}`,
 			ts,
 			ts,
@@ -246,7 +245,7 @@ it("reads one summary per displayed node and one record row per displayed leaf",
 	const watch = watchStatements(store);
 	const view = loadView(store.handle(), scope);
 	const nodeRow = /FROM nodes WHERE scope = \? AND level = \?/;
-	const leafRow = /FROM notes WHERE scope = \? AND pos = \?/;
+	const leafRow = /FROM notes WHERE id = \?/;
 	const lines = sliceOf(view, 4);
 	const summaries = lines.filter((line) => line.kind === "summary").length;
 	expect(summaries).toBeGreaterThan(0);
@@ -367,7 +366,7 @@ it("reads each leaf under a temporary line once, and no list of rows", () => {
 		"record",
 	]);
 	// The six temporary lines cover 30 leaves, and the two newest lines are records.
-	const leaf = /FROM notes WHERE scope = \? AND pos = \?/;
+	const leaf = /FROM notes WHERE id = \?/;
 	expect(reads(watch, leaf)).toHaveLength(32);
 	expect(reads(watch, /FROM nodes/)).toEqual([]);
 	// No list of rows follows the load.
@@ -430,8 +429,8 @@ it("gives the temporary line and the dirty counts of a changed node and a stale 
 	amend(store, { id: `note-${scope}-1`, body: "changed one" });
 	store
 		.handle()
-		.prepare("UPDATE notes SET v_content = 'stale' WHERE pos = 6")
-		.run();
+		.prepare("UPDATE notes SET v_content = 'stale' WHERE id = ?")
+		.run(`note-${scope}-6`);
 	const view = loadView(store.handle(), scope);
 	expect(topLineOf(view)?.kind).toBe("temporary");
 	expect(maintenanceOf(view)).toEqual({
@@ -460,7 +459,7 @@ it("gives no top line when the scope shows no live note", () => {
 	expect(lineCountOf(loadView(store.handle(), scope), 8)).toBe(0);
 });
 
-it("keeps the range dates in slot order with an unordered time", () => {
+it("gives the range dates from the earliest to the latest time of its notes", () => {
 	const store = newStore();
 	const scope: ScopeKey = "project:a";
 	addRaw(store, scope, 0, "2026-11-04T00:00:00.000Z");
@@ -469,10 +468,10 @@ it("keeps the range dates in slot order with an unordered time", () => {
 	addRaw(store, scope, 3, "2026-11-01T00:00:00.000Z");
 	const top = topLineOf(loadView(store.handle(), scope));
 	expect(top?.kind === "temporary" ? top.from : "").toBe(
-		"2026-11-04T00:00:00.000Z",
+		"2026-11-01T00:00:00.000Z",
 	);
 	expect(top?.kind === "temporary" ? top.to : "").toBe(
-		"2026-11-01T00:00:00.000Z",
+		"2026-11-04T00:00:00.000Z",
 	);
 });
 
@@ -502,7 +501,10 @@ it("reads an existing blank note without a longform", () => {
 	const store = newStore();
 	const scope: ScopeKey = "project:a";
 	addRaw(store, scope, 0, TIME);
-	store.handle().prepare("UPDATE notes SET body = '' WHERE pos = 0").run();
+	store
+		.handle()
+		.prepare("UPDATE notes SET body = '' WHERE id = ?")
+		.run(`note-${scope}-0`);
 	addNote(store, scope, 1, "visible memory");
 	expect(topLineOf(loadView(store.handle(), scope))).toMatchObject({
 		kind: "temporary",

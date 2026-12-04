@@ -59,7 +59,6 @@ export type MemoryNoteOutput =
 			addr: Address;
 			id: string;
 			state: "live";
-			moved?: string;
 			superseded?: NoteEcho[];
 	  }
 	| { id: string; proposed: true };

@@ -91,7 +91,7 @@ function keyAt(
 	if (level === 0) {
 		const row = db
 			.prepare(
-				"SELECT v_content, state FROM notes WHERE scope = ? AND pos = ? AND state = 'live'",
+				"SELECT v_content, state FROM notes WHERE id = (SELECT id FROM notes WHERE scope = ? ORDER BY id LIMIT 1 OFFSET ?) AND state = 'live'",
 			)
 			.get(scope, start);
 		return row === undefined
@@ -108,18 +108,28 @@ function keyAt(
 // #endregion FUNC_keyAt
 
 // #region FUNC_snapshot
-/** @purpose Capture the current children and the live dates of the range and of each half. */
+/**
+ * @purpose Capture the current children and the live dates of the range and of each half.
+ * @invariants A date span runs from the smallest time of its notes to the largest time of its notes.
+ *   An empty half gives an empty span.
+ */
 function snapshot(view: View, level: number, start: number): BuildRead | null {
 	const live = notesInRange(view, start, start + 2 ** level);
 	const first = live[0];
-	const last = live[live.length - 1];
-	if (!first || !last || level < 1) return null;
+	if (!first || level < 1) return null;
 	const width = 2 ** (level - 1);
 	const spanOf = (from: number): { from: string; to: string } => {
 		const halfLive = live.filter((n) => n.pos >= from && n.pos < from + width);
-		const halfFirst = halfLive[0];
-		const halfLast = halfLive[halfLive.length - 1];
-		return { from: halfFirst?.ts ?? "", to: halfLast?.ts ?? "" };
+		return {
+			from: halfLive.reduce(
+				(low, note) => (low === "" || note.ts < low ? note.ts : low),
+				"",
+			),
+			to: halfLive.reduce(
+				(high, note) => (high === "" || note.ts > high ? note.ts : high),
+				"",
+			),
+		};
 	};
 	const a = half(view, level - 1, start);
 	const b = half(view, level - 1, start + width);
@@ -138,12 +148,26 @@ function snapshot(view: View, level: number, start: number): BuildRead | null {
 		aTo: aSpan.to,
 		bFrom: bSpan.from,
 		bTo: bSpan.to,
-		tsFrom: first.ts,
-		tsTo: last.ts,
+		tsFrom: earliest(aSpan.from, bSpan.from),
+		tsTo: latest(aSpan.to, bSpan.to),
 		fits: !a.preview && !b.preview && joinText(a.text ?? "", b.text ?? "").fits,
 	};
 }
 // #endregion FUNC_snapshot
+
+/** Give the smaller of two date texts, where an empty text holds no date. */
+function earliest(left: string, right: string): string {
+	if (left === "") return right;
+	if (right === "") return left;
+	return left < right ? left : right;
+}
+
+/** Give the larger of two date texts, where an empty text holds no date. */
+function latest(left: string, right: string): string {
+	if (left === "") return right;
+	if (right === "") return left;
+	return left > right ? left : right;
+}
 
 // #region FUNC_readBuild
 /** @purpose Capture the ready children of one covered range in one read transaction. */

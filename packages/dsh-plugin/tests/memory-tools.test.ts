@@ -409,7 +409,7 @@ describe("memory tools of one agent", () => {
 		expect(render(main, "memory_note", {}, saved)).toBe("saved user:notes#1");
 	});
 
-	it("includes hidden and cleared tail slots in the moved range of only that scope", async () => {
+	it("saves a note last in its scope, and no write moves another note", async () => {
 		seed("user:notes", "January.", null, "2026-01-01T12:00:00Z");
 		const hidden = seed("user:notes", "March.", null, "2999-03-01T12:00:00Z");
 		const cleared = seed("user:notes", "April.", null, "2999-04-01T12:00:00Z");
@@ -420,9 +420,19 @@ describe("memory tools of one agent", () => {
 		const answer = await call(main, "memory_note", {
 			body: "February.",
 		});
-		expect(render(main, "memory_note", {}, answer)).toBe(
-			"saved user:notes#1\nmoved: notes #1..#2 of user:notes are now #2..#3. Re-read with memory_map, or find a note with memory_find.",
-		);
+		// A hidden row and a cleared row keep their slots, so the new note takes the last slot.
+		expect(render(main, "memory_note", {}, answer)).toBe("saved user:notes#3");
+		expect(
+			scopeNotes(host.store, "user:notes").map((note) => [
+				note.pos,
+				note.state,
+			]),
+		).toEqual([
+			[0, "live"],
+			[1, "hidden"],
+			[2, "deleted"],
+			[3, "live"],
+		]);
 	});
 
 	it("refuses a review period above the date range", async () => {

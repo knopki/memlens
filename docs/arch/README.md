@@ -307,8 +307,8 @@ graph LR
   MemlensCoreTransfer -. "`reads the local row of each incoming id`" .-> MemlensDb
   MemlensCoreTransfer -. "`merges each known id into its local row`" .-> MemlensCoreTransfer
   MemlensCoreTransfer -. "`one transaction: new rows, merged rows, 
-index rows, one node range delete per 
-scope`" .-> MemlensDb
+index rows, node deletes over each 
+change`" .-> MemlensDb
   classDef primary fill:#3b82f6,stroke:#2563eb,color:#eff6ff
   class MemlensCliCommands,MemlensCoreTransfer,MemlensDb primary
   linkStyle 0,1,2,3 stroke:#8D8D8D,stroke-dasharray:8 4

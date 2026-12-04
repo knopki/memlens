@@ -6,35 +6,33 @@
  *  NOT: the row helpers, the reads, the imports, the proposals, and the compaction.
  * @invariants One publish call owns one transaction.
  * @invariants The index changes before the content row, because the external-content table needs the old values.
- * @invariants A write that changes a covered slot deletes each node over that slot and over the moved tail.
+ * @invariants A write that moves a note into a scope or out of it deletes each node of the scope from
+ *   the lowest changed slot. A content or state change deletes the nodes that cover the slot of the note.
  * @keywords note, amend, hide, restore, redact, review, fts, journal, slot, supersede
  * #endregion moduleContract
  */
 
 import type { DatabaseSync } from "node:sqlite";
 import { debuglog } from "node:util";
-import { ulid } from "../domain/ulid.js";
 import { MemlensError } from "../types/errors.js";
 import type { NoteKind, ScopeKey, Ulid } from "../types/primitives.js";
-import { deleteCovering, deleteRange } from "./nodes.js";
+import { deleteCovering, deleteFromRank } from "./nodes.js";
 import {
 	checkedReason,
 	checkedScope,
-	deleteShifted,
 	findDuplicate,
 	ftsRowOf,
 	ftsSet,
 	type NewRowCells,
 	newRowValues,
 	type RawNote,
+	rankOf,
 	requireNote,
 	requireRow,
 	rowById,
 	splitForWrite,
 } from "./note-rows.js";
 import { INSERT_NOTE, noteFromRow } from "./rows.js";
-import { ScopeSlots } from "./slot-model.js";
-import { insertSlot, keyPassed } from "./slots.js";
 import type { Store, Tx } from "./store.js";
 import type { Note, WriteResult } from "./types.js";
 
@@ -44,6 +42,7 @@ const debug = debuglog("memlens:notes");
 /**
  * @purpose Name the fields of one new note, so the caller supplies one complete write.
  * @invariants The ts field defaults to the write time. The supersedes field skips the duplicate check.
+ * @invariants The id field defaults to the identifier that the store clock mints.
  */
 export interface NoteInput {
 	readonly id?: Ulid;
@@ -76,7 +75,7 @@ export interface AmendInput {
 
 // #region FUNC_note
 /**
- * @purpose Add one note at its key rank, or name an existing live note as the duplicate.
+ * @purpose Add one note at the tail of its scope, or name an existing live note as the duplicate.
  * @invariants A duplicate writes no note row and does not tick the clock.
  * @invariants The duplicate check and the insert share one write transaction, so two writers cannot
  *   both pass the check.
@@ -96,6 +95,7 @@ export function note(store: Store, input: NoteInput): WriteResult<Note> {
 /**
  * @purpose Add a note within the caller transaction.
  * @invariants The caller checks for duplicates before this call.
+ * @invariants The store mints the id, so the note has the greatest id of the store and stands last.
  */
 export function noteTx(tx: Tx, input: NoteInput): Note {
 	const scope = checkedScope(input.scope);
@@ -103,15 +103,13 @@ export function noteTx(tx: Tx, input: NoteInput): Note {
 	const reviewAt = input.review_at ?? null;
 	const supersedes = input.supersedes ?? [];
 	const ts = input.ts ?? new Date().toISOString();
-	const id = input.id ?? ulid(Date.now());
+	const id = input.id ?? tx.mintId();
 	const now = new Date().toISOString();
 	if (rowById(tx.db, id) !== undefined)
 		throw new MemlensError("Data", "A note id already exists.");
-	const pos = insertSlot(tx.db, scope, ts, id);
 	const row = insertNoteRow(tx, {
 		id,
 		scope,
-		pos,
 		kind: input.kind,
 		body: split.body,
 		longform: split.longform,
@@ -127,22 +125,23 @@ export function noteTx(tx: Tx, input: NoteInput): Note {
 		vContent: tx.version,
 	});
 	ftsSet(tx.db, row.n, null, ftsRowOf(row));
-	deleteShifted(tx.db, scope, pos);
+	const slot = rankOf(tx.db, scope, id);
+	deleteFromRank(tx.db, scope, slot);
 	if (supersedes.length > 0) linkSupersedesTx(tx, id, supersedes);
 	tx.journal("note", id, scope);
 	debug("Note write", {
 		event: "note",
 		id,
 		scope,
-		slot: pos,
+		slot,
 		supersedes: supersedes.length,
 	});
-	return noteFromRow(row);
+	return noteFromRow(row, slot);
 }
 // #endregion FUNC_noteTx
 
 // #region FUNC_insertNoteRow
-/** @purpose Write one note row at its slot, and give its stored shape. */
+/** @purpose Write one note row, and give its stored shape. */
 function insertNoteRow(tx: Tx, cells: NewRowCells): RawNote {
 	tx.db.prepare(INSERT_NOTE).run(...newRowValues(cells));
 	return requireRow(tx.db, cells.id);
@@ -168,7 +167,11 @@ export function noteCheckedTx(tx: Tx, input: NoteInput): WriteResult<Note> {
 			scope,
 			kind: input.kind,
 		});
-		return { ok: false, reason: "duplicate", value: noteFromRow(duplicate) };
+		return {
+			ok: false,
+			reason: "duplicate",
+			value: noteFromRow(duplicate, rankOf(tx.db, scope, duplicate.id)),
+		};
 	}
 	return { ok: true, value: noteTx(tx, input) };
 }
@@ -202,7 +205,7 @@ export function linkSupersedesTx(
 				"UPDATE notes SET state = 'hidden', superseded_by = ?, v = ?, modified_at = ? WHERE id = ?",
 			)
 			.run(id, tx.version, now, target);
-		deleteCovering(tx.db, row.scope, row.pos);
+		deleteCovering(tx.db, row.scope, rankOf(tx.db, row.scope, target));
 		tx.journal("supersede", target, row.scope);
 	}
 	tx.journal("supersede", id, source.scope);
@@ -217,7 +220,12 @@ export function amend(store: Store, input: AmendInput): Note {
 // #endregion FUNC_amend
 
 // #region FUNC_amendTx
-/** @purpose Amend a note within the caller transaction. */
+/**
+ * @purpose Amend a note within the caller transaction.
+ * @invariants The note time places no note, so an amend of the time changes no slot.
+ * @invariants A scope change moves the row out of the source order and into the destination order by
+ *   its id. Both scopes drop each node from the lowest changed slot.
+ */
 export function amendTx(tx: Tx, input: AmendInput): Note {
 	const old = requireRow(tx.db, input.id);
 	if (old.cleared === 1)
@@ -251,21 +259,14 @@ export function amendTx(tx: Tx, input: AmendInput): Note {
 		state: old.state,
 		cleared: old.cleared,
 	});
-	let pos = old.pos;
-	if (moved || (retimed && keyPassed(tx.db, old.scope, old.id, old.ts, ts))) {
-		pos = insertSlot(tx.db, scope, ts, old.id);
-		deleteCovering(tx.db, old.scope, old.pos);
-		deleteShifted(tx.db, scope, pos);
-	} else {
-		deleteCovering(tx.db, old.scope, old.pos);
-	}
+	const source = rankOf(tx.db, old.scope, old.id);
+	const target = moved ? rankOf(tx.db, scope, old.id) : source;
 	tx.db
 		.prepare(
-			"UPDATE notes SET scope = ?, pos = ?, kind = ?, body = ?, longform = ?, refs = ?, ts = ?, v = ?, v_content = ?, modified_at = ? WHERE id = ?",
+			"UPDATE notes SET scope = ?, kind = ?, body = ?, longform = ?, refs = ?, ts = ?, v = ?, v_content = ?, modified_at = ? WHERE id = ?",
 		)
 		.run(
 			scope,
-			pos,
 			kind,
 			body,
 			longform,
@@ -276,6 +277,12 @@ export function amendTx(tx: Tx, input: AmendInput): Note {
 			now,
 			old.id,
 		);
+	if (moved) {
+		deleteFromRank(tx.db, old.scope, source);
+		deleteFromRank(tx.db, scope, target);
+	} else {
+		deleteCovering(tx.db, old.scope, source);
+	}
 	tx.journal("amend", old.id, scope);
 	debug("Note amend", {
 		event: "amend",
@@ -283,6 +290,7 @@ export function amendTx(tx: Tx, input: AmendInput): Note {
 		scope,
 		moved,
 		retimed,
+		slot: target,
 	});
 	return requireNote(tx.db, old.id);
 }
@@ -315,8 +323,7 @@ export function amendWithSupersedes(
  *   positions. Every other state keeps its content and identity.
  * @invariants Each moved row takes the transaction version and one journal entry with op move.
  * @invariants Equal scopes and an empty source change no row. A dry run reads one snapshot only.
- * @invariants The destination slots equal the slots of one insert per row in key order. The write
- *   shifts the destination tail in one pass.
+ * @invariants A moved row stands in the destination by its id, and the write assigns no slot.
  */
 export function move(
 	store: Store,
@@ -329,20 +336,13 @@ export function move(
 	if (src === dst) return { moved: 0, skipped: [] };
 	const run = (db: DatabaseSync, tx?: Tx) => {
 		const rows = db
-			.prepare(
-				"SELECT id, ts, pos, cleared FROM notes WHERE scope = ? ORDER BY ts, id",
-			)
+			.prepare("SELECT id, cleared FROM notes WHERE scope = ? ORDER BY id")
 			.all(src);
 		const skipped: number[] = [];
-		const moving: { id: string; ts: string; from: number }[] = [];
-		for (const row of rows) {
-			if (Number(row.cleared) === 1) skipped.push(Number(row.pos));
-			else
-				moving.push({
-					id: String(row.id),
-					ts: String(row.ts),
-					from: Number(row.pos),
-				});
+		const moving: string[] = [];
+		for (const [slot, row] of rows.entries()) {
+			if (Number(row.cleared) === 1) skipped.push(slot);
+			else moving.push(String(row.id));
 		}
 		if (tx !== undefined && moving.length > 0)
 			writeMove(db, tx, src, dst, moving);
@@ -364,44 +364,38 @@ export function move(
 
 // #region FUNC_writeMove
 /**
- * @purpose Give each moved row its destination slot from one replay of the slot model, so the
- *  write holds no tail shift per row.
- * @requires The list holds each moved row in key order, and at least one row.
- * @invariants The vacate statements free each shifted destination slot before the first write, so
- *  no pair of slots clashes.
+ * @purpose Give each moved row its destination scope, and drop the nodes over the changed slots.
+ * @requires The list holds each moved row in id order, and at least one row.
+ * @invariants The source drops each node from the lowest slot that a moved row had.
+ * @invariants The destination drops each node from the lowest slot that a moved row takes.
  */
 function writeMove(
 	db: DatabaseSync,
 	tx: Tx,
 	src: ScopeKey,
 	dst: ScopeKey,
-	moving: readonly {
-		readonly id: string;
-		readonly ts: string;
-		readonly from: number;
-	}[],
+	moving: readonly string[],
 ): void {
-	const model = ScopeSlots.read(db, dst);
-	const placed = moving.map((row) => ({
-		...row,
-		pos: model.openSlot(row.ts, row.id),
-	}));
-	const shifted = model.shifted();
-	const vacate = db.prepare("UPDATE notes SET pos = -pos - 1 WHERE id = ?");
-	const movePos = db.prepare("UPDATE notes SET pos = ? WHERE id = ?");
+	let lowest = moving[0] ?? "";
+	for (const id of moving) if (id < lowest) lowest = id;
+	const from = rankOf(db, src, lowest);
+	const to = rankOf(db, dst, lowest);
 	const write = db.prepare(
-		"UPDATE notes SET scope = ?, pos = ?, modified_at = ?, v = ?, v_content = ? WHERE id = ?",
+		"UPDATE notes SET scope = ?, modified_at = ?, v = ?, v_content = ? WHERE id = ?",
 	);
 	const now = new Date().toISOString();
-	for (const shift of shifted) vacate.run(shift.id);
-	for (const row of placed) {
-		deleteCovering(db, src, row.from);
-		write.run(dst, row.pos, now, tx.version, tx.version, row.id);
-		tx.journal("move", row.id, dst);
+	for (const id of moving) {
+		write.run(dst, now, tx.version, tx.version, id);
+		tx.journal("move", id, dst);
 	}
-	for (const shift of shifted) movePos.run(shift.pos, shift.id);
-	const from = placed.reduce((low, row) => Math.min(low, row.pos), Infinity);
-	deleteRange(db, dst, from, model.maxPos() + 1);
+	deleteFromRank(db, src, from);
+	deleteFromRank(db, dst, to);
+	debug("Scope move write", {
+		event: "move_write",
+		from,
+		to,
+		moved: moving.length,
+	});
 }
 // #endregion FUNC_writeMove
 
@@ -433,7 +427,8 @@ export function hideTx(
 			"UPDATE notes SET state = 'hidden', v = ?, modified_at = ? WHERE id = ?",
 		)
 		.run(tx.version, now, id);
-	deleteCovering(tx.db, old.scope, old.pos);
+	const slot = rankOf(tx.db, old.scope, id);
+	deleteCovering(tx.db, old.scope, slot);
 	tx.journal("hide", id, old.scope, checked);
 	debug("Note hide", {
 		event: "hide",
@@ -466,13 +461,14 @@ export function restore(store: Store, id: Ulid, reason?: string): Note {
 				"UPDATE notes SET state = 'live', v = ?, modified_at = ? WHERE id = ?",
 			)
 			.run(tx.version, now, id);
-		deleteCovering(tx.db, old.scope, old.pos);
+		const slot = rankOf(tx.db, old.scope, id);
+		deleteCovering(tx.db, old.scope, slot);
 		tx.journal("restore", id, old.scope, checked);
 		debug("Note restore", {
 			event: "restore",
 			id,
 			scope: old.scope,
-			slot: old.pos,
+			slot,
 			hasReason: checked !== undefined,
 		});
 		return requireNote(tx.db, id);
@@ -505,7 +501,7 @@ function redactTx(tx: Tx, input: { id: Ulid; reason: string }): Note {
 			"UPDATE notes SET state = 'deleted', cleared = 1, body = '', longform = NULL, v = ?, modified_at = ? WHERE id = ?",
 		)
 		.run(tx.version, now, id);
-	deleteCovering(tx.db, old.scope, old.pos);
+	deleteCovering(tx.db, old.scope, rankOf(tx.db, old.scope, id));
 	tx.db.prepare("DELETE FROM proposals WHERE target = ?").run(id);
 	tx.journal("redact", id, old.scope, checked);
 	debug("Note redact", { event: "redact", id, scope: old.scope });
@@ -532,8 +528,8 @@ export function scopeAction(
 		const ids = tx.db
 			.prepare(
 				action === "redact"
-					? "SELECT id FROM notes WHERE scope = ? AND state != 'deleted' ORDER BY pos"
-					: "SELECT id FROM notes WHERE scope = ? AND state = 'live' ORDER BY pos",
+					? "SELECT id FROM notes WHERE scope = ? AND state != 'deleted' ORDER BY id"
+					: "SELECT id FROM notes WHERE scope = ? AND state = 'live' ORDER BY id",
 			)
 			.all(key)
 			.map((item) => String(item.id));

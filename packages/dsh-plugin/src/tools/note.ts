@@ -2,8 +2,9 @@
  * #region moduleContract
  * @purpose Write one note, or store one proposal when a child or an invisible scope cannot write it.
  * @scope The memory_note schema, the scope choice, the supersede targets, the write time, the review time, and
- *  the proposal payload, the target echoes, and the moved addresses.
+ *  the proposal payload and the target echoes.
  *  NOT: the row rules, the proposal table, and the console.
+ * @invariants A write places the note last in its scope, so no answer reports a shift of other notes.
  * @keywords memlens, tool, note, write, supersede, proposal, review
  * #endregion moduleContract
  */
@@ -11,7 +12,6 @@
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { defineTool, type ToolDefinition } from "@deepseek-ai/dsh-tools";
 import {
-	lastSlot,
 	MemlensError,
 	NOTE_KINDS,
 	normalizeScopeKey,
@@ -101,19 +101,14 @@ function noteAnswer(
 		};
 	}
 	const pos = saved.value.pos;
-	const last = lastSlot(memory.store, scope);
 	debug("Note saved", { event: "note", scope, pos });
 	const answer: MemoryNoteOutput = {
 		addr: renderAddress(scope, pos, null),
 		id: saved.value.id,
 		state: "live",
 	};
-	if (pos < last)
-		answer.moved = `moved: notes #${pos}..#${last - 1} of ${scope} are now #${pos + 1}..#${last}. Re-read with memory_map, or find a note with memory_find.`;
 	if (targets.length > 0)
-		answer.superseded = targets.map((row) =>
-			noteEcho({ ...row, pos: row.pos >= pos ? row.pos + 1 : row.pos }),
-		);
+		answer.superseded = targets.map((row) => noteEcho(row));
 	return answer;
 }
 // #endregion FUNC_noteAnswer
@@ -173,7 +168,6 @@ export function noteTool(
 							addr: { type: "string", required: true },
 							id: { type: "string", required: true },
 							state: { type: "string", const: "live", required: true },
-							moved: { type: "string" },
 							superseded: {
 								type: "array",
 								items: {
@@ -203,7 +197,6 @@ export function noteTool(
 								...(value.superseded ?? []).map(
 									(row) => `superseded ${renderEcho(row)}`,
 								),
-								...(value.moved ? [value.moved] : []),
 							].join("\n"),
 				),
 		},

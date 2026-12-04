@@ -19,6 +19,7 @@ import { renderAddress } from "../domain/address-form.js";
 import { parseDay } from "../domain/day.js";
 import type { IsoTime, NoteKind, ScopeKey } from "../types/primitives.js";
 import { reviewClause } from "./reads.js";
+import { slotOf } from "./rows.js";
 import type { Store } from "./store.js";
 import type { IndexHit } from "./types.js";
 
@@ -41,9 +42,8 @@ export const FIND_DEFAULT_LIMIT = 10;
 /** The greatest limit of a find. A caller that asks for more gets this many hits at most. */
 export const FIND_MAX_LIMIT = 50;
 
-/** The note columns of one hit. */
-const HIT_COLUMNS =
-	"n.id, n.scope, n.pos, n.ts, n.kind, n.body, n.longform, n.review_at";
+/** The note columns of one hit, with the slot of the row. */
+const HIT_COLUMNS = `n.id, n.scope, ${slotOf("n")} AS pos, n.ts, n.kind, n.body, n.longform, n.review_at`;
 
 /** The WHERE tail of the filters, with the values of its placeholders. */
 interface SqlTail {

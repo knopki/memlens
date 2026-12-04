@@ -17,6 +17,7 @@ import { Store } from "../src/store/store.js";
 import type { Node } from "../src/store/types.js";
 import {
 	joinText,
+	lineOf,
 	loadView,
 	nodeValid,
 	sliceOf,
@@ -49,8 +50,11 @@ interface Row {
 }
 
 const INSERT_NOTE = `INSERT INTO notes
-	(id, scope, pos, state, kind, body, longform, refs, ts, created_at, modified_at, review_at, v, v_content)
-	VALUES (?, ?, ?, ?, 'note', ?, ?, '[]', ?, ?, ?, NULL, ?, ?)`;
+	(id, scope, state, kind, body, longform, refs, ts, created_at, modified_at, review_at, v, v_content)
+	VALUES (?, ?, ?, 'note', ?, ?, '[]', ?, ?, ?, NULL, ?, ?)`;
+
+/** Give the id of the note of one slot, so the id order is the slot order. */
+const idOf = (pos: number): string => `id-${String(pos).padStart(4, "0")}`;
 
 function addNote(store: Store, row: Row): void {
 	const ts = row.ts ?? T0;
@@ -59,9 +63,8 @@ function addNote(store: Store, row: Row): void {
 		.handle()
 		.prepare(INSERT_NOTE)
 		.run(
-			`id-${row.pos}`,
+			idOf(row.pos),
 			SCOPE,
-			row.pos,
 			row.state ?? "live",
 			row.body,
 			row.longform ?? null,
@@ -165,15 +168,15 @@ describe("nodeValid", () => {
 		store
 			.handle()
 			.prepare(
-				"UPDATE notes SET body = 'changed', v_content = 'v2' WHERE pos = 0",
+				"UPDATE notes SET body = 'changed', v_content = 'v2' WHERE id = ?",
 			)
-			.run();
+			.run(idOf(0));
 		const changed = loadView(store.handle(), SCOPE);
 		expect(nodeValid(changed, changed.nodes[0] as Node)).toBe(false);
 		store
 			.handle()
-			.prepare("UPDATE notes SET state = 'hidden' WHERE pos = 0")
-			.run();
+			.prepare("UPDATE notes SET state = 'hidden' WHERE id = ?")
+			.run(idOf(0));
 		const hidden = loadView(store.handle(), SCOPE);
 		expect(nodeValid(hidden, hidden.nodes[0] as Node)).toBe(false);
 	});
@@ -233,8 +236,8 @@ describe("sliceOf", () => {
 		addPair(store, "stale pair");
 		store
 			.handle()
-			.prepare("UPDATE notes SET state = 'hidden' WHERE pos = 0")
-			.run();
+			.prepare("UPDATE notes SET state = 'hidden' WHERE id = ?")
+			.run(idOf(0));
 		const lines = sliceOf(loadView(store.handle(), SCOPE), 2);
 		expect(lines).toEqual([
 			{ kind: "record", pos: 1, from: T0, to: T0, body: body(1) },
@@ -248,9 +251,9 @@ describe("sliceOf", () => {
 		store
 			.handle()
 			.prepare(
-				"UPDATE notes SET body = 'changed', v_content = 'v2' WHERE pos = 0",
+				"UPDATE notes SET body = 'changed', v_content = 'v2' WHERE id = ?",
 			)
-			.run();
+			.run(idOf(0));
 		const lines = sliceOf(loadView(store.handle(), SCOPE), 2);
 		expect(lines[0]).toEqual({
 			kind: "temporary",
@@ -339,5 +342,29 @@ describe("joinText", () => {
 		const pair = joinText("a".repeat(600), "b".repeat(600));
 		expect(pair.fits).toBe(false);
 		expect(pair.text.length).toBeLessThanOrEqual(LINE_LIMIT);
+	});
+});
+
+describe("the date span of a range", () => {
+	it("runs from the earliest to the latest note time", () => {
+		const store = newStore();
+		// The March note has the older id, so the March time stands on the left of the range.
+		addNote(store, {
+			pos: 0,
+			body: "a fact of March",
+			ts: "2026-03-01T00:00:00.000Z",
+		});
+		addNote(store, {
+			pos: 1,
+			body: "a fact of January",
+			ts: "2026-01-01T00:00:00.000Z",
+		});
+		expect(
+			lineOf(loadView(store.handle(), SCOPE), { start: 0, level: 1 }),
+		).toMatchObject({
+			kind: "temporary",
+			from: "2026-01-01T00:00:00.000Z",
+			to: "2026-03-01T00:00:00.000Z",
+		});
 	});
 });
