@@ -2,18 +2,14 @@
 // Check that each markdown table renders: a header line, a separator line, and
 // the same number of cells in each row. A table that lost its header renders as
 // plain text, which no other check sees. A fenced block holds no table.
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import { listFiles } from "./files.mjs";
 
 const roots = ["README.md", "AGENTS.md", "docs", "packages"];
 
-/** List the markdown files below one path. */
-function files(path) {
-	if (statSync(path).isDirectory()) {
-		return readdirSync(path).flatMap((name) => files(join(path, name)));
-	}
-
-	return path.endsWith(".md") ? [path] : [];
+/** Tell whether one path is a markdown file. */
+function isMarkdown(path) {
+	return path.endsWith(".md");
 }
 
 /** Count the cells of one table line. An escaped pipe belongs to the text. */
@@ -94,7 +90,7 @@ function report(file, start, block) {
 	}
 }
 
-for (const file of roots.flatMap(files)) {
+for (const file of roots.flatMap((root) => listFiles(root, isMarkdown))) {
 	const lines = readFileSync(file, "utf8").split("\n");
 	let block = [];
 	let blockStart = 0;
