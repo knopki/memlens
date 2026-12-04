@@ -203,7 +203,7 @@ export function consoleActionRoute(
 ): unknown {
 	const action = text(fields, "action");
 	if (action === "compact") {
-		const job = prepareJob(host.store, scope, { scopeKeys: host.scopes });
+		const job = prepareJob(host.store, scope);
 		return {
 			inputs: job.inputs,
 			job: job.job,

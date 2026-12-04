@@ -1126,6 +1126,26 @@ describe("action route", () => {
 		).toEqual({ inputs: [], job: "", copies: 0, joins: 0 });
 	});
 
+	it.each<readonly ScopeKey[]>([["project:a"], ["project:a", "project:b"]])(
+		"keeps note positions in a compaction job with scopes %j",
+		(...scopes) => {
+			const store = newStore();
+			const host = { ...actionHost(store), scopes };
+			for (let pos = 0; pos < 4; pos += 1)
+				addNote(store, { pos, body: `note ${pos}`, longform: `detail ${pos}` });
+			const answer = consoleActionRoute(
+				host,
+				{ action: "compact" },
+				"project:a",
+			) as { job: string };
+			for (let pos = 0; pos < 4; pos += 1)
+				expect(answer.job).toContain(
+					`#${pos} 2026-11-10\nnote ${pos}\ndetail ${pos}`,
+				);
+			expect(answer.job).not.toContain("[project:");
+		},
+	);
+
 	it("answers the view with the host facts", async () => {
 		const store = newStore();
 		const host = {
