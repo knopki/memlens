@@ -53,6 +53,13 @@ const TIME = "2026-11-19T10:00:00.000Z";
 /** The statements of the load of one view: the slot index and the node keys. */
 const INDEX_READS = 2;
 
+/** The one statement that reads the texts of a run of adjacent slots. */
+const leafText =
+	/FROM notes WHERE scope = \? AND state = 'live' AND id >= \? AND id <= \? ORDER BY id/;
+
+/** The statement that reads the time and the body of one record line. */
+const recordRow = /SELECT ts, body FROM notes WHERE id = \?/;
+
 const dirs: string[] = [];
 
 afterAll(() => {
@@ -272,7 +279,9 @@ it("reads one head of one line per leaf under a temporary line, and no whole doc
 	const view = loadView(store.handle(), scope);
 	const watch = watchStatements(store);
 	expect(topLineOf(view)?.kind).toBe("temporary");
-	// Each leaf reads a body of at most 7 characters and a head that fills one line.
+	// One statement reads the leaves, and each leaf gives a body of at most 7 characters and a head
+	// that fills one line.
+	expect(reads(watch, leafText)).toHaveLength(1);
 	expect(watch.chars).toBeGreaterThan(0);
 	expect(watch.chars).toBeLessThan(count * (LINE_LIMIT + 8));
 });
@@ -365,15 +374,16 @@ it("reads each leaf under a temporary line once, and no list of rows", () => {
 		"record",
 		"record",
 	]);
-	// The six temporary lines cover 30 leaves, and the two newest lines are records.
-	const leaf = /FROM notes WHERE id = \?/;
-	expect(reads(watch, leaf)).toHaveLength(32);
+	// The six temporary lines cover 30 leaves, and the two newest lines are records. Each temporary
+	// line reads its leaves with one statement, and each record reads its own row.
+	expect(reads(watch, leafText)).toHaveLength(6);
+	expect(reads(watch, recordRow)).toHaveLength(2);
 	expect(reads(watch, /FROM nodes/)).toEqual([]);
-	// No list of rows follows the load.
-	expect(reads(watch, /ORDER BY/)).toEqual([]);
+	// No list of the whole scope follows the load.
+	expect(reads(watch, /FROM notes WHERE scope = \? ORDER BY id/)).toEqual([]);
 	// The second slice of the same view reads no leaf again.
 	sliceOf(view, 4);
-	expect(reads(watch, leaf)).toHaveLength(32);
+	expect(reads(watch, leafText)).toHaveLength(6);
 	expect(sliceOf(view, 4)).toEqual(sliceOf(loadView(store.handle(), scope), 4));
 });
 
