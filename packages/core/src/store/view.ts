@@ -232,16 +232,6 @@ function liveInIndex(index: Index, from: Pos, to: Pos): boolean {
 	return first < index.slots.length && (index.slots[first] ?? Infinity) < to;
 }
 
-// #region FUNC_noteAt
-/** @purpose Read one note row by the id of its slot, and give the note with that slot. */
-function noteAt(db: DatabaseSync, entry: Entry): Note | undefined {
-	const row = db
-		.prepare(`SELECT ${NOTE_COLUMNS} FROM notes WHERE id = ?`)
-		.get(entry.id);
-	return row === undefined ? undefined : noteFromRow(row, entry.pos);
-}
-// #endregion FUNC_noteAt
-
 // #region FUNC_recordAt
 /** @purpose Give the time and the body of one slot, or undefined. The first read of a slot loads its row. */
 function recordAt(state: State, pos: Pos): RecordRow | undefined {
@@ -381,23 +371,22 @@ export function nodeAt(
 /**
  * @purpose Give the live notes of one half-open slot range, so an open of a range reads rows only.
  * @invariants The result is in slot order. Hidden and deleted rows give no line.
- * @invariants The read takes the slot and the id of each note from the index.
+ * @invariants One statement reads the range, so its cost grows with the width of the range and not
+ *   with the size of the scope. The index gives the id of the first slot and of the last slot of the
+ *   range. The rank of a row gives its slot. The store has no slot column.
  */
 export function notesInRange(view: View, from: Pos, to: Pos): readonly Note[] {
 	const state = stateOf(view);
-	const notes: Note[] = [];
-	for (
-		let index = lowerBound(state.index.slots, from);
-		index < state.index.slots.length;
-		index++
-	) {
-		const pos = state.index.slots[index] ?? Infinity;
-		if (pos >= to) break;
-		const entry = state.index.notes.get(pos);
-		const note = entry === undefined ? undefined : noteAt(state.db, entry);
-		if (note !== undefined) notes.push(note);
-	}
-	return notes;
+	const first = state.index.notes.get(from);
+	const last = state.index.notes.get(Math.min(to - 1, state.index.total - 1));
+	if (first === undefined || last === undefined) return [];
+	return state.db
+		.prepare(
+			`SELECT ${NOTE_COLUMNS} FROM notes WHERE scope = ? AND id >= ? AND id <= ? ORDER BY id`,
+		)
+		.all(state.scope, first.id, last.id)
+		.map((row, at) => noteFromRow(row, from + at))
+		.filter((note) => note.state === "live");
 }
 // #endregion FUNC_notesInRange
 

@@ -39,6 +39,7 @@ import {
 	maintenanceOf,
 	nodeAt,
 	nodeValid,
+	notesInRange,
 	sliceOf,
 	textOfRange,
 	topLineOf,
@@ -374,6 +375,36 @@ it("reads each leaf under a temporary line once, and no list of rows", () => {
 	sliceOf(view, 4);
 	expect(reads(watch, leaf)).toHaveLength(32);
 	expect(sliceOf(view, 4)).toEqual(sliceOf(loadView(store.handle(), scope), 4));
+});
+
+it("reads one range of notes with one statement, whatever the width of the range", () => {
+	const store = newStore();
+	const scope: ScopeKey = "project:a";
+	addLive(store, scope, 64);
+	hide(store, `note-${scope}-5`);
+	hide(store, `note-${scope}-40`);
+	const view = loadView(store.handle(), scope);
+	const live = view.notes.filter((note) => note.state === "live");
+	const watch = watchStatements(store);
+	const range =
+		/FROM notes WHERE scope = \? AND id >= \? AND id <= \? ORDER BY id/;
+	// The whole scope, hidden slots inside the range, a hidden first slot, an end past the last
+	// slot, and a start past the last slot. Each row holds the count of the statements so far.
+	const ranges = [
+		{ from: 0, to: 64, statements: 1 },
+		{ from: 38, to: 42, statements: 2 },
+		{ from: 5, to: 6, statements: 3 },
+		{ from: 60, to: 70, statements: 4 },
+		{ from: 70, to: 80, statements: 4 },
+	];
+	for (const { from, to, statements } of ranges) {
+		expect(notesInRange(view, from, to)).toEqual(
+			live.filter((note) => note.pos >= from && note.pos < to),
+		);
+		expect(reads(watch, range)).toHaveLength(statements);
+	}
+	// No other statement reads a note row.
+	expect(reads(watch, /FROM notes/)).toHaveLength(4);
 });
 
 it("loads each list of the view on its first read", () => {
