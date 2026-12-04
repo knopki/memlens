@@ -23,7 +23,7 @@ repos:
         name: ste lint
         entry: pnpm run lint:docs
         language: system
-        files: \.(md|html)$
+        files: \.(md|feature|html)$
         pass_filenames: false
 
       - id: arch-export
