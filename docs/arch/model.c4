@@ -53,8 +53,8 @@ model {
 
       store = component 'Row store' {
         description '
-          Notes, slots, proposals, and metadata. Each write runs in one transaction.
-          A note keeps the rank of its time and id. A tombstone keeps its slot.
+          Notes, proposals, and metadata. Each write runs in one transaction.
+          The notes of a scope stand in the order of their ids. A tombstone keeps its place.
         '
       }
 
@@ -74,8 +74,8 @@ model {
       transfer = component 'Transfer' {
         description '
           JSONL import and export of full note state. The Markdown format is export-only.
-          The import ranks the incoming rows against the local rows of each touched scope.
-          One transaction then writes each final slot once.
+          A new row stands where its id sorts among the rows of its scope.
+          One transaction then writes each changed row once.
         '
       }
     }
@@ -161,7 +161,7 @@ model {
 
       noteRows = table 'notes' {
         description '
-          One row per note: the id, the scope, the slot, the body, the longform,
+          One row per note: the id, the scope, the body, the longform,
           the state, and the version. Current rows are the truth.
         '
       }

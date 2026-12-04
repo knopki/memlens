@@ -1,6 +1,7 @@
 # 0028. Agent note time
 
-Status: accepted.
+Status: accepted. [0029 Note order](0029-note-order.md) replaces the rule that the note time sets the
+position of a note.
 
 ## Context
 

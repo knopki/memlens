@@ -12,22 +12,42 @@
 # packages/core/tests/isolation.test.ts,
 # packages/dsh-plugin/tests/memory-context.test.ts,
 # packages/cli/tests/commands.test.ts
-# Decisions: ADR-0004, ADR-0006, ADR-0008, ADR-0020
+# Decisions: ADR-0004, ADR-0006, ADR-0008, ADR-0020, ADR-0029
 Feature: The row store
   The store keeps the memory as note rows in one SQLite database.
-  A slot gives the rank of the note key in its scope.
+  A slot gives the rank of the note `id` in its scope.
 
   Background:
     Given one open store
     And one profile over the scopes of the store
 
-  Scenario: A note takes the rank of its key as its slot
+  Scenario: A note with a past date takes the last slot
     Given notes of January, March, and April in one scope
     When a note of February arrives
-    Then the February note takes slot 1
-    And the March note takes slot 2
-    And the April note takes slot 3
-    And two notes of one `ts` order by `id`
+    Then the February note takes the last slot
+    And each other note keeps its slot
+
+  Scenario: A note with a future date changes no order at a later write
+    Given a note with a future date in the last slot of one scope
+    When a note of today arrives
+    Then the new note takes the last slot
+    And the note with the future date keeps its slot
+
+  Scenario: The notes of a scope stand in the order of their id values
+    Given notes of January, March, and April in one scope
+    When an import brings a note of February with an `id` between those of the January and the March notes
+    Then the imported note stands between the January note and the March note
+    And each note above it takes the next slot
+
+  Scenario: An amend of the note time keeps the slot
+    Given a note in the last slot of one scope
+    When an amend sets an earlier note time
+    Then the note keeps the last slot
+
+  Scenario: The date span of a range runs from the earliest to the latest note time
+    Given a first note of March and a second note of January in one range
+    When the view renders that scope
+    Then the range line gives the span from January to March
 
   Scenario: A hidden note keeps its slot and an import cannot restore it
     Given a note at slot 0 of one scope
@@ -98,7 +118,7 @@ Feature: The row store
     Given three notes with content in the source scope
     And one note in the destination scope
     When the operator runs the move command between these scopes
-    Then the destination holds all four notes in their key order
+    Then the destination holds all four notes in the order of their `id` values
     And each note keeps its id and state
     And the source holds no note with content
 

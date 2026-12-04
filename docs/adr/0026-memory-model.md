@@ -1,6 +1,7 @@
 # 0026. Memory model
 
-Status: accepted. This record replaces 0001.
+Status: accepted. This record replaces 0001. [0029 Note order](0029-note-order.md) replaces the slot
+rule and the rule of the numeric address.
 
 ## Context
 
