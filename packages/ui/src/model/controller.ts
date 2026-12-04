@@ -456,6 +456,8 @@ export function createConsoleController(
 	 * @invariants A newer generation stops the restore, so a replaced place runs no later step.
 	 * @invariants A place that the host rejects falls back to the first place once, so a removed
 	 * profile cannot leave a blank page.
+	 * @invariants The restore closes the open record dialog, so a save edits no record of the left
+	 * place.
 	 */
 	async function restore(route: Route, retry = true): Promise<void> {
 		const { target, ...fields } = route;
@@ -465,6 +467,7 @@ export function createConsoleController(
 			hits: [],
 			job: undefined,
 			jobError: "",
+			dialog: null,
 		});
 		console.debug("Console restore", {
 			event: "restore",
