@@ -169,15 +169,27 @@ describe("dedup", () => {
 		assert.equal(store.rev(), rev);
 	});
 
-	it("returns duplicate when both notes set a review time", () => {
+	it("returns duplicate when the review times differ", () => {
 		const { store } = fresh();
-		const review_at = addDaysAtTime(new Date(), 7);
-		const first = note(store, { ...BASE, body: "A stable fact.", review_at });
+		const first = note(store, {
+			...BASE,
+			body: "A stable fact.",
+			review_at: addDaysAtTime(new Date(), 7),
+		});
 		if (!first.ok) assert.fail(first.reason);
-		const again = note(store, { ...BASE, body: "A stable fact.", review_at });
+		const rev = store.rev();
+		const again = note(store, {
+			...BASE,
+			body: "A stable fact.",
+			review_at: addDaysAtTime(new Date(), 8),
+		});
 		assert.equal(again.ok, false);
-		if (!again.ok) assert.equal(again.reason, "duplicate");
+		if (!again.ok) {
+			assert.equal(again.reason, "duplicate");
+			assert.equal(again.value?.id, first.value.id);
+		}
 		assert.equal(count(store, "SELECT count(*) AS c FROM notes"), 1);
+		assert.equal(store.rev(), rev);
 	});
 
 	it("writes a note with the same body and another kind", () => {
