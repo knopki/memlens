@@ -75,13 +75,15 @@ function compactScope(input: CompactInput, io: CommandIo): ScopeKey {
 // #region FUNC_compactCommand
 /**
  * @purpose Start the tree build from the terminal, so the memory compacts without a model call.
- * @invariants The flag --answer applies one answer file. With no --answer, the command publishes
- *   each copy input and prints the job of the merge inputs.
+ * @invariants The flag --answer applies one answer file and needs --scope. With no --answer, the
+ *   command publishes each copy input and prints the job of the merge inputs.
  */
 export async function compactCommand(
 	input: CompactInput,
 	io: CommandIo,
 ): Promise<string> {
+	if (input.answer !== undefined && input.scope === undefined)
+		throw new MemlensError("Usage", "--answer needs --scope.");
 	const scope = compactScope(input, io);
 	const answer = input.answer;
 	debug("Compact start", {

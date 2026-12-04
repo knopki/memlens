@@ -1453,6 +1453,15 @@ describe("@memlens/cli commands", () => {
 		expect(after.out).not.toContain("#0-1");
 	});
 
+	it("refuses one answer file without --scope", async () => {
+		const test = makeEnv();
+		const answer = join(test.home, "answer.txt");
+		writeFileSync(answer, "#0-1: One line over both notes");
+		const refused = await run(test, "compact", "--answer", answer);
+		expect(refused.code).toBe(2);
+		expect(refused.err).toContain("--answer needs --scope.");
+	});
+
 	it("names a built range when one answer file applies twice", async () => {
 		const test = makeEnv();
 		for (const body of ["First", "Second"])
