@@ -111,6 +111,8 @@ export const de: Table = {
 	treeNodes: "Baumknoten",
 	mergeCandidates: "Zusammenführungskandidaten",
 	lineBudgets: "Zeilenbudgets",
+	budgetHere: "Aktiver Bereich",
+	budgetDirections: "Bereichsliste",
 	level: "Ebene",
 	nodes: "Knoten",
 	candidates: "Kandidaten",

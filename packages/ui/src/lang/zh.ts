@@ -106,6 +106,8 @@ export const zh: Table = {
 	treeNodes: "树节点",
 	mergeCandidates: "合并候选",
 	lineBudgets: "行预算",
+	budgetHere: "当前范围",
+	budgetDirections: "范围列表",
 	level: "层级",
 	nodes: "节点",
 	candidates: "候选",

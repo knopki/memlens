@@ -142,6 +142,8 @@ const en = {
 	treeNodes: "Tree nodes",
 	mergeCandidates: "Merge candidates",
 	lineBudgets: "Line budgets",
+	budgetHere: "Active scope",
+	budgetDirections: "Scope list",
 	level: "Level",
 	nodes: "Nodes",
 	candidates: "Candidates",

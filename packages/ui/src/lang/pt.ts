@@ -111,6 +111,8 @@ export const pt: Table = {
 	treeNodes: "Nós da árvore",
 	mergeCandidates: "Candidatos a mesclagem",
 	lineBudgets: "Orçamentos de linhas",
+	budgetHere: "Escopo atual",
+	budgetDirections: "Lista de escopos",
 	level: "Nível",
 	nodes: "Nós",
 	candidates: "Candidatos",

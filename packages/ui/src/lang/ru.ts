@@ -109,6 +109,8 @@ export const ru: Table = {
 	treeNodes: "Узлы дерева",
 	mergeCandidates: "Кандидаты на слияние",
 	lineBudgets: "Бюджеты строк",
+	budgetHere: "Текущая область",
+	budgetDirections: "Список областей",
 	level: "Уровень",
 	nodes: "Узлы",
 	candidates: "Кандидаты",

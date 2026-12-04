@@ -109,6 +109,8 @@ export const ja: Table = {
 	treeNodes: "ツリーのノード",
 	mergeCandidates: "統合の候補",
 	lineBudgets: "行の予算",
+	budgetHere: "現在のスコープ",
+	budgetDirections: "スコープ一覧",
 	level: "レベル",
 	nodes: "ノード",
 	candidates: "候補",
