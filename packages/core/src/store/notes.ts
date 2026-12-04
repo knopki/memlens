@@ -158,7 +158,6 @@ export function noteCheckedTx(tx: Tx, input: NoteInput): WriteResult<Note> {
 		split.body,
 		input.kind,
 		split.longform,
-		input.review_at ?? null,
 	);
 	if (duplicate) {
 		debug("Note duplicate", {

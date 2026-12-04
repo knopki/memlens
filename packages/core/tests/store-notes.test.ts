@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { afterAll, describe, it, vi } from "vitest";
-import { nowIso } from "../src/domain/time.js";
+import { addDaysAtTime, nowIso } from "../src/domain/time.js";
 import { uuidTime, uuidV7Text } from "../src/domain/uuid.js";
 import {
 	amend,
@@ -167,6 +167,17 @@ describe("dedup", () => {
 		}
 		assert.equal(count(store, "SELECT count(*) AS c FROM notes"), 1);
 		assert.equal(store.rev(), rev);
+	});
+
+	it("returns duplicate when both notes set a review time", () => {
+		const { store } = fresh();
+		const review_at = addDaysAtTime(new Date(), 7);
+		const first = note(store, { ...BASE, body: "A stable fact.", review_at });
+		if (!first.ok) assert.fail(first.reason);
+		const again = note(store, { ...BASE, body: "A stable fact.", review_at });
+		assert.equal(again.ok, false);
+		if (!again.ok) assert.equal(again.reason, "duplicate");
+		assert.equal(count(store, "SELECT count(*) AS c FROM notes"), 1);
 	});
 
 	it("writes a note with the same body and another kind", () => {

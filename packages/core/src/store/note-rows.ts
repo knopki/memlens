@@ -66,7 +66,7 @@ const COLUMNS = `n, ${NOTE_COLUMNS}`;
 
 const SELECT_ROW = `SELECT ${COLUMNS} FROM notes WHERE id = ?`;
 
-const SELECT_DUPLICATE = `SELECT ${COLUMNS} FROM notes WHERE scope = ? AND body = ? AND state = 'live' AND kind = ? AND longform IS ? AND review_at IS ? LIMIT 1`;
+const SELECT_DUPLICATE = `SELECT ${COLUMNS} FROM notes WHERE scope = ? AND body = ? AND state = 'live' AND kind = ? AND longform IS ? LIMIT 1`;
 
 /** The field values of one new note row, in the names of the note domain. */
 export interface NewRowCells {
@@ -207,11 +207,10 @@ export function findDuplicate(
 	body: string,
 	kind: NoteKind,
 	longform: string | null,
-	reviewAt: string | null,
 ): RawNote | undefined {
-	return db
-		.prepare(SELECT_DUPLICATE)
-		.get(scope, body, kind, longform, reviewAt) as RawNote | undefined;
+	return db.prepare(SELECT_DUPLICATE).get(scope, body, kind, longform) as
+		| RawNote
+		| undefined;
 }
 // #endregion FUNC_findDuplicate
 
