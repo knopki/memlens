@@ -683,14 +683,31 @@ describe("reads", () => {
 		addNote(store, { id: "d6", pos: 5, body: "six", review_at: "" });
 		const due = dueReviews(store, null, NOW);
 		assert.deepEqual(
-			due.map((note) => note.id),
-			["d5", "d1"],
+			due.map((note) => [note.id, note.pos]),
+			[
+				["d5", 4],
+				["d1", 0],
+			],
 		);
 		const capped = dueReviews(store, null, NOW, null, 1);
 		assert.deepEqual(
 			capped.map((note) => note.id),
 			["d5"],
 		);
+	});
+
+	it("uses the due index without a window over all notes", () => {
+		const store = newStore();
+		const db = store.handle();
+		const prepare = vi.spyOn(db, "prepare");
+		dueReviews(store, null, NOW);
+		const sql = prepare.mock.calls[0]?.[0];
+		prepare.mockRestore();
+		assert.equal(typeof sql, "string");
+		const plan = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(NOW, -1);
+		const details = plan.map((row) => String(row.detail)).join("\n");
+		assert.match(details, /SEARCH notes USING INDEX notes_due/);
+		assert.doesNotMatch(details, /CO-ROUTINE|SCAN notes/);
 	});
 
 	it("narrows the due rows by scopes and kind", () => {

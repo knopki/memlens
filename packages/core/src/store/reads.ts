@@ -7,8 +7,8 @@
  *   The journal rows.
  * @invariants The note reads give a row in any state. A hidden row is evidence, not content loss.
  * @invariants Each read uses one statement on the store handle. No read opens a long transaction.
- * @invariants A read computes the slot of each note: a bulk read uses one window over the scope,
- *   and a point read counts the earlier ids of the scope.
+ * @invariants A read computes the slot of each note. A full scope read uses one window.
+ *   Other reads count the earlier ids of the scope.
  * @keywords read, note, due, review, count, scope, directions, journal, rest
  * #endregion moduleContract
  */
@@ -154,8 +154,7 @@ export function dueReviews(
 	const rows = store
 		.handle()
 		.prepare(
-			`WITH ranked AS (SELECT ${RANKED_NOTE_COLUMNS} FROM notes)
-			SELECT ${NOTE_COLUMNS}, pos FROM ranked
+			`SELECT ${NOTE_ROW_COLUMNS} FROM notes
 			WHERE ${DUE_WHERE}${kind === null ? "" : " AND kind = ?"}${scopeNarrow(scopes)}
 			ORDER BY review_at, scope, id
 			LIMIT ?`,
