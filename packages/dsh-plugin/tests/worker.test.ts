@@ -220,6 +220,20 @@ describe("MemoryWorker", () => {
 		expect(llm.log.length).toBeGreaterThan(0);
 	});
 
+	it("does not throw from the timer after the store closes", () => {
+		vi.useFakeTimers();
+		const store = dirtyStore();
+		stores.push(store);
+		const root = new Context();
+		roots.push(root);
+		const llm = new StubLlm();
+		new MemoryWorker(root, store, inputs(), llm);
+		store.close();
+		expect(() => vi.advanceTimersByTime(10_000)).not.toThrow();
+		expect(llm.log).toHaveLength(0);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
 	it("starts a pass at the idle limit through fake time", async () => {
 		vi.useFakeTimers();
 		const store = new Store(mkdtempSync(join(tmpdir(), "memlens-worker-")));

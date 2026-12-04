@@ -150,6 +150,7 @@ function completeLines(text: string): string {
  * @invariants The worker holds one timer. Each arm replaces it, and the first arm fires ten seconds
  *  after activation.
  * @invariants A disposed worker starts no pass, answers no late model reply, and starts no timer.
+ * @invariants A store that is closed or cannot be read retires the worker, so no timer reads it again.
  * @invariants An inputs update applies to the next pass. The rate window, the running pass, and the
  *  retry wait keep their state.
  * @invariants The dirty count stays cached until the store change epoch moves, so a read-only call
@@ -503,7 +504,17 @@ export class MemoryWorker {
 			void this.run();
 			return;
 		}
-		if (this.dirtyCount() > 0) {
+		let dirty: number;
+		try {
+			dirty = this.dirtyCount();
+		} catch (error) {
+			// A closed or broken store gives no work. Retire the worker, so no timer reads it again.
+			this.lastError = error instanceof Error ? error.message : String(error);
+			this.record("error", `compaction trigger failed: ${this.lastError}`);
+			this.dispose();
+			return;
+		}
+		if (dirty > 0) {
 			void this.run();
 			return;
 		}
