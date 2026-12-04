@@ -468,6 +468,17 @@ describe("Memlens configuration that no read can take", () => {
 		root.memlens.reloadBase();
 		expect(memory.config.budget.here).toBe(9);
 	});
+
+	it("names the store that the host opened for a profile request", async () => {
+		const directory = mkdtempSync(
+			join(tmpdir(), "memlens-plugin-profile-store-"),
+		);
+		directories.push(directory);
+		const store = join(directory, "env-store");
+		const { root } = await composition(BASE_TOML, store);
+		expect(root.memlens.path).toBe(store);
+		expect(root.memlens.forProfile("default").config.store.path).toBe(store);
+	});
 });
 
 /** A minimal base file with the hooks that the tests replace. */
