@@ -95,8 +95,8 @@ function removeProposalExpiry(db: DatabaseSync): void {
  * @purpose Give each note its UUIDv7 id, so a store with legacy ids opens on the current build.
  * @invariants The step converts each legacy id with the deterministic copy rule, so two stores that
  *   hold one row keep merging by id.
- * @invariants The step rewrites each reference to a converted id: the supersede links, the proposal
- *   targets, and the journal targets.
+ * @invariants The step rewrites each id reference: the supersede links, the proposal targets,
+ *   the journal targets, and the payload of each open proposal.
  * @invariants A row with an id that is not a legacy id keeps its id.
  * @invariants The step keeps each note row, and the search index keeps its target.
  */
@@ -121,6 +121,13 @@ function convertNoteIds(db: DatabaseSync): void {
 		UPDATE journal SET target = (SELECT new FROM id_map WHERE old = target)
 			WHERE target IN (SELECT old FROM id_map);
 	`);
+	const rewrite = db.prepare(
+		"UPDATE proposals SET payload = replace(payload, ?, ?) WHERE closed = 0 AND instr(payload, ?) > 0",
+	);
+	let payloads = 0;
+	for (const [old, copy] of map)
+		payloads += Number(rewrite.run(old, copy, old).changes);
+	debug("Proposal payload ids rewritten", { event: "migrate", payloads });
 	db.exec("DROP TABLE id_map");
 }
 // #endregion FUNC_convertNoteIds
