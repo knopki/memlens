@@ -772,6 +772,25 @@ describe("restore", () => {
 		assert.equal(ftsCount(store, "restorecanaryzzq"), 1);
 	});
 
+	it("keeps one index text after a rebuild and an amend of the hidden note", () => {
+		const dir = mkdtempSync(join(tmpdir(), "memlens-notes-"));
+		dirs.push(dir);
+		const first = new Store(dir, "en");
+		const id = idOf(note(first, { ...BASE, body: "oldword fact" }));
+		hide(first, id, "No longer true.");
+		first.close();
+		// The rebuild must skip the hidden row because a restore inserts the current text
+		// with no check. A leftover entry keeps the old words of the row.
+		const second = new Store(dir, "zh");
+		stores.push(second);
+		amend(second, { id, body: "newword fact" });
+		const restored = restore(second, id, "Operator request.");
+		assert.equal(restored.state, "live");
+		assert.equal(restored.body, "newword fact");
+		assert.equal(ftsCount(second, "newword"), 1);
+		assert.equal(ftsCount(second, "oldword"), 0);
+	});
+
 	it("refuses each target that is not hidden and moves no clock", () => {
 		const { store } = fresh();
 		const live = idOf(note(store, { ...BASE, body: "A live fact." }));

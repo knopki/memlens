@@ -286,13 +286,18 @@ function indexTokenizer(db: DatabaseSync): string | null {
  * @invariants The caller compares the stored tokenizer before it opens a write transaction, so an
  *   open of a current store takes no write lock.
  * @invariants The rebuild reads the note rows of the store and calls no model.
+ * @invariants The rebuild indexes only the live rows with content, so a hidden or a cleared row
+ *   keeps no index row. A restore then inserts the current text with no second entry.
  */
 function rebuildIndex(db: DatabaseSync, language: string): void {
 	const tokenizer = tokenizerOf(language);
 	const stored = indexTokenizer(db);
 	db.exec("DROP TABLE IF EXISTS fts");
 	db.exec(FTS_SQL.replace("{tokenizer}", tokenizer));
-	db.exec("INSERT INTO fts(fts) VALUES ('rebuild')");
+	db.exec("INSERT INTO fts(fts) VALUES ('delete-all')");
+	db.exec(
+		"INSERT INTO fts(rowid, body, longform) SELECT n, body, longform FROM notes WHERE state = 'live' AND cleared = 0",
+	);
 	db.prepare("UPDATE meta SET value = ? WHERE key = 'fts_tokenizer'").run(
 		tokenizer,
 	);
