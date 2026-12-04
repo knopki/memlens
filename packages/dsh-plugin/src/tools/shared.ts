@@ -11,6 +11,7 @@ import { debuglog } from "node:util";
 import type { ContentBlock } from "@deepseek-ai/dsh-llm";
 import {
 	addDaysAtTime,
+	checkedScope as checkedStoreScope,
 	listed,
 	liveCounts,
 	MAX_ADD_DAYS,
@@ -18,7 +19,6 @@ import {
 	NOTE_KINDS,
 	type Note,
 	type NoteKind,
-	normalizeScopeKey,
 	renderAddress,
 	resolveTarget as resolveCoreTarget,
 	type ScopeKey,
@@ -223,7 +223,7 @@ export function listedInProfile(memory: AgentMemory, scope: ScopeKey): boolean {
 // #region FUNC_checkedScope
 /** @purpose Give one visible scope key, or refuse the scope with NotAllowed. */
 export function checkedScope(memory: AgentMemory, raw: string): ScopeKey {
-	const scope = normalizeScopeKey(raw) as ScopeKey;
+	const scope = checkedStoreScope(raw);
 	if (!listedInProfile(memory, scope))
 		throw new MemlensError("NotAllowed", `The scope ${scope} is not visible.`);
 	return scope;

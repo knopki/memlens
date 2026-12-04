@@ -763,6 +763,37 @@ describe("memory tools of one agent", () => {
 		).rejects.toThrow(/not visible/);
 	});
 
+	it("refuses a scope key that fails the grammar on each tool", async () => {
+		const record = seed("user:notes", "The visible record.");
+		const main = subject("main", "all");
+		const child = subject("child", "propose", { origin: "subagent" });
+
+		await expect(
+			call(main, "memory_find", { query: "record", scopes: ["work"] }),
+		).rejects.toThrow("The scope key is not valid.");
+		await expect(call(main, "memory_map", { scope: "work" })).rejects.toThrow(
+			"The scope key is not valid.",
+		);
+		await expect(
+			call(main, "memory_review", { scope: "work", reviewed: [record.pos] }),
+		).rejects.toThrow("The scope key is not valid.");
+		await expect(
+			call(main, "memory_forget", {
+				targets: [record.pos],
+				scope: "work",
+				reason: "The key is a typo.",
+			}),
+		).rejects.toThrow("The scope key is not valid.");
+		await expect(
+			call(child, "memory_note", {
+				body: "The child proposes one note.",
+				scope: "work",
+			}),
+		).rejects.toThrow("The scope key is not valid.");
+		expect(pending(host.store)).toEqual([]);
+		expect(scopeNotes(host.store, "user:notes")).toHaveLength(1);
+	});
+
 	it("finds no note when the profile matches no live scope", async () => {
 		seed("p:private", "The private decision.");
 		seed("p:work", "The work decision.");

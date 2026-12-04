@@ -107,6 +107,7 @@ export {
 } from "./scope-context.js";
 
 export { candidateCounts, candidates } from "./store/build.js";
+export { checkedScope } from "./store/note-rows.js";
 
 export {
 	amendWithSupersedes,
