@@ -13,6 +13,8 @@
  * @invariants A callback reports its error in the status line and does not reject.
  * @invariants A search scope that equals the scope of the model stays null, so the address holds
  * no redundant field.
+ * @invariants An open in the tree takes the scope of the opened record, so the tree holds the
+ * record of the inspector.
  * @invariants The runtime watch reads the runtime method only, so a live read reloads no view. It
  * writes no busy flag and no status text, so it does not block or clear an action.
  * @invariants One running watch holds one timer. A stop clears the timer and drops each later
@@ -758,6 +760,12 @@ export function createConsoleController(
 				const token = get().generation;
 				await openTarget(target, "none");
 				if (token !== get().generation) return;
+				// The tree and the live count follow the scope of the open record, so the host
+				// resolves the scope and the state takes it.
+				const opened = get().selection?.result;
+				if (opened?.kind === "entry" && opened.scope !== get().scope) {
+					set({ scope: opened.scope });
+				}
 				set({ screen: "tree" });
 				await loadView("push");
 			});
