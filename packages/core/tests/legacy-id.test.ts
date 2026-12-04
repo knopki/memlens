@@ -27,6 +27,11 @@ function legacyTime(id: string): number {
 }
 
 describe("the UUIDv7 copy of one legacy id", () => {
+	it("keeps the exact ids from the former uuid library", () => {
+		expect(ulidToUuid(FIRST)).toBe("01a1d704-304b-709f-82a9-c7863966f555");
+		expect(ulidToUuid(LATER)).toBe("01a1d704-d9ce-7eea-83e4-d3e41d23804a");
+	});
+
 	it("gives the canonical UUIDv7 form", () => {
 		expect(isUuid7(ulidToUuid(FIRST) ?? "")).toBe(true);
 	});

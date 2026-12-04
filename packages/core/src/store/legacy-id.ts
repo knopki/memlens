@@ -10,12 +10,10 @@
  * @invariants The copy is deterministic, so two stores that hold one row produce one id. Two copies
  *   of one millisecond keep the order of the top 74 random bits of their sources.
  * @invariants A text that is not a legacy id gives no copy.
- * @invariants The uuid library builds the copy, so this module lives in the store and not in the
- *   domain, which imports no package.
  * #endregion moduleContract
  */
 
-import { v7 } from "uuid";
+import { uuidV7Text } from "../domain/uuid.js";
 
 /** The shape of one legacy id: 26 characters of Crockford base32. */
 const ULID_PATTERN = /^[0-9A-HJKMNP-TV-Z]{26}$/;
@@ -45,17 +43,13 @@ export function ulidToUuid(id: string): string | null {
 		value = (value << 5n) | BigInt(digit);
 	}
 	const random = value & ((1n << RANDOM_BITS) - 1n);
-	const bytes = new Uint8Array(16);
-	bytes[10] = Number((random >> 46n) & 0x03n);
+	const bytes = new Uint8Array(6);
+	bytes[0] = Number((random >> 46n) & 0x03n);
 	let tail = random >> 6n;
-	for (let index = 15; index >= 11; index--) {
+	for (let index = 5; index >= 1; index--) {
 		bytes[index] = Number(tail & 0xffn);
 		tail >>= 8n;
 	}
-	return v7({
-		msecs: Number(value >> RANDOM_BITS),
-		seq: Number(random >> 48n),
-		random: bytes,
-	});
+	return uuidV7Text(Number(value >> RANDOM_BITS), Number(random >> 48n), bytes);
 }
 // #endregion FUNC_ulidToUuid

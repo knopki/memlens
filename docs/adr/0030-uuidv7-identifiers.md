@@ -8,13 +8,16 @@ The note id is the only identity across stores, and the slot of a note is the ra
 0029. The id is a ULID, and the store mints it from its clock. No standard library mints a ULID from
 an external clock, so the store carries its own codec.
 
-RFC 9562 defines UUIDv7 with the layout of a ULID: 48 bits of milliseconds, a counter, and random
-bits. The `uuid` library mints one from a given time and sequence, so the store clock can drive it.
+RFC 9562 defines UUIDv7 with 48 bits of milliseconds and 74 bits for a counter and random data.
+A small encoder can pack the store clock into this standard format.
 
 ## Decision
 
-The note id is a UUIDv7 that the `uuid` library mints from the clock of the store. The time part
-holds the physical milliseconds, and the sequence part holds the counter.
+The note id is a UUIDv7 that a local encoder mints from the clock of the store.
+The time part holds the physical milliseconds. The next 32 bits hold the counter, and 42 random bits follow.
+The encoder uses only Node.js builtins and keeps no state. The store clock owns the note order.
+
+A proposal id uses the same encoder with the system time and 74 random bits. It needs no counter.
 
 Each legacy id has its deterministic UUIDv7 copy. The copy holds the same time. Its sequence holds
 the top 32 random bits, and its tail holds the next 42. It drops the last 6 bits. The schema migration
@@ -28,7 +31,8 @@ export thus still merges by id. A format 2 file requires the UUIDv7 form of each
 
 Keep the ULID. The store keeps its own codec, and no library shares the format.
 
-Hand-roll the UUIDv7 mint. The `uuid` library gives the same layout with no house code.
+Use the `uuid` library. The store needs only its UUIDv7 encoder with an explicit time and sequence.
+A small local encoder meets this need without a package dependency.
 
 Use `crypto.randomUUIDv7` of Node.js. It mints from the system clock and keeps its counter in the
 process, so a restart inside one millisecond loses the order.

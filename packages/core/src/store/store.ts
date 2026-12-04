@@ -15,7 +15,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { debuglog } from "node:util";
-import { v7 } from "uuid";
+import { uuidV7Text } from "../domain/uuid.js";
 import { MemlensError } from "../types/errors.js";
 import type { Uuid } from "../types/primitives.js";
 import { type ClockState, parseVersion, tick, type Version } from "./clock.js";
@@ -241,7 +241,7 @@ export class Tx {
 	// #region METHOD_mintId
 	/**
 	 * @purpose Mint the identifier of one note from the clock of this transaction.
-	 * @invariants The uuid library builds a version 7 UUID: the time part holds the physical
+	 * @invariants The encoder builds a version 7 UUID: the time part holds the physical
 	 *   milliseconds of the clock, and the sequence part holds its counter. A new note thus has
 	 *   the greatest id of the store.
 	 * @invariants One publish mints at most one id. Two ids of one clock state hold no write order.
@@ -251,10 +251,7 @@ export class Tx {
 			throw new Error(
 				`The clock counter does not fit the note id: ${this.clock.counter}`,
 			);
-		return v7({
-			msecs: this.clock.physical,
-			seq: this.clock.counter,
-		}) as Uuid;
+		return uuidV7Text(this.clock.physical, this.clock.counter) as Uuid;
 	}
 	// #endregion METHOD_mintId
 
