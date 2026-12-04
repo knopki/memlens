@@ -125,7 +125,7 @@ interface Statements {
 	select: StatementSync;
 	insert: StatementSync;
 	update: StatementSync;
-	rowid: StatementSync;
+
 	ftsDelete: StatementSync;
 	ftsInsert: StatementSync;
 	proposals: StatementSync;
@@ -374,8 +374,9 @@ function applyPlan(db: DatabaseSync, sql: Statements, plan: Plan): void {
 		debug("Row merged", { event: "merge", scope: merged.scope });
 	}
 	for (const row of plan.inserts) {
-		sql.insert.run(...cellsOf(row, NOTE_COLUMN_LIST));
-		const n = Number(sql.rowid.get(row.id)?.n ?? 0);
+		const n = Number(
+			sql.insert.run(...cellsOf(row, NOTE_COLUMN_LIST)).lastInsertRowid,
+		);
 		if (row.state === "live" && !row.cleared)
 			sql.ftsInsert.run(n, row.body, row.longform);
 		debug("Row inserted", { event: "insert", scope: row.scope });
@@ -427,7 +428,6 @@ function statementsOf(db: DatabaseSync): Statements {
 		update: db.prepare(
 			`UPDATE notes SET ${SET_COLUMNS.map((column) => `${column} = ?`).join(", ")} WHERE id = ?`,
 		),
-		rowid: db.prepare("SELECT n FROM notes WHERE id = ?"),
 		ftsDelete: db.prepare(
 			"INSERT INTO fts(fts, rowid, body, longform) VALUES ('delete', ?, ?, ?)",
 		),
