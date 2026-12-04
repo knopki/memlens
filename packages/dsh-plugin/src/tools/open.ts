@@ -4,6 +4,7 @@
  * @scope The memory_open schema, the target parse, the longform window, and the child lines.
  *  NOT: the row rules, the longform limits, and the profile check.
  * @invariants A target with no scope names the active scope. A range gives its children.
+ * An entry with no document text gives no longform section.
  * #endregion moduleContract
  */
 
@@ -115,12 +116,13 @@ interface EntryText {
 
 function entryText(entry: EntryText): string {
 	const head = `${entry.addr}  ${entry.ts}  review ${entry.review_at ?? "never"}`;
+	const shown = entry.longform ?? "";
 	const document =
-		entry.longformChars === 0
+		shown === ""
 			? ""
 			: entry.longformTruncated
-				? `\n--- longform ${entry.longformChars} chars, next offset ${entry.longformOffset} ---\n${entry.longform ?? ""}`
-				: `\n--- longform ${entry.longformChars} chars ---\n${entry.longform ?? ""}`;
+				? `\n--- longform ${entry.longformChars} chars, next offset ${entry.longformOffset} ---\n${shown}`
+				: `\n--- longform ${entry.longformChars} chars ---\n${shown}`;
 	return `${head}\n${entry.body}${document}`;
 }
 

@@ -537,6 +537,24 @@ describe("memory tools of one agent", () => {
 		expect(render(main, "memory_open", {}, opened)).not.toContain("longform");
 	});
 
+	it("gives no longform section when the mode is none", async () => {
+		const main = subject("main", "all");
+		const saved = (await call(main, "memory_note", {
+			body: "A body only.",
+			longform: "w".repeat(5000),
+		})) as { addr: string };
+
+		const opened = (await call(main, "memory_open", {
+			target: saved.addr,
+			longform: "none",
+		})) as { longform?: string };
+		const text = render(main, "memory_open", { longform: "none" }, opened);
+
+		expect(opened.longform).toBeUndefined();
+		expect(text).toContain("A body only.");
+		expect(text).not.toContain("longform");
+	});
+
 	it("keeps the find limit", async () => {
 		for (let index = 0; index < 3; index += 1)
 			seed("user:notes", `The note number ${index}.`);

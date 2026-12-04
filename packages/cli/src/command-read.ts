@@ -213,9 +213,9 @@ function openPos(
 } {
 	const entry = openNote(record.scope, record, noLongform ? "none" : "all");
 	const document =
-		entry.longformChars === 0
+		entry.longform === undefined || entry.longform === ""
 			? ""
-			: `\n--- longform ${entry.longformChars} chars ---\n${entry.longform ?? ""}`;
+			: `\n--- longform ${entry.longformChars} chars ---\n${entry.longform}`;
 	const text = `${entry.addr}  ${dayOf(entry.ts)}  ${record.kind}  review ${entry.review_at ? dayOf(entry.review_at) : "never"}\n${entry.body}${document}`;
 	return { value: entry, text, scope: record.scope };
 }
