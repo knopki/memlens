@@ -4,6 +4,7 @@
  * @scope The two counters, the note-write reset, the limit check, and the injected line.
  * @scope NOT: the snapshot, the tools, and the compaction.
  * @invariants A counter counts from the session start, the last nudge, or the last note write.
+ * @invariants A turn end of another session gives no count and no reset.
  * @invariants The line holds `{n}`, and the count of that counter takes its place.
  * @invariants The line goes through injected context only. The memory snapshot holds none of it.
  * #endregion moduleContract
@@ -112,7 +113,8 @@ export function registerMemoryNudge(
 		counters.config = memory.config.nudge;
 		deliver(counters.onToolResult(exec.name, result.isError));
 	});
-	const session = agent.ctx.on("session/event", (_session, event) => {
+	const session = agent.ctx.on("session/event", (session, event) => {
+		if (session !== agent.session) return;
 		if (event.type === "turn/end") {
 			counters.config = memory.config.nudge;
 			deliver(counters.onTurnEnd());
