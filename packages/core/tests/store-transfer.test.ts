@@ -286,6 +286,21 @@ describe("file validation", () => {
 		);
 	});
 
+	it("refuses a note with a scope key that is not valid", () => {
+		const file = fileOf([
+			{
+				id: fixtureId("scpe"),
+				ts: "2026-01-01T00:00:00.000Z",
+				scope: "Work",
+				v: version(1),
+			},
+		]);
+		assert.throws(
+			() => importLines(makeStore(), file),
+			/A note scope key is not valid\./,
+		);
+	});
+
 	it("refuses a format 2 file with an id that is not a UUIDv7", () => {
 		const file = fileOf([
 			{ id: "note-1", ts: "2026-01-01T00:00:00.000Z", v: version(1) },

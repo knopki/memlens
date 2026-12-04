@@ -8,6 +8,7 @@
  */
 
 import { debuglog } from "node:util";
+import { validateScopeKey } from "../domain/scope.js";
 import { isUuid7 } from "../domain/uuid.js";
 import { MemlensError } from "../types/errors.js";
 import {
@@ -226,13 +227,14 @@ function versionsOf(
  * @purpose Read one JSON object as a note with the field limits of the table.
  * @invariants A missing content field takes the default of a tombstone.
  * @invariants A cleared row must be deleted, as the table constraint requires.
+ * @invariants An invalid scope key refuses the row, so no unreachable note enters the store.
  * @invariants An absent kind gives `note`, an absent cleared flag gives false, and absent refs give
  *   no ref. An absent text gives the empty text, and an absent date gives the row ts.
  */
 function parseRow(value: Record<string, unknown>): Row {
 	const base = {
 		id: requiredText(value.id, "id"),
-		scope: requiredText(value.scope, "scope") as ScopeKey,
+		scope: parseScope(value.scope),
 		ts: requiredText(value.ts, "ts"),
 		state: parseState(value.state),
 		cleared: parseCleared(value.cleared),
@@ -345,6 +347,13 @@ function optionalText(value: unknown): string | null {
 	if (typeof value !== "string")
 		throw new MemlensError("Data", "A note text field is not text.");
 	return value;
+}
+
+function parseScope(value: unknown): ScopeKey {
+	const scope = requiredText(value, "scope");
+	if (!validateScopeKey(scope))
+		throw new MemlensError("Data", "A note scope key is not valid.");
+	return scope;
 }
 
 function parseCleared(value: unknown): boolean {
