@@ -50,10 +50,10 @@ data. The open refuses a version above the build, a version below the earliest s
 version, and an invalid version.
 
 Each write runs in one transaction and keeps the note rows, the index rows, the node rows, and the
-journal row in step. The node cache is valid only while the keys of its children match the current
-rows. A change deletes each node row over the changed slot in the same transaction, so a stale
-summary cannot survive a write. The command `memlens repair` drops the invalid node rows, rebuilds
-the index on a drift, and prunes the journal.
+journal row in step. The node cache is valid only while the rows below it match the current rows, so
+a change of one child makes each ancestor invalid. A write deletes each node row over the changed
+slot in the same transaction, so a stale summary cannot survive a write. The command `memlens repair`
+drops the invalid node rows, rebuilds the index on a drift, and prunes the journal.
 
 The journal is an audit trail for a human. The command `memlens journal` prints its newest events.
 It holds no content, and no state path reads it.

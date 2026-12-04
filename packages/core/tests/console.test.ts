@@ -468,7 +468,55 @@ describe("console screens", () => {
 				summary: "pair summary",
 			},
 		]);
-		expect(catalog.catalogScopes).toEqual(["project:a"]);
+	});
+
+	it("shows a catalog line as pending when a range below its summary is stale", async () => {
+		const store = newStore();
+		addLive(store, 4);
+		addNode(store, {
+			level: 1,
+			start: 0,
+			summary: "left pair",
+			a_key: leafKey("project:a", 0),
+			b_key: leafKey("project:a", 1),
+		});
+		addNode(store, {
+			level: 1,
+			start: 2,
+			summary: "right pair",
+			a_key: leafKey("project:a", 2),
+			b_key: leafKey("project:a", 3),
+		});
+		addNode(store, {
+			level: 2,
+			start: 0,
+			summary: "root summary",
+			a_key: "build-1-0",
+			b_key: "build-1-2",
+		});
+		const before = await readConsole(
+			store,
+			config(),
+			"project:a",
+			NOW,
+			null,
+			"catalog",
+		);
+		expect(before.catalog?.[0]?.kind).toBe("summary");
+		store
+			.handle()
+			.prepare("UPDATE notes SET v_content = 'v-changed' WHERE id = ?")
+			.run(idOf("project:a", 1, NOW));
+		const after = await readConsole(
+			store,
+			config(),
+			"project:a",
+			NOW,
+			null,
+			"catalog",
+		);
+		expect(after.catalog?.[0]?.kind).toBe("temporary");
+		expect(after.catalogScopes).toEqual(["project:a"]);
 	});
 
 	it("puts one top line of each budgeted scope into the catalog", async () => {

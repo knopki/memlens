@@ -11,6 +11,8 @@
  * note and the head of its document, and never a whole document. One statement reads the texts of a
  * run of adjacent slots, so a line of any width costs one read for each run. The caller reads each
  * accessor before it ends the read that loaded the view.
+ * @invariants A node is valid only when each node below it is valid, so a change of a child makes
+ * each ancestor dirty. The answer of one node stays in the index of its load.
  * #endregion moduleContract
  */
 
@@ -86,6 +88,9 @@ interface Index {
 	readonly live: readonly Entry[];
 	readonly slots: readonly Pos[];
 	readonly total: Pos;
+
+	/** The validity answer of each node of the load, so the check of each ancestor costs one read. */
+	readonly valid: Map<string, boolean>;
 }
 
 /** The state of one view: its index, the handle of its load, and the rows that its accessors loaded. */
@@ -208,6 +213,7 @@ function buildIndex(db: DatabaseSync, scope: ScopeKey): Index {
 		live,
 		slots: live.map((entry) => entry.pos),
 		total: rows.length,
+		valid: new Map<string, boolean>(),
 	};
 }
 
@@ -348,39 +354,50 @@ function nodeRowAt(
 }
 // #endregion FUNC_nodeRowAt
 
-// #region FUNC_halfValid
+// #region FUNC_rangeValid
 /**
- * @purpose Check one half of a node against its child. A null half holds no live note, and a key
- * matches the current key of its child.
+ * @purpose Prove one half of a node against the rows below it, down to the live notes.
+ * @invariants A null key holds no live note. A leaf key matches the key of its note. A node key
+ *   matches the built version of its child row, and that row passes this rule in each half.
  */
-function halfValid(
+function rangeValid(
 	index: Index,
 	level: number,
 	start: number,
 	key: string | null,
 ): boolean {
 	if (key === null) return !liveInIndex(index, start, start + 2 ** level);
-	return level === 0
-		? index.notes.get(start)?.key === key
-		: index.nodes.get(nodeKey(level, start))?.built_v === key;
-}
-// #endregion FUNC_halfValid
-
-// #region FUNC_keysValid
-/** @purpose Prove that each half of one node still matches the rows of one index. */
-function keysValid(index: Index, node: NodeKeys): boolean {
-	const half = node.level - 1;
+	if (level === 0) return index.notes.get(start)?.key === key;
+	const child = index.nodes.get(nodeKey(level, start));
 	return (
-		halfValid(index, half, node.start, node.a_key) &&
-		halfValid(index, half, node.start + 2 ** half, node.b_key)
+		child !== undefined && child.built_v === key && subtreeValid(index, child)
 	);
 }
-// #endregion FUNC_keysValid
+// #endregion FUNC_rangeValid
+
+// #region FUNC_subtreeValid
+/**
+ * @purpose Prove one node and each node below it, so the answer of an ancestor covers the whole range.
+ * @invariants The answer of one node stays in the index of this load. A node is valid only when each
+ *   node below it is valid, so a change of a child makes each ancestor dirty.
+ */
+function subtreeValid(index: Index, node: NodeKeys): boolean {
+	const key = nodeKey(node.level, node.start);
+	const known = index.valid.get(key);
+	if (known !== undefined) return known;
+	const half = node.level - 1;
+	const verdict =
+		rangeValid(index, half, node.start, node.a_key) &&
+		rangeValid(index, half, node.start + 2 ** half, node.b_key);
+	index.valid.set(key, verdict);
+	return verdict;
+}
+// #endregion FUNC_subtreeValid
 
 // #region FUNC_nodeValid
 /** @purpose Prove one node row against the slot index and the node keys of one view. */
 export function nodeValid(view: View, node: Node): boolean {
-	return keysValid(stateOf(view).index, node);
+	return subtreeValid(stateOf(view).index, node);
 }
 // #endregion FUNC_nodeValid
 
@@ -402,7 +419,7 @@ function validNodeAt(
 	start: number,
 ): Node | undefined {
 	const keys = state.index.nodes.get(nodeKey(level, start));
-	if (keys === undefined || !keysValid(state.index, keys)) return undefined;
+	if (keys === undefined || !subtreeValid(state.index, keys)) return undefined;
 	return nodeRowAt(state, level, start);
 }
 // #endregion FUNC_validNodeAt
@@ -458,7 +475,7 @@ export function candidatesOf(view: View): Range[] {
 			if (start === previous) continue;
 			previous = start;
 			const node = index.nodes.get(nodeKey(level, start));
-			if (node === undefined || !keysValid(index, node))
+			if (node === undefined || !subtreeValid(index, node))
 				result.push({ level, start });
 		}
 	}
@@ -493,7 +510,7 @@ export function maintenanceOf(view: View): Maintenance {
 	for (const keys of index.nodes.values()) {
 		const row = at(keys.level);
 		row.nodes += 1;
-		if (!keysValid(index, keys)) row.dirty += 1;
+		if (!subtreeValid(index, keys)) row.dirty += 1;
 	}
 	const candidates = candidatesOf(view);
 	for (const range of candidates) at(range.level).candidates += 1;

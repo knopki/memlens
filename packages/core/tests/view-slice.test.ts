@@ -21,6 +21,7 @@ import {
 	nodeValid,
 	sliceOf,
 	topLineOf,
+	type View,
 } from "../src/store/view.js";
 import type { ScopeKey } from "../src/types/primitives.js";
 
@@ -208,6 +209,36 @@ describe("nodeValid", () => {
 			.run();
 		const nullHalf = loadView(store.handle(), SCOPE);
 		expect(nodeValid(nullHalf, nullHalf.nodes[0] as Node)).toBe(false);
+	});
+
+	it("refuses an ancestor of a changed note, down to the top", () => {
+		const store = newStore();
+		addLive(store, 4);
+		addPair(store);
+		addNode(store, {
+			level: 1,
+			start: 2,
+			summary: "right pair",
+			a_key: leafKey(2, body(2)),
+			b_key: leafKey(3, body(3)),
+		});
+		addNode(store, {
+			level: 2,
+			start: 0,
+			summary: "root",
+			a_key: "build-1-0",
+			b_key: "build-1-2",
+		});
+		const rootOf = (view: View): Node =>
+			view.nodes.find((row) => row.level === 2) as Node;
+		const view = loadView(store.handle(), SCOPE);
+		expect(nodeValid(view, rootOf(view))).toBe(true);
+		store
+			.handle()
+			.prepare("UPDATE notes SET v_content = 'v-changed' WHERE id = ?")
+			.run(idOf(1));
+		const changed = loadView(store.handle(), SCOPE);
+		expect(nodeValid(changed, rootOf(changed))).toBe(false);
 	});
 });
 
