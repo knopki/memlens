@@ -14,6 +14,7 @@
 
 import { execFileSync } from "node:child_process";
 import {
+	chmodSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -133,6 +134,42 @@ default = "user:notes"
 
 /** One base configuration that sees the project scopes only. */
 const WORK_CONFIG = baseConfig("work", '["project:{*,*/**}"]');
+
+describe("@memlens/cli base file read", () => {
+	it("fails the command and names the file when the read has no permission", async () => {
+		const test = makeEnv(WORK_CONFIG);
+		const path = join(test.home, "config", "memlens", "config.toml");
+		chmodSync(path, 0o000);
+		const answer = await run(
+			test,
+			"note",
+			"stray note",
+			"--scope",
+			"project:a",
+		);
+		expect(answer.code).toBe(1);
+		expect(answer.err).toContain(path);
+		expect(answer.out).not.toContain("saved");
+		expect(existsSync(join(test.home, "data"))).toBe(false);
+	});
+
+	it("fails the command when the config path holds a directory", async () => {
+		const test = makeEnv();
+		mkdirSync(join(test.home, "config", "memlens", "config.toml"), {
+			recursive: true,
+		});
+		const answer = await run(
+			test,
+			"note",
+			"stray note",
+			"--scope",
+			"project:a",
+		);
+		expect(answer.code).toBe(1);
+		expect(answer.err).toContain("EISDIR");
+		expect(existsSync(join(test.home, "data"))).toBe(false);
+	});
+});
 
 describe("@memlens/cli commands", () => {
 	it.each(["", " \t\n\r "])("rejects a blank note body %j", async (body) => {
