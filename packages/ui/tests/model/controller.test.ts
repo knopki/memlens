@@ -528,6 +528,19 @@ describe("console controller reset", () => {
 		});
 	});
 
+	it("closes the record dialog of the left place", async () => {
+		const h = harness({ open: async () => entryOf("project:alpha", 3) });
+		await h.call.editNote("project:alpha#3", false);
+		expect(h.state().dialog?.target).toBe("project:alpha#3");
+		await h.call.restore({
+			...DEFAULT_ROUTE,
+			profile: "default",
+			scope: "project:beta",
+		});
+		expect(h.state().scope).toBe("project:beta");
+		expect(h.state().dialog).toBeNull();
+	});
+
 	it("loads the view before the search of a place", async () => {
 		const h = harness();
 		await h.call.restore({
