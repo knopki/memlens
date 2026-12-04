@@ -17,34 +17,33 @@ views 'Use cases' {
   dynamic view note-write {
     title 'Note write'
     description '
-      The agent writes a note. The store ranks the note by its time and id.
-      A middle insert shifts the later slots. One transaction holds the whole write.
+      The agent writes a note. The store mints the greatest id of the store,
+      so the note stands last in its scope. One transaction holds the whole write.
     '
 
     agent -> memlens.plugin.tools 'calls memory_note'
-    memlens.plugin.tools -> memlens.core.store 'validates the fields and the rank'
-    memlens.core.store -> memlens.db 'one transaction: note row, slot shift, node delete'
+    memlens.plugin.tools -> memlens.core.store 'validates the fields'
+    memlens.core.store -> memlens.db 'one transaction: note row, node delete over the last slots'
     agent <- memlens.plugin.tools 'returns addresses and target echoes'
   }
 
   dynamic view import-run {
     title 'Import run'
     description '
-      The CLI imports one JSONL file. The import ranks each incoming row
-      against the local rows of its scope, in memory.
-      A new id lands between its key neighbors. A known id merges into its local row.
-      One transaction then writes each final slot once.
+      The CLI imports one JSONL file. A new id stands where it sorts among the
+      local rows of its scope, so the rows above it take the next slot.
+      A known id merges into its local row. One transaction then writes each change once.
     '
 
     memlens.cli.commands -> memlens.core.transfer 'imports the validated file'
-    memlens.core.transfer -> memlens.db 'reads the id, the time, and the slot of each local note of the touched scopes'
-    memlens.core.transfer -> memlens.core.transfer 'ranks the incoming rows into the key order of each scope' {
+    memlens.core.transfer -> memlens.db 'reads the local row of each incoming id'
+    memlens.core.transfer -> memlens.core.transfer 'merges each known id into its local row' {
       notes '
-        A content win moves the key or the scope of the local note.
-        A local note changes its slot only when a younger key lands below it.
+        A content win changes the content fields and the scope of the local note.
+        The note time of a row sets no order.
       '
     }
-    memlens.core.transfer -> memlens.db 'one transaction: each final slot once, the index rows, one node range delete per scope'
+    memlens.core.transfer -> memlens.db 'one transaction: new rows, merged rows, index rows, one node range delete per scope'
   }
 
   dynamic view compaction-pass {

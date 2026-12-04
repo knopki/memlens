@@ -56,12 +56,12 @@ for ASD-STE100 rule 1.8. The project approves each technical noun in this table.
 | compaction           | The process that builds a dirty node into a summary with model calls. It runs in the background.                                                                           |
 | supersede            | A newer note hides an older note and takes the link `superseded_by`. A merge keeps the link.                                                                         |
 | ULID                 | The identifier format of a note. It is unique, and it sorts by time.                                                                                                         |
-| pos                  | The slot of a note: the rank of its `(ts, id)` key over the note rows of its scope. A hidden note keeps its slot.                                                            |
+| pos                  | The slot of a note: the rank of its `id` over the note rows of its scope. A hidden note keeps its slot.                                                                      |
 | target               | The field of an op that names the record or the proposal for a change.                                                                                                       |
 | kind                 | The class of a note: `decision`, `preference`, `fact`, `gotcha`, `task`, or `note`.                                                                                          |
 | `live`               | The state of a record after a write with no proposal.                                                                                                                        |
 | `deleted`            | The state after redaction, including evidence from a sanitized note or amendment.                                                                                            |
-| ts                   | The content date of a note. An amend can change it, and the note keeps its slot while no other note lies between the two dates.                                               |
+| ts                   | The content date of a note. It is a label and a search filter, and it sets no order. An amend can change it.                                                                  |
 | record               | One note as a reader sees it: the row with its content, its state, and its times.                                                                                            |
 | `record state`       | The lifecycle value of a note row, in the order `live`, `hidden`, `deleted`.                                                                                                 |
 | hidden               | The state of a record after a `hide` op. The content stays.                                                                                                               |
@@ -122,8 +122,8 @@ for ASD-STE100 rule 1.8. The project approves each technical noun in this table.
 | tokenizer            | The FTS5 search tokenizer of the index. It follows the key `language`.                                                                                                       |
 | how-to               | The section of the slice that holds the policy text and the append text.                                                                                                     |
 | build input          | The exact child values that a build copies before its model call. The store compares them again before the publish.                                                          |
-| total                | One plus the greatest assigned position, or zero when no position exists. Records in the `hidden` and `deleted` states keep their positions.                                 |
-| root range           | The aligned range that starts at zero and covers every assigned position. Empty padding completes its power-of-two width.                                                    |
+| total                | The count of the note rows of a scope, or zero when the scope holds none. Records in the `hidden` and `deleted` states count.                                                |
+| root range           | The aligned range that starts at zero and covers every position of a scope. Empty padding completes its power-of-two width.                                                  |
 | jump                 | The sum of max(0, parent_level - 1 - neighbor_level) over the outer neighbors of a fold pair.                                                           |
 | console              | The screen set that a human uses to read and maintain the memory. The command `memlens ui` hosts it, and the plugin page hosts it in the side panel.                                          |
 | side panel           | The left area of the harness window. The plugin console opens there under one menu entry.                                                                                    |
@@ -131,9 +131,9 @@ for ASD-STE100 rule 1.8. The project approves each technical noun in this table.
 | message table        | The text of one language of the console. Every table holds every English key.                                                                                                |
 | temporary line       | One line of a range without a ready summary. Its text comes from the two child bodies, and the render stores no such node.                                                   |
 | bundle row           | One plugin entry in the harness configuration. A bundle row has an identifier and a module name.                                                                             |
-| note row             | One row of the notes table. It holds the content, the slot, the state, and the versions of one note.                                                                         |
+| note row             | One row of the notes table. It holds the content, the state, and the versions of one note.                                                                                   |
 | node row             | One row of the nodes table. It holds the summary of one aligned range and the validity keys of its halves.                                                                   |
-| slot                 | The integer position of a note inside its scope. It equals the rank of the `(ts, id)` key over all note rows.                                                                |
+| slot                 | The integer position of a note inside its scope. It equals the rank of the `id` of the note over all note rows of the scope.                                                 |
 | version              | One text `physical\|counter\|store_id` of the hybrid logical clock. Text order gives the total order.                                                                          |
 | schema version       | The integer `schema_version` in `meta`. It names the shape of the tables of one store.                                                                                       |
 | migration            | The change of the tables from an older schema version to the current one. The store runs it at open, in one transaction.                                                     |

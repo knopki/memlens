@@ -1,7 +1,7 @@
 # 0013. The tree model
 
 Status: accepted. [0020 Storage pivot](0020-storage-pivot.md) replaces the revision fields with the
-validity keys.
+validity keys. [0029 Note order](0029-note-order.md) replaces the period of a temporary line.
 
 ## Context
 

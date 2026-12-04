@@ -267,8 +267,8 @@ section`" .-> MemlensDb
 
 ### Note write
 
-The agent writes a note. The store ranks the note by its time and id.
-A middle insert shifts the later slots. One transaction holds the whole write.
+The agent writes a note. The store mints the greatest id of the store,
+so the note stands last in its scope. One transaction holds the whole write.
 
 ```mermaid
 ---
@@ -280,9 +280,9 @@ graph LR
   MemlensCoreStore@{ shape: rectangle, label: "Row store" }
   MemlensDb@{ shape: disk, label: "SQLite store" }
   Agent -. "`calls memory_note`" .-> MemlensPluginTools
-  MemlensPluginTools -. "`validates the fields and the rank`" .-> MemlensCoreStore
-  MemlensCoreStore -. "`one transaction: note row, slot shift, 
-node delete`" .-> MemlensDb
+  MemlensPluginTools -. "`validates the fields`" .-> MemlensCoreStore
+  MemlensCoreStore -. "`one transaction: note row, node delete 
+over the last slots`" .-> MemlensDb
   MemlensPluginTools -. "`returns addresses and target echoes`" .-> Agent
   classDef primary fill:#3b82f6,stroke:#2563eb,color:#eff6ff
   class MemlensPluginTools,MemlensCoreStore,MemlensDb primary
@@ -291,10 +291,9 @@ node delete`" .-> MemlensDb
 
 ### Import run
 
-The CLI imports one JSONL file. The import ranks each incoming row
-against the local rows of its scope, in memory.
-A new id lands between its key neighbors. A known id merges into its local row.
-One transaction then writes each final slot once.
+The CLI imports one JSONL file. A new id stands where it sorts among the
+local rows of its scope, so the rows above it take the next slot.
+A known id merges into its local row. One transaction then writes each change once.
 
 ```mermaid
 ---
@@ -305,13 +304,11 @@ graph LR
   MemlensCoreTransfer@{ shape: rectangle, label: "Transfer" }
   MemlensDb@{ shape: disk, label: "SQLite store" }
   MemlensCliCommands -. "`imports the validated file`" .-> MemlensCoreTransfer
-  MemlensCoreTransfer -. "`reads the id, the time, and the slot of 
-each local note of the touched scopes`" .-> MemlensDb
-  MemlensCoreTransfer -. "`ranks the incoming rows into the key 
-order of each scope`" .-> MemlensCoreTransfer
-  MemlensCoreTransfer -. "`one transaction: each final slot once, 
-the index rows, one node range delete 
-per scope`" .-> MemlensDb
+  MemlensCoreTransfer -. "`reads the local row of each incoming id`" .-> MemlensDb
+  MemlensCoreTransfer -. "`merges each known id into its local row`" .-> MemlensCoreTransfer
+  MemlensCoreTransfer -. "`one transaction: new rows, merged rows, 
+index rows, one node range delete per 
+scope`" .-> MemlensDb
   classDef primary fill:#3b82f6,stroke:#2563eb,color:#eff6ff
   class MemlensCliCommands,MemlensCoreTransfer,MemlensDb primary
   linkStyle 0,1,2,3 stroke:#8D8D8D,stroke-dasharray:8 4

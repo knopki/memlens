@@ -18,8 +18,8 @@ A **note** is one record of the memory: a `body` of 384 characters, and a `longf
 16 384 characters. The body becomes a leaf of the tree. The longform stays out of the tree and
 arrives only through `memory_open`.
 
-A **slot** is the position of a note in its scope, and a hidden or deleted note keeps its slot. A
-**node** is one summary row over an aligned range of slots. A **slice** is the set of lines of the
+A **slot** is the rank of a note by `id` in its scope, and a hidden or deleted note keeps its slot.
+A **node** is one summary row over an aligned range of slots. A **slice** is the set of lines of the
 tree. The **context text** is the rendered `<memory>` section of the agent prompt. The glossary
 holds the terms.
 
@@ -44,9 +44,9 @@ An open builds the index with the tokenizer of the `language` key when the store
 differs.
 
 An open reads the schema version from `meta`. A store behind the build migrates the tables in one
-transaction, and it keeps each note row and each slot. A failed migration keeps the earlier schema
-and the earlier data. The open refuses a version above the build, a version below the earliest
-schema, an absent version, and an invalid version.
+transaction, and it keeps each note row. A failed migration keeps the earlier schema and the earlier
+data. The open refuses a version above the build, a version below the earliest schema, an absent
+version, and an invalid version.
 
 Each write runs in one transaction and keeps the note rows, the index rows, the node rows, and the
 journal row in step. The node cache is valid only while the keys of its children match the current
@@ -64,26 +64,21 @@ defaults, and the console shows the error. A later valid file applies with no re
 
 ## Order and addresses
 
-A note keeps the immutable key `(ts, id)`, and its slot is the rank of that key among the note rows
-of its scope. A write of a past moment lands before the notes of a later moment. An insert in the middle
-shifts the later slots by one. A numeric address is not stable in time.
+The notes of a scope stand in the order of their `id` values. The slot of a note is its rank in that
+order, and the store keeps no slot column. A write inserts the note row, and the note stands where
+its `id` sorts. The import, the move, and a scope change follow the same order.
+See [ADR-0029](adr/0029-note-order.md).
 
-The store assigns the write time to agent notes and to notes from accepted proposals.
-See [ADR-0028](adr/0028-agent-note-time.md).
+The store mints the `id` from its clock, so a new note has the greatest `id` of the store and stands
+last. The `id` is a ULID, and it is the only cross-store identity.
 
-After a successful insert before the tail, `memory_note` appends one line to its answer:
-
-```text
-moved: notes #p..#q of {scope} are now #p+1..#q+1. Re-read with memory_map, or find a note with memory_find.
-```
-
-The values replace the placeholders. The old range starts at the new slot and ends one below the new maximum slot.
-The tool reads `MAX(pos)` once after the insert, across all states of that scope.
-
-The `id` is a ULID, and it is the only cross-store identity.
+The note time is a label and a search filter, and no write places a note by it. The store assigns the
+write time to agent notes and to notes from accepted proposals.
+See [ADR-0028](adr/0028-agent-note-time.md). The date span of a range runs from the earliest to the
+latest note time of its live notes.
 
 An address is `pos` or `scope#pos`. An `addr` from a tool answer holds the scope, so the agent need
-not remember one.
+not remember one. An address stays valid until a row with a smaller `id` enters the scope.
 
 A hidden note keeps its slot and its content, and it leaves the view. A redacted note keeps its
 row as a tombstone with no content. The redaction clears the body, the longform, the index row, the
@@ -133,10 +128,11 @@ The context text is one `<memory>` section with three parts: `<how-to>`, `<direc
 replaces the whole template, and the placeholders apply in it.
 
 The `<directions>` part holds one line for each of the newest scopes of the profile, from the oldest
-to the newest, within the directions budget. A scope ranks by the `ts` of its newest live note, and
-the age is the idle time of that note. A line has the form `[<key>] <age> <summary>`. The text is
-the summary of the top node of the scope. Every scope older than the budget becomes one comma list
-of keys with no description. A scope with no live note gives no line.
+to the newest, within the directions budget. A scope ranks by the `id` of its newest live note, and
+the age is the idle time since the store minted that `id`. A line has the form
+`[<key>] <age> <summary>`. The text is the summary of the top node of the scope. Every scope older
+than the budget becomes one comma list of keys with no description. A scope with no live note gives
+no line.
 
 The `<here>` part holds the frontier of the active scope. A leaf line has the form
 `#<pos> <YYYY-MM-DD> <body>`, and a range line has the form `#<a>-<b> <start>..<end> <summary>`,
@@ -178,8 +174,7 @@ Within each group, FTS5 rank sets the order, then the newest time, scope, and id
 A word with a leading minus excludes a note from both groups.
 A short positive or negative word under the trigram tokenizer uses literal containment, with the newest notes first within each group.
 
-A write carries the time of the note, and the write time is the default. The store ranks the note by
-that time.
+A write carries the time of the note, and the write time is the default. The note time sets no order.
 
 The answers of `memory_forget` and `memory_note` with `supersedes` echo each target: address, note day, kind, and body.
 The echo uses the target rows that the tool already reads. A proposed forget identifies its action as a proposal.
@@ -260,7 +255,7 @@ The default reason is `cli restore`. A target in any other state gives a `Data` 
 
 The command `move` moves all note rows with content from one scope to another in one transaction.
 Hidden and deleted rows with content move too, and each row keeps its state and `id`.
-Each moved row takes its destination slot from `(ts, id)`.
+Each moved row stands in the destination by its `id`.
 The write updates `modified_at`, `v`, and `v_content`, deletes the affected nodes, and records one journal entry with op `move` per note.
 
 Cleared rows stay in the source, and the command reports each source address.
@@ -270,7 +265,7 @@ Equal source and destination scopes give a moved count of zero without a write.
 
 The command `compact` gives the merge inputs of one scope as one job, and the flag `--answer`
 applies one answer file after the store rechecks each input. The command `export` writes JSONL of
-full note rows with a header. Proposals, summaries, and slots never travel. The
+full note rows with a header. Proposals and summaries never travel. The
 command `import` merges by `id`, by channel. Content and review merge by version.
 Lifecycle merges by maximum. Cleared merges by latch. The supersede link merges by the first
 write. A repeated import changes no
