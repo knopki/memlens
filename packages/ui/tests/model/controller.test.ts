@@ -935,6 +935,21 @@ describe("console controller compaction", () => {
 		expect(h.state().jobError).toBe("");
 	});
 
+	it("stamps the job with the scope that asked for it", async () => {
+		const gate = deferred<{ inputs: []; job: string }>();
+		const h = harness({ action: () => gate.promise });
+		const pending = h.call.prepareCompaction();
+		h.store.set({ scope: "project:beta" });
+		gate.resolve({ inputs: [], job: "task-1" });
+		await pending;
+		expect(h.state().job).toEqual({
+			inputs: [],
+			job: "task-1",
+			profile: "default",
+			scope: "project:alpha",
+		});
+	});
+
 	it("rejects an answer outside the job before the host call", async () => {
 		const input: BuildInput = {
 			range: { start: 0, level: 1 },
