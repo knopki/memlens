@@ -10,6 +10,8 @@
  * @invariants
  *  - The store path order is --store, then MEMLENS_STORE, then the base file.
  *  - A missing base file gives the default layer without a parser, and the CLI writes no file.
+ *  - A base file that exists but the read rejects fails the load. The error text reaches the
+ *    error stream of the binary.
  *  - Each runtime owns one row store and the visible scopes of its selected profile.
  *  - Scope rules take precedence over the automatic list: the Git remote, the repository name,
  *    the directory name, and the fallback key of `scope_default.default`.
@@ -70,12 +72,22 @@ export function loadCliBaseConfig(
 // #endregion FUNC_loadCliBaseConfig
 
 // #region FUNC_readCliFile
-/** @purpose Read one configuration file, and give null when the file is absent. */
+/**
+ * @purpose Read one configuration file, and give null only when the file is absent.
+ * @invariants A read that fails for another cause, for example no permission, throws. The caller
+ *   then reports the cause instead of loading the default layer in its place.
+ */
 export function readCliFile(path: string): string | null {
 	try {
 		return readFileSync(path, "utf8");
-	} catch {
-		return null;
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+		debug("Config file read rejected", {
+			event: "config-read-error",
+			path,
+			error: error instanceof Error ? error.message : String(error),
+		});
+		throw error;
 	}
 }
 // #endregion FUNC_readCliFile
