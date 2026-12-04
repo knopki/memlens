@@ -37,29 +37,6 @@ export function deleteCovering(
 }
 // #endregion FUNC_deleteCovering
 
-// #region FUNC_deleteRange
-/** @purpose Delete each node of a scope that intersects one slot range. */
-export function deleteRange(
-	db: DatabaseSync,
-	scope: ScopeKey,
-	from: number,
-	to: number,
-): number {
-	const result = db
-		.prepare(
-			"DELETE FROM nodes WHERE scope = ? AND start < ? AND start + (1 << level) > ?",
-		)
-		.run(scope, to, from);
-	debug("Nodes range delete", {
-		event: "range_delete",
-		from,
-		to,
-		deleted: result.changes,
-	});
-	return Number(result.changes);
-}
-// #endregion FUNC_deleteRange
-
 // #region FUNC_deleteFromRank
 /**
  * @purpose Delete each node of a scope that covers a slot at or above one slot.
