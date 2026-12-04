@@ -71,9 +71,6 @@ export interface Proposal {
 	readonly status: ProposalStatus;
 }
 
-/** The revision value of a read: the clock text of the read transaction. */
-export type StoreRev = string;
-
 /** One hit of the index. */
 export interface IndexHit {
 	readonly addr: string;
