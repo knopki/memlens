@@ -8,6 +8,8 @@
  *    error answer, and the backend context of one runtime.
  *  - NOT: routing, scope rules, and action semantics.
  * @invariants A request from a foreign host or origin gives NotAllowed.
+ * @invariants One answer gets one head. A failure after the answer closes the answer and writes no
+ *   second head.
  * #endregion moduleContract
  */
 
@@ -136,22 +138,37 @@ export async function readBody(request: IncomingMessage): Promise<Fields> {
 // #endregion FUNC_readBody
 
 // #region FUNC_send
-/** @purpose Write one JSON answer with its status. */
+/**
+ * @purpose Write one JSON answer with its status.
+ * @invariants The body is JSON text before the head, so a value that holds no JSON writes no head.
+ */
 export function send(
 	response: ServerResponse,
 	status: number,
 	value: unknown,
 ): void {
+	const body = JSON.stringify(value);
 	response.writeHead(status, {
 		"Content-Type": "application/json; charset=utf-8",
 	});
-	response.end(JSON.stringify(value));
+	response.end(body);
 }
 // #endregion FUNC_send
 
 // #region FUNC_respondError
-/** @purpose Map each command error to one HTTP status, so the client shows one message. */
+/**
+ * @purpose Map each command error to one HTTP status, so the client shows one message.
+ * @invariants An answer that the host already sent is closed, not sent again.
+ */
 export function respondError(response: ServerResponse, error: unknown): void {
+	if (response.headersSent) {
+		debug("Answer already sent", {
+			event: "sent",
+			code: error instanceof MemlensError ? error.code : "Internal",
+		});
+		response.end();
+		return;
+	}
 	const status =
 		error instanceof MemlensError
 			? error.code === "NotAllowed"
