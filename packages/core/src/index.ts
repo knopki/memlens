@@ -130,7 +130,6 @@ export {
 	directionsData,
 	type JournalRow,
 	journalRows,
-	lastSlot,
 	liveCounts,
 	newestScope,
 	scopeNotes,

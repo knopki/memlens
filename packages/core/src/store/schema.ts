@@ -8,6 +8,7 @@
  * @invariants The index carries the FTS5 secure-delete option, so a delete removes its tokens.
  * @invariants The meta rows hold schema_version, store_id, clock, and fts_tokenizer.
  * @invariants Schema changes and their version updates commit in one transaction.
+ * @invariants The notes table holds no slot column. The index on `(scope, id)` gives the note order.
  * @invariants The pragma busy_timeout waits for a lock inside the engine, and the wait stays within one
  *   second, so a caller resumes fast.
  * @invariants BEGIN runs once. A lock error stops the call with a Data error before the work starts.
@@ -38,6 +39,7 @@ const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [
 	widenKindCheck,
 	indexOpenProposalExpiry,
 	removeProposalExpiry,
+	removeNoteSlot,
 ];
 
 /** The schema version of this build. */
@@ -86,6 +88,60 @@ function removeProposalExpiry(db: DatabaseSync): void {
 }
 // #endregion FUNC_removeProposalExpiry
 
+// #region FUNC_removeNoteSlot
+/**
+ * @purpose Remove the slot column and its uniqueness rule from the notes table, and index the order
+ *   by `(scope, id)`.
+ * @invariants SQLite refuses a drop of a column of a unique constraint, so the step builds the
+ *   table beside it, copies each row, drops the old table, and renames the new one.
+ * @invariants The step keeps `n`, so the content row of the search index keeps its target.
+ * @invariants The step keeps each note row, each state, and each version.
+ * @invariants The step runs on a store of the earlier schema and on a store of the base schema.
+ */
+function removeNoteSlot(db: DatabaseSync): void {
+	db.exec(`
+		CREATE TABLE notes_next (
+			n             INTEGER PRIMARY KEY,
+			id            TEXT NOT NULL UNIQUE,
+			scope         TEXT NOT NULL,
+			state         TEXT NOT NULL CHECK (state IN ('live','hidden','deleted')),
+			cleared       INTEGER NOT NULL DEFAULT 0 CHECK (cleared IN (0,1)),
+			kind          TEXT NOT NULL DEFAULT 'note'
+				CHECK (kind IN ('decision','preference','fact','gotcha','task','note')),
+			body          TEXT NOT NULL DEFAULT '',
+			longform      TEXT,
+			refs          TEXT NOT NULL DEFAULT '[]',
+			superseded_by TEXT,
+			ts            TEXT NOT NULL,
+			created_at    TEXT NOT NULL,
+			modified_at   TEXT NOT NULL,
+			review_at     TEXT,
+			reviewed_at   TEXT,
+			session       TEXT NOT NULL DEFAULT '',
+			turn          TEXT NOT NULL DEFAULT '',
+			preset        TEXT NOT NULL DEFAULT '',
+			v             TEXT NOT NULL,
+			v_content     TEXT NOT NULL,
+			v_review      TEXT,
+			CHECK (cleared = 0 OR (state = 'deleted' AND body = '' AND longform IS NULL))
+		);
+		INSERT INTO notes_next (n, id, scope, state, cleared, kind, body, longform, refs,
+			superseded_by, ts, created_at, modified_at, review_at, reviewed_at, session, turn,
+			preset, v, v_content, v_review)
+			SELECT n, id, scope, state, cleared, kind, body, longform, refs, superseded_by, ts,
+				created_at, modified_at, review_at, reviewed_at, session, turn, preset, v,
+				v_content, v_review
+			FROM notes;
+		DROP TABLE notes;
+		ALTER TABLE notes_next RENAME TO notes;
+		CREATE INDEX IF NOT EXISTS notes_dedupe ON notes (scope, body) WHERE state = 'live';
+		CREATE INDEX IF NOT EXISTS notes_due ON notes (review_at)
+			WHERE state = 'live' AND review_at IS NOT NULL;
+		CREATE INDEX IF NOT EXISTS notes_order ON notes (scope, id);
+	`);
+}
+// #endregion FUNC_removeNoteSlot
+
 /** The tokenizer of each language that the default does not serve. Only zh and ja use trigram. */
 const TOKENIZERS: Record<string, string> = {
 	zh: "trigram",
@@ -109,7 +165,6 @@ const SCHEMA_SQL = `
 			n             INTEGER PRIMARY KEY,
 			id            TEXT NOT NULL UNIQUE,
 			scope         TEXT NOT NULL,
-			pos           INTEGER NOT NULL,
 			state         TEXT NOT NULL CHECK (state IN ('live','hidden','deleted')),
 			cleared       INTEGER NOT NULL DEFAULT 0 CHECK (cleared IN (0,1)),
 			kind          TEXT NOT NULL CHECK (kind IN ('decision','preference','fact','task','note')),
@@ -128,9 +183,9 @@ const SCHEMA_SQL = `
 			v             TEXT NOT NULL,
 			v_content     TEXT NOT NULL,
 			v_review      TEXT,
-			CHECK (cleared = 0 OR (state = 'deleted' AND body = '' AND longform IS NULL)),
-			UNIQUE (scope, pos)
+			CHECK (cleared = 0 OR (state = 'deleted' AND body = '' AND longform IS NULL))
 		);
+		CREATE INDEX IF NOT EXISTS notes_order ON notes (scope, id);
 		CREATE INDEX IF NOT EXISTS notes_dedupe ON notes (scope, body) WHERE state = 'live';
 		CREATE INDEX IF NOT EXISTS notes_due ON notes (review_at)
 			WHERE state = 'live' AND review_at IS NOT NULL;

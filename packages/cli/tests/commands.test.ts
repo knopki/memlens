@@ -201,8 +201,9 @@ describe("@memlens/cli commands", () => {
 			expect(hits).toHaveLength(3);
 			expect((await run(test, "check")).code).toBe(0);
 			const after = snapshot();
+			// The cleared row is now the only row of the source, so its slot is 0.
 			expect((await run(test, "move", src, dst)).out).toBe(
-				`moved 0 notes from ${src} to ${dst}\nskipped cleared ${src}#2\n`,
+				`moved 0 notes from ${src} to ${dst}\nskipped cleared ${src}#0\n`,
 			);
 			expect((await run(test, "move", dst, dst)).out).toBe(
 				`moved 0 notes from ${dst} to ${dst}\n`,
@@ -800,9 +801,12 @@ describe("@memlens/cli commands", () => {
 			"2026-01-02T03:04:05Z",
 		);
 		expect(backdated.code).toBe(0);
-		expect(backdated.out).toContain("saved project:acme/x#0");
-		const opened = await run(test, "open", "project:acme/x#0", "--json");
+		// The note time places no note, so the backdated note takes the last slot.
+		expect(backdated.out).toContain("saved project:acme/x#1");
+		const opened = await run(test, "open", "project:acme/x#1", "--json");
 		expect(JSON.parse(opened.out).ts).toBe("2026-01-02T03:04:05.000Z");
+		const first = await run(test, "open", "project:acme/x#0", "--json");
+		expect(JSON.parse(first.out).body).toBe("Later fact");
 		const bad = await run(test, "note", "No date", "--ts", "yesterday");
 		expect(bad.code).toBe(2);
 		expect(bad.err).toContain("--ts");
@@ -1020,7 +1024,7 @@ describe("@memlens/cli commands", () => {
 		const db = new DatabaseSync(join(dir, "memlens.db"));
 		const target = db
 			.prepare(
-				"SELECT state, superseded_by FROM notes WHERE scope = ? AND pos = 0",
+				"SELECT state, superseded_by FROM notes WHERE scope = ? ORDER BY id LIMIT 1",
 			)
 			.get("project:acme/x");
 		db.close();

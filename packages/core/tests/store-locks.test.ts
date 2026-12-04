@@ -127,7 +127,7 @@ function holdScript(path: string, holdMs: number | null): string {
 `;
 }
 
-const INSERT_NOTE = `INSERT INTO notes (id, scope, pos, state, cleared, kind, body, longform, refs, ts, created_at, modified_at, v, v_content) VALUES (?, ?, 0, 'live', 0, 'note', ?, NULL, '[]', ?, ?, ?, 'v', 'v')`;
+const INSERT_NOTE = `INSERT INTO notes (id, scope, state, cleared, kind, body, longform, refs, ts, created_at, modified_at, v, v_content) VALUES (?, ?, 'live', 0, 'note', ?, NULL, '[]', ?, ?, ?, 'v', 'v')`;
 
 /** @purpose Name a child that writes one note row, and commits it after the parent starts a write. */
 function insertScript(input: {

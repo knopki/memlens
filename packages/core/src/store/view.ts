@@ -6,10 +6,11 @@
  * the candidate ranges, the maintenance counts, the join text, and the slice lines.
  * NOT: model calls, node publication, and the store lock.
  * @invariants A read of the view uses the one handle of the caller and opens no long transaction.
- * The load reads the slot index and the node keys. A document or a summary loads on the first read
- * of its row. A line reads the body of a note and the head of its document, and never a whole
- * document. The caller reads each accessor before it ends the read that loaded the view.
- * @keywords view, frontier, slice, node, note, validity, join, temporary, slot, lazy
+ * The load reads the slot index and the node keys, and it computes each slot with one window over
+ * the scope. A document or a summary loads on the first read of its row. A line reads the body of a
+ * note and the head of its document, and never a whole document. The caller reads each accessor
+ * before it ends the read that loaded the view.
+ * @keywords view, frontier, slice, node, note, validity, join, temporary, slot, lazy, rank
  * #endregion moduleContract
  */
 
@@ -24,9 +25,15 @@ import {
 	noteText,
 	topRangeOf,
 } from "../domain/tree.js";
-import type { ScopeKey } from "../types/primitives.js";
+import type { ScopeKey, Ulid } from "../types/primitives.js";
 import type { Lines, Pos, Range, SliceLine } from "../types/tree.js";
-import { NOTE_COLUMNS, nodeFromRow, noteFromRow, nullable } from "./rows.js";
+import {
+	NOTE_COLUMNS,
+	nodeFromRow,
+	noteFromRow,
+	nullable,
+	RANKED_NOTE_COLUMNS,
+} from "./rows.js";
 import type { Node, Note, NoteState } from "./types.js";
 
 const debug = debuglog("memlens:view");
@@ -46,9 +53,10 @@ export interface View {
 const NODE_COLUMNS =
 	"scope, level, start, summary, ts_from, ts_to, built_v, a_key, b_key";
 
-/** One slot of the index: the state, the time, and the validity key of its occupant, without its document. */
+/** One slot of the index: the id, the state, the time, and the validity key of its occupant, without its document. */
 interface Entry {
 	readonly pos: Pos;
+	readonly id: Ulid;
 	readonly state: NoteState;
 	readonly ts: string;
 	readonly key: string;
@@ -68,7 +76,7 @@ interface RecordRow {
  * that the limit can show below the body and the newline. The query reads a document with an
  * embedded NUL as a whole, because substr stops at a NUL.
  */
-const NOTE_TEXT_SQL = `SELECT body, CASE WHEN instr(CAST(longform AS BLOB), x'00') > 0 THEN longform ELSE substr(longform, 1, max(1, ? - length(body) - 1)) END AS head FROM notes WHERE scope = ? AND pos = ?`;
+const NOTE_TEXT_SQL = `SELECT body, CASE WHEN instr(CAST(longform AS BLOB), x'00') > 0 THEN longform ELSE substr(longform, 1, max(1, ? - length(body) - 1)) END AS head FROM notes WHERE id = ?`;
 
 /** The slot index and the node keys of one scope, as the load of the view reads them. */
 interface Index {
@@ -123,10 +131,10 @@ export function loadView(db: DatabaseSync, scope: ScopeKey): View {
 		get notes(): readonly Note[] {
 			noteList ??= db
 				.prepare(
-					`SELECT ${NOTE_COLUMNS} FROM notes WHERE scope = ? ORDER BY pos`,
+					`SELECT ${RANKED_NOTE_COLUMNS} FROM notes WHERE scope = ? ORDER BY id`,
 				)
 				.all(scope)
-				.map(noteFromRow);
+				.map((row) => noteFromRow(row, Number(row.pos)));
 			return noteList;
 		},
 		get nodes(): readonly Node[] {
@@ -162,13 +170,14 @@ function buildIndex(db: DatabaseSync, scope: ScopeKey): Index {
 	const live: Entry[] = [];
 	const rows = db
 		.prepare(
-			"SELECT pos, state, ts, v_content FROM notes WHERE scope = ? ORDER BY pos",
+			`SELECT id, state, ts, v_content, ROW_NUMBER() OVER (PARTITION BY scope ORDER BY id) - 1 AS pos FROM notes WHERE scope = ? ORDER BY id`,
 		)
 		.all(scope);
 	for (const row of rows) {
 		const state = String(row.state) as NoteState;
 		const entry: Entry = {
 			pos: Number(row.pos),
+			id: String(row.id) as Ulid,
 			state,
 			ts: String(row.ts),
 			key: leafKeyOf(String(row.v_content), state),
@@ -192,13 +201,12 @@ function buildIndex(db: DatabaseSync, scope: ScopeKey): Index {
 		};
 		nodes.set(nodeKey(keys.level, keys.start), keys);
 	}
-	const last = rows.at(-1);
 	return {
 		notes,
 		nodes,
 		live,
 		slots: live.map((entry) => entry.pos),
-		total: last === undefined ? 0 : Number(last.pos) + 1,
+		total: rows.length,
 	};
 }
 
@@ -211,7 +219,7 @@ function stateOf(view: View): State {
 
 // #region FUNC_totalOf
 /**
- * @purpose Give the assigned extent of one scope: one above the greatest slot in any state.
+ * @purpose Give the extent of one scope: the count of its note rows in any state.
  * @invariants An empty scope gives zero. Hidden and deleted rows still count.
  */
 export function totalOf(view: View): Pos {
@@ -224,13 +232,27 @@ function liveInIndex(index: Index, from: Pos, to: Pos): boolean {
 	return first < index.slots.length && (index.slots[first] ?? Infinity) < to;
 }
 
+// #region FUNC_noteAt
+/** @purpose Read one note row by the id of its slot, and give the note with that slot. */
+function noteAt(db: DatabaseSync, entry: Entry): Note | undefined {
+	const row = db
+		.prepare(`SELECT ${NOTE_COLUMNS} FROM notes WHERE id = ?`)
+		.get(entry.id);
+	return row === undefined ? undefined : noteFromRow(row, entry.pos);
+}
+// #endregion FUNC_noteAt
+
 // #region FUNC_recordAt
 /** @purpose Give the time and the body of one slot, or undefined. The first read of a slot loads its row. */
 function recordAt(state: State, pos: Pos): RecordRow | undefined {
 	if (!state.recordRows.has(pos)) {
-		const row = state.db
-			.prepare("SELECT ts, body FROM notes WHERE scope = ? AND pos = ?")
-			.get(state.scope, pos);
+		const entry = state.index.notes.get(pos);
+		const row =
+			entry === undefined
+				? undefined
+				: state.db
+						.prepare("SELECT ts, body FROM notes WHERE id = ?")
+						.get(entry.id);
 		state.recordRows.set(
 			pos,
 			row === undefined
@@ -249,11 +271,12 @@ function recordAt(state: State, pos: Pos): RecordRow | undefined {
  * loads the body and the head of the document, and the cache holds that text only.
  */
 function noteTextAt(state: State, pos: Pos, limit: number): string {
-	if (state.index.notes.get(pos)?.state !== "live") return "";
+	const entry = state.index.notes.get(pos);
+	if (entry?.state !== "live") return "";
 	const key = `${pos}:${limit}`;
 	let text = state.textRows.get(key);
 	if (text === undefined) {
-		const row = state.db.prepare(NOTE_TEXT_SQL).get(limit, state.scope, pos);
+		const row = state.db.prepare(NOTE_TEXT_SQL).get(limit, entry.id);
 		text =
 			row === undefined
 				? ""
@@ -358,15 +381,23 @@ export function nodeAt(
 /**
  * @purpose Give the live notes of one half-open slot range, so an open of a range reads rows only.
  * @invariants The result is in slot order. Hidden and deleted rows give no line.
+ * @invariants The read takes the slot and the id from the index, so it needs no slot column.
  */
 export function notesInRange(view: View, from: Pos, to: Pos): readonly Note[] {
 	const state = stateOf(view);
-	return state.db
-		.prepare(
-			`SELECT ${NOTE_COLUMNS} FROM notes WHERE scope = ? AND state = 'live' AND pos >= ? AND pos < ? ORDER BY pos`,
-		)
-		.all(state.scope, from, to)
-		.map(noteFromRow);
+	const notes: Note[] = [];
+	for (
+		let index = lowerBound(state.index.slots, from);
+		index < state.index.slots.length;
+		index++
+	) {
+		const pos = state.index.slots[index] ?? Infinity;
+		if (pos >= to) break;
+		const entry = state.index.notes.get(pos);
+		const note = entry === undefined ? undefined : noteAt(state.db, entry);
+		if (note !== undefined) notes.push(note);
+	}
+	return notes;
 }
 // #endregion FUNC_notesInRange
 
@@ -495,17 +526,28 @@ export function joinText(
 }
 // #endregion FUNC_joinText
 
+// #region FUNC_periodOf
+/**
+ * @purpose Give the date span of one range from its live notes.
+ * @invariants The span runs from the earliest note time of the range to the latest note time. A range
+ *   with no live note gives an empty span.
+ */
 function periodOf(
 	index: Index,
 	range: Range,
 ): { readonly from: string; readonly to: string } {
-	const first = lowerBound(index.slots, range.start);
-	const last = lowerBound(index.slots, range.start + 2 ** range.level) - 1;
-	return {
-		from: index.live[first]?.ts ?? "",
-		to: index.live[last]?.ts ?? "",
-	};
+	const start = lowerBound(index.slots, range.start);
+	const end = lowerBound(index.slots, range.start + 2 ** range.level);
+	let from = "";
+	let to = "";
+	for (let cursor = start; cursor < end; cursor++) {
+		const ts = index.live[cursor]?.ts ?? "";
+		if (from === "" || ts < from) from = ts;
+		if (to === "" || ts > to) to = ts;
+	}
+	return { from, to };
 }
+// #endregion FUNC_periodOf
 
 // #region FUNC_lineOf
 /**

@@ -23,7 +23,6 @@ import {
 	countDueReviews,
 	directionsData,
 	dueReviews,
-	lastSlot,
 	liveCounts,
 	newestScope,
 	scopeNotes,
@@ -79,8 +78,8 @@ interface Row {
 }
 
 const INSERT_NOTE = `INSERT INTO notes
-	(id, scope, pos, state, kind, body, longform, refs, ts, created_at, modified_at, review_at, v, v_content)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+	(id, scope, state, kind, body, longform, refs, ts, created_at, modified_at, review_at, v, v_content)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
 function addNote(store: Store, row: Row): void {
 	store
@@ -89,7 +88,6 @@ function addNote(store: Store, row: Row): void {
 		.run(
 			row.id,
 			row.scope ?? "p:x",
-			row.pos,
 			row.state ?? "live",
 			row.kind ?? "note",
 			row.body,
@@ -660,8 +658,6 @@ describe("reads", () => {
 		assert.equal(byId(store, "absent"), null);
 		const scoped = byAddress(store, "p:x", 0);
 		assert.equal(scoped?.id, "n1");
-		const first = byAddress(store, null, 0);
-		assert.equal(first?.scope, "p:a");
 		assert.equal(byAddress(store, "p:x", 9), null);
 	});
 
@@ -797,16 +793,6 @@ describe("reads", () => {
 		);
 	});
 
-	it("gives the greatest slot in use of one scope", () => {
-		const store = newStore();
-		assert.equal(lastSlot(store, "p:x" as ScopeKey), 0);
-		addNote(store, { id: "n2", pos: 2, state: "hidden", body: "two" });
-		addNote(store, { id: "n0", pos: 0, body: "zero" });
-		addNote(store, { id: "n1", pos: 0, scope: "p:y", body: "other" });
-		assert.equal(lastSlot(store, "p:x" as ScopeKey), 2);
-		assert.equal(lastSlot(store, "p:y" as ScopeKey), 0);
-	});
-
 	it("lists the nodes of one scope by level and start", () => {
 		const store = newStore();
 		addNode(store, "p:x", 1, 2, "b");
@@ -835,14 +821,14 @@ describe("directions", () => {
 	it("keeps the budget newest scopes and puts the older scopes in rest", () => {
 		const store = newStore();
 		addNote(store, {
-			id: "a",
+			id: "id-1-a",
 			pos: 0,
 			scope: "p:a",
 			body: "a",
 			ts: T0,
 		});
 		addNote(store, {
-			id: "b",
+			id: "id-4-b",
 			pos: 0,
 			scope: "p:b",
 			body: "b",
@@ -850,7 +836,7 @@ describe("directions", () => {
 			modified_at: T0,
 		});
 		addNote(store, {
-			id: "c",
+			id: "id-3-c",
 			pos: 0,
 			scope: "p:c",
 			body: "c",
@@ -858,7 +844,7 @@ describe("directions", () => {
 			modified_at: T0,
 		});
 		addNote(store, {
-			id: "e",
+			id: "id-5-e",
 			pos: 0,
 			scope: "p:e",
 			body: "e",
@@ -866,7 +852,7 @@ describe("directions", () => {
 			ts: T3,
 		});
 		addNote(store, {
-			id: "f",
+			id: "id-2-a",
 			pos: 1,
 			scope: "p:a",
 			body: "f",
@@ -890,25 +876,51 @@ describe("directions", () => {
 		assert.deepEqual(data.rest, ["p:a"]);
 	});
 
-	it("breaks an equal newest time by the scope key", () => {
+	it("ranks each scope by the id of its newest live note", () => {
 		const store = newStore();
-		for (const scope of ["p:c", "p:a", "p:b"]) {
-			addNote(store, {
-				id: scope,
-				pos: 0,
-				scope,
-				body: "row",
-				ts: T2,
-			});
-		}
+		for (const [id, scope] of [
+			["id-2-z", "p:z"],
+			["id-3-x", "p:x"],
+			["id-1-y", "p:y"],
+		] as const)
+			addNote(store, { id, pos: 0, scope, body: scope, ts: T2 });
 		const data = directionsData(
 			store,
-			["p:c", "p:b", "p:a"].map((scope) => scope as ScopeKey),
+			["p:z", "p:x", "p:y"].map((scope) => scope as ScopeKey),
 			3,
 		);
+		// The id sets the rank, so the scope key of the line sets nothing.
 		assert.deepEqual(
 			data.lines.map((line) => line.scope),
-			["p:c", "p:b", "p:a"],
+			["p:y", "p:z", "p:x"],
+		);
+	});
+
+	it("keeps a scope with a future note time behind a later id", () => {
+		const store = newStore();
+		addNote(store, {
+			id: "id-1-a",
+			pos: 0,
+			scope: "p:a",
+			body: "a fact of a future date",
+			ts: "2999-01-01T00:00:00.000Z",
+		});
+		addNote(store, {
+			id: "id-2-b",
+			pos: 0,
+			scope: "p:b",
+			body: "a fact of an early date",
+			ts: T0,
+		});
+		const data = directionsData(
+			store,
+			["p:a", "p:b"].map((scope) => scope as ScopeKey),
+			2,
+		);
+		// The note time places no scope, so the newer id gives the newest line.
+		assert.deepEqual(
+			data.lines.map((line) => line.scope),
+			["p:a", "p:b"],
 		);
 	});
 
@@ -968,7 +980,7 @@ describe("newest scope", () => {
 	it("gives the scope of the newest live note", () => {
 		const store = newStore();
 		addNote(store, {
-			id: "a",
+			id: "id-1-a",
 			pos: 0,
 			scope: "p:a",
 			body: "a",
@@ -976,7 +988,7 @@ describe("newest scope", () => {
 			modified_at: T3,
 		});
 		addNote(store, {
-			id: "b",
+			id: "id-3-b",
 			pos: 0,
 			scope: "p:b",
 			body: "b",
@@ -984,7 +996,7 @@ describe("newest scope", () => {
 			modified_at: T1,
 		});
 		addNote(store, {
-			id: "c",
+			id: "id-2-c",
 			pos: 0,
 			scope: "p:c",
 			body: "c",

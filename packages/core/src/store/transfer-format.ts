@@ -52,10 +52,9 @@ export interface Row {
 	v_review: string | null;
 }
 
-/** One note row of the local table with its rowid and slot. */
+/** One note row of the local table with its rowid. */
 export interface LocalRow extends Row {
 	n: number;
-	pos: number;
 }
 
 /** One parsed note line. A tombstone line holds no content. */

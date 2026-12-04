@@ -10,7 +10,8 @@
  *  another write of this import.
  * @invariants A tombstone travels with no content. A cleared row holds no content after the merge,
  *  and no proposal payload targets it.
- * @keywords transfer, jsonl, export, import, merge, row, slot, plan, index
+ * @invariants A new row is one plain insert. Each row stands by its `id`, and the import assigns no slot.
+ * @keywords transfer, jsonl, export, import, merge, row, id, plan, index
  * #endregion moduleContract
  */
 
@@ -19,15 +20,15 @@ import { debuglog } from "node:util";
 import { validateScopeKey } from "../domain/scope.js";
 import { MemlensError } from "../types/errors.js";
 import type { ScopeKey } from "../types/primitives.js";
-import { deleteCovering, deleteRange } from "./nodes.js";
+import { deleteCovering, deleteFromRank } from "./nodes.js";
+import { rankOf } from "./note-rows.js";
 import {
 	INSERT_NOTE,
 	NOTE_COLUMN_LIST,
 	type NoteColumn,
-	noteFromRow,
+	noteFieldsFromRow,
 } from "./rows.js";
 import { setMeta } from "./schema.js";
-import { ScopeSlots, type SlotShift } from "./slot-model.js";
 import type { Store } from "./store.js";
 import {
 	FORMAT,
@@ -42,8 +43,8 @@ import { type Decision, foldClock, mergeRow } from "./transfer-merge.js";
 
 const debug = debuglog("memlens:transfer");
 
-/** The SQL value rule of one note column. */
-type Cell = (row: Row, pos: number) => SQLInputValue;
+/** The SQL value of one note column. */
+type Cell = (row: Row) => SQLInputValue;
 
 /**
  * The SQL value of each note column.
@@ -52,7 +53,6 @@ type Cell = (row: Row, pos: number) => SQLInputValue;
 const CELL_OF: Record<NoteColumn, Cell> = {
 	id: (row) => row.id,
 	scope: (row) => row.scope,
-	pos: (_row, pos) => pos,
 	state: (row) => row.state,
 	cleared: (row) => (row.cleared ? 1 : 0),
 	kind: (row) => row.kind,
@@ -79,12 +79,8 @@ const SET_COLUMNS: readonly NoteColumn[] = NOTE_COLUMN_LIST.filter(
 );
 
 /** Give the bind values of one note row, in the order of one column list. */
-function cellsOf(
-	row: Row,
-	pos: number,
-	columns: readonly NoteColumn[],
-): SQLInputValue[] {
-	return columns.map((column) => CELL_OF[column](row, pos));
+function cellsOf(row: Row, columns: readonly NoteColumn[]): SQLInputValue[] {
+	return columns.map((column) => CELL_OF[column](row));
 }
 
 /** The options of one import. */
@@ -130,8 +126,6 @@ interface Statements {
 	select: StatementSync;
 	insert: StatementSync;
 	update: StatementSync;
-	movePos: StatementSync;
-	vacate: StatementSync;
 	rowid: StatementSync;
 	ftsDelete: StatementSync;
 	ftsInsert: StatementSync;
@@ -147,44 +141,25 @@ type MutableResult = {
 	clearedApplied: boolean;
 };
 
-/** One absent note row with its final slot. */
-interface PlannedInsert {
-	readonly row: Row;
-	readonly pos: number;
-}
-
-/** One changed note row, with its final slot. */
+/** One changed note row. */
 interface PlannedMerge {
 	readonly local: LocalRow;
 	readonly merged: Row;
-	pos: number;
-
-	/** The source slot at the time of a move, or null without a move. */
-	readonly vacated: number | null;
 }
 
 /** The write plan of one import. */
 interface Plan {
-	/** The slot model of each scope that the import touched. */
-	readonly models: Map<ScopeKey, ScopeSlots>;
+	/** Each absent note row. */
+	readonly inserts: Row[];
 
-	/** Each absent note row with its final slot. */
-	readonly inserts: PlannedInsert[];
-
-	/** Each changed note row, with its final slot. */
+	/** Each changed note row. */
 	readonly merges: PlannedMerge[];
-
-	/** Each stored note that moved with no other write. */
-	readonly shifts: SlotShift[];
-
-	/** Each note whose current slot must go free before the writes. */
-	readonly vacate: Set<string>;
-
-	/** The lowest slot that one change touched, per scope. */
-	readonly minChanged: Map<ScopeKey, number>;
 
 	/** Each note whose proposals must go with this publish. */
 	readonly unproposed: Set<string>;
+
+	/** The smallest id that one write changed, per scope. */
+	readonly changed: Map<ScopeKey, string>;
 
 	/** The counts of the import. */
 	readonly result: MutableResult;
@@ -194,7 +169,7 @@ interface Plan {
 /**
  * @purpose Give one portable text that carries the complete note state of a store or of one scope.
  * @invariants Line one is the header. Each later line holds one note.
- * @invariants The lines hold the note rows by `(scope, pos)`.
+ * @invariants The lines hold the note rows by `(scope, id)`.
  * @invariants A deleted or cleared note travels as a tombstone with no content.
  * @ensures An import reproduces each note field of a full row.
  */
@@ -211,9 +186,9 @@ export function exportLines(
 			.get();
 		const rows =
 			scope === null
-				? db.prepare("SELECT * FROM notes ORDER BY scope, pos").all()
+				? db.prepare("SELECT * FROM notes ORDER BY scope, id").all()
 				: db
-						.prepare("SELECT * FROM notes WHERE scope = ? ORDER BY pos")
+						.prepare("SELECT * FROM notes WHERE scope = ? ORDER BY id")
 						.all(scope);
 		return {
 			clock: clock === undefined ? "" : String(clock.value),
@@ -237,6 +212,7 @@ export function exportLines(
  * @purpose Join one transfer file into the note rows of a store with the five merge channels.
  * @invariants The call validates the complete file before the first write.
  * @invariants The option as must hold one valid scope key, or the call writes nothing.
+ * @invariants The stored clock reaches one millisecond above the greatest time that the file ids embed.
  * @requires The store is open and trusts the file creator.
  * @ensures A repeated import of one file reports no applied and no merged row.
  */
@@ -253,19 +229,23 @@ export function importLines(
 			if (!item.row.scope.startsWith("__catalog__:")) item.row.scope = opts.as;
 	}
 	const dryRun = opts.dryRun === true;
-	const clock = foldClock(store.meta("clock") ?? "", file.versions);
+	const clock = foldClock(
+		store.meta("clock") ?? "",
+		file.versions,
+		file.rows.map((item) => item.row.id),
+		store.meta("store_id") ?? "",
+	);
 	debug("Import start", {
 		event: "import",
 		rows: file.rows.length,
 		dryRun,
 	});
-	const ordered = orderRows(file.rows);
 	if (dryRun) {
-		const counted = planImport(store, ordered);
+		const counted = planImport(store, file.rows);
 		debug("Import complete", { event: "import_done", dryRun: true });
 		return counted;
 	}
-	const result = applyRows(store, ordered, clock);
+	const result = applyRows(store, file.rows, clock);
 	debug("Import complete", {
 		event: "import_done",
 		applied: result.applied,
@@ -278,23 +258,12 @@ export function importLines(
 }
 // #endregion FUNC_importLines
 
-/** Sort the rows of one import by key, so the slot replay gives each final slot. */
-function orderRows(rows: readonly ParsedRow[]): ParsedRow[] {
-	return [...rows].sort((left, right) => {
-		const a = left.row;
-		const b = right.row;
-		if (a.ts !== b.ts) return a.ts < b.ts ? -1 : 1;
-		return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-	});
-}
-
 // #region FUNC_planImport
 /** @purpose Replay one import in one read, and report the counts of a real import with no write. */
-function planImport(store: Store, ordered: readonly ParsedRow[]): ImportResult {
+function planImport(store: Store, rows: readonly ParsedRow[]): ImportResult {
 	return store.read(
 		(db) =>
-			planRows({ db, journal: () => undefined }, statementsOf(db), ordered)
-				.result,
+			planRows({ db, journal: () => undefined }, statementsOf(db), rows).result,
 	);
 }
 // #endregion FUNC_planImport
@@ -302,17 +271,17 @@ function planImport(store: Store, ordered: readonly ParsedRow[]): ImportResult {
 // #region FUNC_applyRows
 /**
  * @purpose Write the merged note rows in one publish transaction.
- * @requires The rows come sorted by key, so the replay gives each slot that the SQL write gives.
+ * @requires The plan reads each local row before the first write.
  */
 function applyRows(
 	store: Store,
-	ordered: readonly ParsedRow[],
+	rows: readonly ParsedRow[],
 	clock: string,
 ): ImportResult {
 	return store.publish((tx) => {
 		const sql = statementsOf(tx.db);
 		if (clock !== "") setMeta(tx.db, "clock", clock);
-		const plan = planRows(tx, sql, ordered);
+		const plan = planRows(tx, sql, rows);
 		applyPlan(tx.db, sql, plan);
 		return plan.result;
 	}).value;
@@ -321,13 +290,10 @@ function applyRows(
 
 // #region FUNC_planRows
 /**
- * @purpose Replay each row of one import against the slot models, and queue each note write.
- * @invariants An absent row takes its key rank in the model of its scope.
- * @invariants A winning scope change takes the row out of the source model and opens its destination
- *  rank.
- * @invariants A stored row that wins the content channel keeps its slot under a new key while that
- *  key passes no other note.
- * @invariants A new key that passes another note takes the rank of that key in the model of its scope.
+ * @purpose Replay each row of one import against the local rows, and queue each note write.
+ * @invariants An absent row takes no slot. A present row takes the value of the merge channels.
+ * @invariants The plan notes the smallest changed id of each scope with a rank change, so one tail
+ *   delete covers each insert and each scope change.
  */
 function planRows(
 	phase: PlanPhase,
@@ -335,13 +301,10 @@ function planRows(
 	ordered: readonly ParsedRow[],
 ): Plan {
 	const plan: Plan = {
-		models: new Map(),
 		inserts: [],
 		merges: [],
-		shifts: [],
-		vacate: new Set(),
 		unproposed: new Set(),
-		minChanged: new Map(),
+		changed: new Map(),
 		result: {
 			applied: 0,
 			merged: 0,
@@ -354,8 +317,8 @@ function planRows(
 		const local = localFrom(sql.select.get(row.id));
 		if (local === null) {
 			plan.result.applied += 1;
-			const pos = planInsert(phase.db, plan, row.scope, row.ts, row.id);
-			plan.inserts.push({ row, pos });
+			plan.inserts.push(row);
+			noteChange(plan, row.scope, row.id);
 			if (row.cleared) plan.result.clearedApplied = true;
 			if (tombstone) plan.unproposed.add(row.id);
 			continue;
@@ -366,147 +329,67 @@ function planRows(
 			plan.unproposed.add(row.id);
 		}
 		if (!decision.changed) continue;
-		const merged = decision.merged;
-		let vacated: number | null = null;
-		if (merged.scope !== local.scope) {
-			vacated = modelOf(phase.db, plan.models, local.scope).remove(
-				local.id,
-			).pos;
-			planInsert(phase.db, plan, merged.scope, merged.ts, merged.id);
-		} else if (merged.ts !== local.ts) {
-			const move = modelOf(phase.db, plan.models, local.scope).rekey(
-				local.id,
-				merged.ts,
-			);
-			if (move !== null) {
-				vacated = move.from;
-				planFrom(plan, merged.scope, Math.min(move.from, move.to));
-			}
+		plan.merges.push({ local, merged: decision.merged });
+		if (decision.merged.scope !== local.scope) {
+			noteChange(plan, local.scope, local.id);
+			noteChange(plan, decision.merged.scope, decision.merged.id);
 		}
-		plan.merges.push({ local, merged, pos: local.pos, vacated });
 		plan.result.merged += 1;
 		countChannels(phase, row, decision, plan.result);
 	}
-	resolvePositions(plan);
 	debug("Plan complete", {
 		event: "plan",
 		inserts: plan.inserts.length,
 		merges: plan.merges.length,
-		shifts: plan.shifts.length,
+		scopes: plan.changed.size,
 	});
 	return plan;
 }
 // #endregion FUNC_planRows
 
-// #region FUNC_planInsert
-/** @purpose Open the slot of one new key in the model, and track the lowest changed slot per scope. */
-function planInsert(
-	db: DatabaseSync,
-	plan: Plan,
-	scope: ScopeKey,
-	ts: string,
-	id: string,
-): number {
-	const pos = modelOf(db, plan.models, scope).openSlot(ts, id);
-	planFrom(plan, scope, pos);
-	return pos;
+// #region FUNC_noteChange
+/** @purpose Keep the smallest id that one write changed in one scope. */
+function noteChange(plan: Plan, scope: ScopeKey, id: string): void {
+	const known = plan.changed.get(scope);
+	if (known === undefined || id < known) plan.changed.set(scope, id);
 }
-// #endregion FUNC_planInsert
-
-// #region FUNC_planFrom
-/** @purpose Keep the lowest slot that one change touched in one scope, so one range delete covers each change. */
-function planFrom(plan: Plan, scope: ScopeKey, pos: number): void {
-	const known = plan.minChanged.get(scope);
-	if (known === undefined || pos < known) plan.minChanged.set(scope, pos);
-}
-// #endregion FUNC_planFrom
-
-// #region FUNC_modelOf
-/** @purpose Give the slot model of one scope, and load it on the first touch. */
-function modelOf(
-	db: DatabaseSync,
-	models: Map<ScopeKey, ScopeSlots>,
-	scope: ScopeKey,
-): ScopeSlots {
-	let model = models.get(scope);
-	if (model === undefined) {
-		model = ScopeSlots.read(db, scope);
-		models.set(scope, model);
-	}
-	return model;
-}
-// #endregion FUNC_modelOf
-
-// #region FUNC_resolvePositions
-/**
- * @purpose Give each planned merge its final slot, and list each stored note that moved.
- * @invariants Each final slot comes from the model after the full replay, so a later insert moves a
- *  merged row too.
- * @invariants A note whose slot or scope changes goes to the vacate set, so its old place goes free
- *  before the writes.
- */
-function resolvePositions(plan: Plan): void {
-	for (const merge of plan.merges) {
-		const model = plan.models.get(merge.merged.scope);
-		if (model !== undefined)
-			merge.pos = model.posOf(merge.merged.id) ?? merge.local.pos;
-		if (merge.vacated !== null || merge.pos !== merge.local.pos)
-			plan.vacate.add(merge.local.id);
-	}
-	const mergedIds = new Set(plan.merges.map((item) => item.local.id));
-	for (const model of plan.models.values())
-		for (const shift of model.shifted()) {
-			if (mergedIds.has(shift.id)) continue;
-			plan.shifts.push(shift);
-			plan.vacate.add(shift.id);
-		}
-}
-// #endregion FUNC_resolvePositions
+// #endregion FUNC_noteChange
 
 // #region FUNC_applyPlan
 /**
  * @purpose Write the planned rows in one pass.
- * @invariants The vacate statements free each changed slot first, so no pair of slots clashes.
- * @invariants One range delete per touched scope covers each slot that an insert or a shift changed.
- * @invariants A changed row syncs the index row, and a moved row deletes the nodes over its vacated
- *  source slot.
+ * @invariants A merge that keeps its scope changes no slot, so it deletes only the nodes over its
+ *   slot. A row that enters a scope moves each later slot, so each affected scope drops one tail.
+ * @invariants A changed row syncs the index row.
  * @invariants Only a live row without cleared content enters the index.
  */
 function applyPlan(db: DatabaseSync, sql: Statements, plan: Plan): void {
 	for (const id of plan.unproposed) sql.proposals.run(id);
-	for (const id of plan.vacate) sql.vacate.run(id);
 	for (const merge of plan.merges) {
 		const { local, merged } = merge;
 		if (local.state === "live" && !local.cleared)
 			sql.ftsDelete.run(local.n, local.body, local.longform ?? "");
-		sql.update.run(...cellsOf(merged, merge.pos, SET_COLUMNS), merged.id);
+		sql.update.run(...cellsOf(merged, SET_COLUMNS), merged.id);
 		if (merged.state === "live" && !merged.cleared)
 			sql.ftsInsert.run(local.n, merged.body, merged.longform);
-		deleteCovering(db, merged.scope, merge.pos);
-		if (merge.vacated !== null) deleteCovering(db, local.scope, merge.vacated);
-		debug("Row merged", {
-			event: "merge",
-			moved: merge.vacated !== null,
-			scope: merged.scope,
-		});
+		debug("Row merged", { event: "merge", scope: merged.scope });
 	}
-	for (const insert of plan.inserts) {
-		const row = insert.row;
-		sql.insert.run(...cellsOf(row, insert.pos, NOTE_COLUMN_LIST));
+	for (const row of plan.inserts) {
+		sql.insert.run(...cellsOf(row, NOTE_COLUMN_LIST));
 		const n = Number(sql.rowid.get(row.id)?.n ?? 0);
 		if (row.state === "live" && !row.cleared)
 			sql.ftsInsert.run(n, row.body, row.longform);
-		debug("Row inserted", {
-			event: "insert",
-			slot: insert.pos,
-			scope: row.scope,
-		});
+		debug("Row inserted", { event: "insert", scope: row.scope });
 	}
-	for (const shift of plan.shifts) sql.movePos.run(shift.pos, shift.id);
-	for (const [scope, model] of plan.models) {
-		const from = plan.minChanged.get(scope);
-		if (from !== undefined) deleteRange(db, scope, from, model.maxPos() + 1);
-	}
+	for (const merge of plan.merges)
+		if (merge.merged.scope === merge.local.scope)
+			deleteCovering(
+				db,
+				merge.merged.scope,
+				rankOf(db, merge.merged.scope, merge.merged.id),
+			);
+	for (const [scope, id] of plan.changed)
+		deleteFromRank(db, scope, rankOf(db, scope, id));
 }
 // #endregion FUNC_applyPlan
 
@@ -546,8 +429,6 @@ function statementsOf(db: DatabaseSync): Statements {
 			`UPDATE notes SET ${SET_COLUMNS.map((column) => `${column} = ?`).join(", ")} WHERE id = ?`,
 		),
 		rowid: db.prepare("SELECT n FROM notes WHERE id = ?"),
-		movePos: db.prepare("UPDATE notes SET pos = ? WHERE id = ?"),
-		vacate: db.prepare("UPDATE notes SET pos = -pos - 1 WHERE id = ?"),
 		ftsDelete: db.prepare(
 			"INSERT INTO fts(fts, rowid, body, longform) VALUES ('delete', ?, ?, ?)",
 		),
@@ -564,7 +445,7 @@ function statementsOf(db: DatabaseSync): Statements {
 function localFrom(row: Record<string, unknown> | undefined): LocalRow | null {
 	if (row === undefined) return null;
 	return {
-		...noteFromRow(row),
+		...noteFieldsFromRow(row),
 		n: Number(row.n),
 		// A read gives an empty list for a damaged refs cell. The import refuses it, so a copy never loses refs.
 		refs: refsOfRow(row.refs),

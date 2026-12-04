@@ -101,8 +101,12 @@ interface Row {
 }
 
 const INSERT_NOTE = `INSERT INTO notes
-	(id, scope, pos, state, kind, body, longform, refs, ts, created_at, modified_at, review_at, v, v_content)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+	(id, scope, state, kind, body, longform, refs, ts, created_at, modified_at, review_at, v, v_content)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+
+/** Give the id of one fixture note, so the id order of a scope is its slot order. */
+const idOf = (scope: string, pos: number, ts: string): string =>
+	`id-${ts.slice(0, 10)}-${scope}-${String(pos).padStart(4, "0")}`;
 
 function addNote(store: Store, row: Row): void {
 	const scope = row.scope ?? "project:a";
@@ -110,9 +114,8 @@ function addNote(store: Store, row: Row): void {
 	const version = `v-${scope}-${row.pos}`;
 	const db = store.handle();
 	db.prepare(INSERT_NOTE).run(
-		`id-${scope}-${row.pos}`,
+		idOf(scope, row.pos, ts),
 		scope,
-		row.pos,
 		row.state ?? "live",
 		row.kind ?? "fact",
 		row.body,
@@ -128,7 +131,7 @@ function addNote(store: Store, row: Row): void {
 	if ((row.state ?? "live") !== "live") return;
 	const n = db
 		.prepare("SELECT n FROM notes WHERE id = ?")
-		.get(`id-${scope}-${row.pos}`)?.n;
+		.get(idOf(scope, row.pos, ts))?.n;
 	db.prepare("INSERT INTO fts(rowid, body, longform) VALUES (?, ?, ?)").run(
 		Number(n),
 		row.body,
@@ -675,8 +678,8 @@ describe("console screens", () => {
 		});
 		store
 			.handle()
-			.prepare("UPDATE notes SET v_content = 'changed' WHERE pos = 0")
-			.run();
+			.prepare("UPDATE notes SET v_content = 'changed' WHERE id = ?")
+			.run("id-2026-11-10-project:a-0000");
 		const model = await readConsole(
 			store,
 			config(),
@@ -774,7 +777,7 @@ describe("console screens", () => {
 		store
 			.handle()
 			.prepare(
-				"UPDATE notes SET longform = 'document zero', session = 'sess', preset = 'preset', superseded_by = 'id-project:a-1' WHERE pos = 0",
+				"UPDATE notes SET longform = 'document zero', session = 'sess', preset = 'preset', superseded_by = 'id-2026-11-10-project:a-0001' WHERE id = 'id-2026-11-10-project:a-0000'",
 			)
 			.run();
 		const host = {
@@ -796,11 +799,13 @@ describe("console screens", () => {
 			state: "live",
 			session: "sess",
 			preset: "preset",
-			superseded_by: "id-project:a-1",
+			superseded_by: "id-2026-11-10-project:a-0001",
 			supersedes: [],
 		} satisfies Partial<ConsoleEntry>);
 		const next = consoleOpen(host, { target: "project:a#1" }, "project:a");
-		expect(next).toMatchObject({ supersedes: ["id-project:a-0"] });
+		expect(next).toMatchObject({
+			supersedes: ["id-2026-11-10-project:a-0000"],
+		});
 		const children = consoleOpen(
 			host,
 			{ target: "project:a#0-1" },
@@ -891,7 +896,9 @@ describe("note actions", () => {
 		expect(
 			store
 				.handle()
-				.prepare("SELECT state, superseded_by FROM notes WHERE pos = 0")
+				.prepare(
+					"SELECT state, superseded_by FROM notes WHERE id = 'id-2026-11-10-project:a-0000'",
+				)
 				.get(),
 		).toEqual({ state: "hidden", superseded_by: row.id });
 	});
@@ -968,7 +975,7 @@ describe("note actions", () => {
 		expect(row.pos).toBe(0);
 	});
 
-	it("keeps the slot order by time after the time changes", () => {
+	it("keeps the slot of an amended note time", () => {
 		const store = newStore();
 		addNote(store, {
 			pos: 0,
@@ -993,13 +1000,12 @@ describe("note actions", () => {
 		);
 		const rows = store
 			.handle()
-			.prepare("SELECT pos, body, ts FROM notes WHERE scope = ? ORDER BY pos")
+			.prepare("SELECT body, ts FROM notes WHERE scope = ? ORDER BY id")
 			.all("project:a");
-		expect(rows.map((row) => row.body)).toEqual(["second", "first"]);
-		expect(rows[1]?.ts).toBe("2026-11-03T00:00:00.000Z");
-		expect(opened(host, `project:a#${rows[1]?.pos}`).ts).toBe(
-			"2026-11-03T00:00:00.000Z",
-		);
+		// The note time is a label, so the amended note keeps its slot.
+		expect(rows.map((row) => row.body)).toEqual(["first", "second"]);
+		expect(rows[0]?.ts).toBe("2026-11-03T00:00:00.000Z");
+		expect(opened(host, "project:a#0").ts).toBe("2026-11-03T00:00:00.000Z");
 	});
 
 	it("refuses a malformed time and changes no row", () => {
@@ -1162,9 +1168,7 @@ describe("selective SQL", () => {
 		);
 		const slots = watch.calls
 			.filter((call) =>
-				/SELECT pos, state, ts, v_content FROM notes WHERE scope = \?/.test(
-					call.sql,
-				),
+				/SELECT id, state, ts, v_content, ROW_NUMBER/.test(call.sql),
 			)
 			.map((call) => call.args[0]);
 		expect(slots.sort()).toEqual(["project:a", "project:b"]);

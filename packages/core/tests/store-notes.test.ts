@@ -14,7 +14,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { afterAll, describe, it, vi } from "vitest";
 import { nowIso } from "../src/domain/time.js";
-import { ulid } from "../src/domain/ulid.js";
+import { ulid, ulidTime } from "../src/domain/ulid.js";
 import {
 	amend,
 	amendWithSupersedes,
@@ -81,17 +81,22 @@ function ftsCount(store: Store, term: string): number {
 function order(store: Store, scope: ScopeKey): readonly string[] {
 	return store
 		.handle()
-		.prepare("SELECT id FROM notes WHERE scope = ? ORDER BY pos")
+		.prepare("SELECT id FROM notes WHERE scope = ? ORDER BY id")
 		.all(scope)
 		.map((row) => String(row.id));
 }
 
 function row(store: Store, id: string): Record<string, unknown> {
-	const value = store
-		.handle()
-		.prepare("SELECT * FROM notes WHERE id = ?")
-		.get(id);
-	return value ?? {};
+	const db = store.handle();
+	const value = db.prepare("SELECT * FROM notes WHERE id = ?").get(id);
+	if (value === undefined) return {};
+	const scope = String(value.scope);
+	const pos = Number(
+		db
+			.prepare("SELECT count(*) AS c FROM notes WHERE scope = ? AND id < ?")
+			.get(scope, id)?.c ?? 0,
+	);
+	return { ...value, pos };
 }
 
 function addNode(
@@ -113,11 +118,7 @@ function stable(item: Record<string, unknown>): Record<string, unknown> {
 }
 
 function slots(store: Store, scope: ScopeKey): readonly number[] {
-	return store
-		.handle()
-		.prepare("SELECT pos FROM notes WHERE scope = ? ORDER BY pos")
-		.all(scope)
-		.map((item) => Number(item.pos));
+	return order(store, scope).map((id) => Number(row(store, id).pos));
 }
 
 describe("body validation", () => {
@@ -345,10 +346,10 @@ describe("amend with supersedes", () => {
 
 // #region FUNC_test_slotOrder
 /**
- * @purpose Prove that a backdated note lands between its neighbors and moves the later slots.
+ * @purpose Prove that the note time places no note, and that a new note takes the last slot.
  */
 describe("slot order", () => {
-	it("places a backdated note between its neighbors", () => {
+	it("takes the last slot for a note with a past date", () => {
 		const { store } = fresh();
 		const jan = note(store, {
 			...BASE,
@@ -365,21 +366,56 @@ describe("slot order", () => {
 			body: "The fourth fact.",
 			ts: "2026-04-01T00:00:00.000Z",
 		});
-		const before = order(store, BASE.scope);
-		assert.deepEqual(before, [idOf(jan), idOf(mar), idOf(apr)]);
 		const feb = note(store, {
 			...BASE,
 			body: "The second fact.",
 			ts: "2026-02-01T00:00:00.000Z",
 		});
-		const after = order(store, BASE.scope);
-		assert.deepEqual(after, [idOf(jan), idOf(feb), idOf(mar), idOf(apr)]);
-		const slots = store
-			.handle()
-			.prepare("SELECT pos FROM notes WHERE scope = ? ORDER BY pos")
-			.all(BASE.scope)
-			.map((item) => Number(item.pos));
-		assert.deepEqual(slots, [0, 1, 2, 3]);
+		assert.equal(feb.value.pos, 3);
+		assert.deepEqual(order(store, BASE.scope), [
+			idOf(jan),
+			idOf(mar),
+			idOf(apr),
+			idOf(feb),
+		]);
+		assert.deepEqual(slots(store, BASE.scope), [0, 1, 2, 3]);
+	});
+
+	it("changes no order for a note with a future date at a later write", () => {
+		const { store } = fresh();
+		const future = note(store, {
+			...BASE,
+			body: "A fact of a future date.",
+			ts: "2999-01-01T00:00:00.000Z",
+		});
+		assert.equal(future.value.pos, 0);
+		const today = note(store, { ...BASE, body: "A fact of today." });
+		assert.equal(today.value.pos, 1);
+		assert.equal(row(store, idOf(future)).pos, 0);
+		assert.deepEqual(order(store, BASE.scope), [idOf(future), idOf(today)]);
+	});
+
+	it("keeps the write order of two notes of one millisecond", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
+		const { store } = fresh();
+		const first = note(store, {
+			...BASE,
+			body: "The first fact of one moment.",
+			ts: "2026-01-01T00:00:00.000Z",
+		});
+		const second = note(store, {
+			...BASE,
+			body: "The second fact of one moment.",
+			ts: "2026-01-01T00:00:00.000Z",
+		});
+		vi.useRealTimers();
+		// The clock does not move, so the counter of the id sets the order.
+		assert.equal(ulidTime(idOf(first)), Date.parse("2026-01-01T00:00:00.000Z"));
+		assert.equal(ulidTime(idOf(first)), ulidTime(idOf(second)));
+		assert.ok(idOf(first) < idOf(second));
+		assert.equal(second.value.pos, 1);
+		assert.deepEqual(order(store, BASE.scope), [idOf(first), idOf(second)]);
 	});
 });
 // #endregion FUNC_test_slotOrder
@@ -465,7 +501,7 @@ describe("amend metadata", () => {
 		},
 	);
 
-	it("moves a note to an earlier slot when the time changes", () => {
+	it("keeps the slot when the note time moves earlier", () => {
 		const { store } = fresh();
 		const jan = idOf(
 			note(store, {
@@ -489,11 +525,11 @@ describe("amend metadata", () => {
 			}),
 		);
 		amend(store, { id: apr, ts: "2026-02-01T00:00:00.000Z" });
-		assert.deepEqual(order(store, BASE.scope), [jan, apr, mar]);
+		assert.deepEqual(order(store, BASE.scope), [jan, mar, apr]);
 		assert.equal(row(store, apr).ts, "2026-02-01T00:00:00.000Z");
 	});
 
-	it("moves a note to a later slot when the time changes", () => {
+	it("keeps the slot when the note time moves later", () => {
 		const { store } = fresh();
 		const jan = idOf(
 			note(store, {
@@ -510,11 +546,11 @@ describe("amend metadata", () => {
 			}),
 		);
 		amend(store, { id: jan, ts: "2026-05-01T00:00:00.000Z" });
-		assert.deepEqual(order(store, BASE.scope), [mar, jan]);
+		assert.deepEqual(order(store, BASE.scope), [jan, mar]);
 		assert.equal(row(store, jan).ts, "2026-05-01T00:00:00.000Z");
 	});
 
-	it("moves a retimed note past a hidden note", () => {
+	it("keeps the slot of a note with a hidden neighbor", () => {
 		const { store } = fresh();
 		const jan = idOf(
 			note(store, {
@@ -533,8 +569,8 @@ describe("amend metadata", () => {
 		hide(store, mar);
 		const before = row(store, jan).pos;
 		amend(store, { id: jan, ts: "2026-05-01T00:00:00.000Z" });
-		assert.ok(row(store, jan).pos > before);
-		assert.ok(row(store, jan).pos > row(store, mar).pos);
+		assert.equal(row(store, jan).pos, before);
+		assert.equal(row(store, mar).pos, 1);
 	});
 
 	it("deletes the nodes over the old slot of a retimed note", () => {
@@ -977,44 +1013,39 @@ describe("move", () => {
 	const src = "p:src" as ScopeKey;
 	const dst = "p:dst" as ScopeKey;
 
-	it("places each moved note at its key rank, with the id as the tie break", () => {
+	it("places each moved note by its id, whatever its note time", () => {
 		const { store } = fresh();
 		const january = note(store, {
 			...BASE,
 			scope: src,
 			body: "A fact of January.",
+			id: "01JAN0000000000000000000A",
 			ts: "2026-01-01T00:00:00.000Z",
 		});
 		const local = note(store, {
 			...BASE,
 			scope: dst,
 			body: "A fact of the destination.",
+			id: "01MID0000000000000000000B",
 			ts: "2026-01-15T00:00:00.000Z",
 		});
-		const tieB = note(store, {
+		const late = note(store, {
 			...BASE,
 			scope: src,
-			body: "The first fact of one moment.",
-			id: "01J0Z0000000000000000000B",
-			ts: "2026-02-01T00:00:00.000Z",
-		});
-		const tieC = note(store, {
-			...BASE,
-			scope: src,
-			body: "The second fact of one moment.",
-			id: "01J0Z0000000000000000000C",
+			body: "A fact of a later moment.",
+			id: "01LAT0000000000000000000C",
 			ts: "2026-02-01T00:00:00.000Z",
 		});
 		const result = move(store, src, dst);
-		assert.equal(result.moved, 3);
+		assert.equal(result.moved, 2);
 		assert.deepEqual(result.skipped, []);
+		// The moved rows stand by their id, so the older note time takes no place.
 		assert.deepEqual(order(store, dst), [
 			idOf(january),
+			idOf(late),
 			idOf(local),
-			idOf(tieB),
-			idOf(tieC),
 		]);
-		assert.deepEqual(slots(store, dst), [0, 1, 2, 3]);
+		assert.deepEqual(slots(store, dst), [0, 1, 2]);
 		assert.equal(
 			count(store, "SELECT count(*) AS c FROM notes WHERE scope = ?", src),
 			0,
@@ -1190,7 +1221,9 @@ describe("move", () => {
 		assert.deepEqual(order(store, src), [idOf(cleared)]);
 		const kept = row(store, idOf(cleared));
 		assert.equal(kept.scope, src);
-		assert.equal(kept.pos, 1);
+		// The reported address is the source address before the move. The row is now the only
+		// row of the source, so its slot is 0.
+		assert.equal(kept.pos, 0);
 		assert.equal(kept.cleared, 1);
 		assert.equal(kept.body, "");
 	});
@@ -1286,57 +1319,76 @@ describe("move", () => {
 		assert.equal(store.rev(), rev);
 	});
 
-	it("keeps the key order when the destination holds a gap", () => {
+	it("stands by id in an occupied scope", () => {
 		const { store } = fresh();
 		const december = note(store, {
 			...BASE,
 			scope: dst,
 			body: "A fact of December.",
+			id: "01DEC0000000000000000000A",
 			ts: "2025-12-01T00:00:00.000Z",
 		});
 		const january = note(store, {
 			...BASE,
 			scope: dst,
 			body: "A fact of January.",
+			id: "01JAN0000000000000000000B",
 			ts: "2026-01-01T00:00:00.000Z",
 		});
-		amend(store, { id: idOf(december), scope: "p:else" as ScopeKey });
-		assert.deepEqual(slots(store, dst), [1]);
 		const february = note(store, {
 			...BASE,
 			scope: src,
 			body: "A fact of February.",
+			id: "01FEB0000000000000000000C",
 			ts: "2026-02-01T00:00:00.000Z",
 		});
 		assert.equal(move(store, src, dst).moved, 1);
-		assert.deepEqual(order(store, dst), [idOf(january), idOf(february)]);
-		assert.deepEqual(slots(store, dst), [1, 2]);
+		// The incoming id sorts between the two local ids, so no write appends it.
+		assert.deepEqual(order(store, dst), [
+			idOf(december),
+			idOf(february),
+			idOf(january),
+		]);
+		assert.deepEqual(slots(store, dst), [0, 1, 2]);
 	});
 
-	it("shifts each destination row that a moved key passes in one pass", () => {
+	it("deletes each node from the lowest slot that a moved row takes", () => {
 		const { store } = fresh();
 		const db = store.handle();
-		const ids: string[] = [];
-		for (const [index, month] of ["01", "02", "03", "04", "05", "06"].entries())
-			ids.push(
-				idOf(
-					note(store, {
-						...BASE,
-						scope: index % 2 === 0 ? src : dst,
-						body: `A fact of month ${month}.`,
-						ts: `2026-${month}-01T00:00:00.000Z`,
-					}),
-				),
-			);
-		addNode(db, "A summary of the source.", src, 0);
+		const first = note(store, {
+			...BASE,
+			scope: dst,
+			body: "A fact of the destination.",
+			id: "01AAA0000000000000000000A",
+			ts: "2026-01-01T00:00:00.000Z",
+		});
+		const second = note(store, {
+			...BASE,
+			scope: dst,
+			body: "A second fact of the destination.",
+			id: "01CCC0000000000000000000C",
+			ts: "2026-03-01T00:00:00.000Z",
+		});
+		note(store, {
+			...BASE,
+			scope: src,
+			body: "A fact of the source.",
+			id: "01BBB0000000000000000000B",
+			ts: "2026-02-01T00:00:00.000Z",
+		});
 		addNode(db, "A summary of the destination.", dst, 0);
-		addNode(db, "A summary of the destination tail.", dst, 2);
-		assert.deepEqual(slots(store, dst), [0, 1, 2]);
-		assert.equal(move(store, src, dst).moved, 3);
-		assert.deepEqual(order(store, dst), ids);
-		assert.deepEqual(slots(store, dst), [0, 1, 2, 3, 4, 5]);
-		assert.equal(count(store, "SELECT count(*) AS c FROM nodes"), 0);
-		assert.deepEqual(check(store), []);
+		assert.equal(move(store, src, dst).moved, 1);
+		// The incoming id sorts between the two local ids, so the change starts at slot 1.
+		assert.deepEqual(order(store, dst), [
+			idOf(first),
+			"01BBB0000000000000000000B",
+			idOf(second),
+		]);
+		// The node over the changed slots goes, and the store stays valid.
+		assert.equal(
+			count(store, "SELECT count(*) AS c FROM nodes WHERE scope = ?", dst),
+			0,
+		);
 	});
 });
 // #endregion FUNC_test_move

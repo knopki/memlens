@@ -4,6 +4,7 @@
  * @purpose Define the row shapes of one SQLite-backed memory, so each module names one shape.
  * @scope Notes, nodes, proposals, and their field groups. NOT: SQL, locks, and files.
  * @invariants A node covers the slot range `[start, start + 2^level)` of one scope.
+ * @invariants The slot of a note is computed from the note rows. The note row holds no slot.
  * @keywords note, node, proposal, scope, slot, state, version
  * #endregion moduleContract
  */
@@ -21,7 +22,7 @@ export interface Note {
 	readonly id: Ulid;
 	readonly scope: ScopeKey;
 
-	/** The slot: the rank of the note in the `(ts, id)` order of its scope. */
+	/** The slot: the rank of the note by its `id` over the note rows of its scope. */
 	readonly pos: number;
 	readonly state: NoteState;
 	readonly cleared: boolean;
@@ -31,7 +32,7 @@ export interface Note {
 	readonly refs: readonly string[];
 	readonly superseded_by: Ulid | null;
 
-	/** The content date. An amend can change it, and the note keeps its slot while no other note lies between the two dates. */
+	/** The content date. It is a label and a search filter, and it places no note. */
 	readonly ts: string;
 	readonly created_at: string;
 	readonly modified_at: string;

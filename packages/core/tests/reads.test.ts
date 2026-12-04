@@ -54,8 +54,12 @@ interface Row {
 }
 
 const INSERT_NOTE = `INSERT INTO notes
-	(id, scope, pos, state, kind, body, longform, refs, ts, created_at, modified_at, review_at, v, v_content)
-	VALUES (?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?, ?)`;
+	(id, scope, state, kind, body, longform, refs, ts, created_at, modified_at, review_at, v, v_content)
+	VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?, ?)`;
+
+/** Give the id of one fixture note, so the id order of a scope is its slot order. */
+const idOf = (scope: string, pos: number): string =>
+	`id-${scope}-${String(pos).padStart(4, "0")}`;
 
 function addNote(store: Store, row: Row): void {
 	const ts = row.ts ?? "2026-11-01T00:00:00.000Z";
@@ -64,9 +68,8 @@ function addNote(store: Store, row: Row): void {
 		.handle()
 		.prepare(INSERT_NOTE)
 		.run(
-			`id-${row.scope}-${row.pos}`,
+			idOf(row.scope, row.pos),
 			row.scope,
-			row.pos,
 			row.state ?? "live",
 			row.kind ?? "note",
 			row.body,
@@ -261,9 +264,9 @@ describe("openRange", () => {
 		store
 			.handle()
 			.prepare(
-				"UPDATE notes SET body = 'changed', v_content = 'v2' WHERE pos = 0",
+				"UPDATE notes SET body = 'changed', v_content = 'v2' WHERE id = ?",
 			)
-			.run();
+			.run(idOf("x:a", 0));
 		const changed = loadView(store.handle(), "x:a" as ScopeKey);
 		expect(openRange("x:a" as ScopeKey, changed, 0, 3).children[0]).toEqual({
 			addr: "x:a#0-1",

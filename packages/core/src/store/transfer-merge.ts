@@ -8,7 +8,8 @@
  * #endregion moduleContract
  */
 
-import { parseVersion } from "./clock.js";
+import { ulidTime } from "../domain/ulid.js";
+import { formatVersion, parseVersion } from "./clock.js";
 import type { LocalRow, Row } from "./transfer-format.js";
 import type { NoteState } from "./types.js";
 
@@ -118,16 +119,34 @@ export function mergeRow(local: LocalRow, incoming: Row): Decision {
 
 // #region FUNC_foldClock
 /**
- * @purpose Give the clock text that outranks the current value and each incoming version.
+ * @purpose Give the clock text that outranks the current value, each incoming version, and each time
+ *   that an incoming id embeds.
  * @invariants Only a version text that parses can raise the clock.
+ * @invariants A local note that a caller mints after the import stands above each imported row, so
+ *   the physical part of the clock reaches one millisecond above the greatest embedded time.
  */
 export function foldClock(
 	current: string,
 	versions: readonly string[],
+	ids: readonly string[],
+	store: string,
 ): string {
 	let greatest = parseVersion(current) === null ? "" : current;
 	for (const value of versions)
 		if (parseVersion(value) !== null && value > greatest) greatest = value;
+	const embedded = ids.reduce((max, id) => {
+		const time = ulidTime(id);
+		return time !== null && time > max ? time : max;
+	}, 0);
+	const found = parseVersion(greatest);
+	const identity = found?.store ?? store;
+	if (identity === "") return greatest;
+	const raised = formatVersion({
+		physical: Math.max(embedded === 0 ? 0 : embedded + 1, found?.physical ?? 0),
+		counter: 0,
+		store: identity,
+	});
+	if (raised > greatest) return raised;
 	return greatest;
 }
 // #endregion FUNC_foldClock
