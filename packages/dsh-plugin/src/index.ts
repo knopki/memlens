@@ -198,7 +198,10 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
 		memlens.onStoreChange(() => {
 			// A moved store path closes the old handle. The worker reads that handle, so it retires
 			// and a new worker follows the new handle.
-			if (worker !== undefined && workerStore !== memlens.store) {
+			if (
+				worker !== undefined &&
+				(!memlens.storeState().ready || workerStore !== memlens.store)
+			) {
 				worker.dispose();
 				worker = undefined;
 				debug("Store replaced; the worker retires", {
@@ -207,8 +210,9 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
 				});
 			}
 			startWorker();
-			debug("Store opened; the memory surfaces respawn", {
-				event: "store-open",
+			debug("Store state changed; the memory surfaces respawn", {
+				event: "store-change",
+				ready: memlens.storeState().ready,
 				agents: ctx.get("agents")?.list().length ?? 0,
 			});
 			for (const agent of ctx.get("agents")?.list() ?? []) respawn(agent);

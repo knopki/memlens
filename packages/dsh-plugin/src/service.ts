@@ -284,9 +284,8 @@ export class Memlens extends Service {
 
 	// #region METHOD_onStoreChange
 	/**
-	 * @purpose Notify a consumer when the store opens or a base read keeps the open store, so the
-	 *   consumer starts or refreshes its store work.
-	 * @invariants A listener runs while the handle is set, so it reads the store.
+	 * @purpose Notify a consumer when the store opens, becomes unavailable, or stays open after a base read.
+	 * @invariants A listener checks the store state before it reads the store.
 	 */
 	onStoreChange(listener: () => void): () => void {
 		this.storeListeners.add(listener);
@@ -454,6 +453,7 @@ export class Memlens extends Service {
 		if (this.handle === null) {
 			this.retryWait = RETRY_FIRST_MS;
 			this.open(read);
+			if (this.handle === null) this.notifyStore();
 		} else {
 			this.notifyStore();
 		}
@@ -489,7 +489,7 @@ export class Memlens extends Service {
 		for (const listener of this.listeners) listener();
 	}
 
-	/** Run each store listener while the handle is set. One failed listener stops no other. */
+	/** Run each store listener with the current state. One failed listener stops no other. */
 	private notifyStore(): void {
 		for (const listener of this.storeListeners) {
 			try {
