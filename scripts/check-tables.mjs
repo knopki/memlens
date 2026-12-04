@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Check that each markdown table renders: a header line, a separator line, and
 // the same number of cells in each row. A table that lost its header renders as
-// plain text, which no other check sees.
+// plain text, which no other check sees. A fenced block holds no table.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -32,6 +32,21 @@ function cells(line) {
 	return count;
 }
 
+/** Match the fence line of a fenced code block. */
+const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+
+/** Tell whether a line closes the fenced block that the marker opened. */
+function closesFence(line, fence) {
+	const marker = FENCE.exec(line);
+
+	return (
+		marker !== null &&
+		marker[1][0] === fence[0] &&
+		marker[1].length >= fence.length &&
+		marker[2].trim() === ""
+	);
+}
+
 /** Tell whether a line is the separator line of a table. */
 function isSeparator(line) {
 	return line
@@ -57,6 +72,15 @@ function report(file, start, block) {
 	}
 
 	const width = cells(block[0]);
+	const separator = cells(block[1]);
+
+	if (separator !== width) {
+		console.error(
+			`${file}:${start + 1}: the separator has ${separator} cells, the header has ${width}`,
+		);
+		faults += 1;
+		return;
+	}
 
 	for (let i = 2; i < block.length; i += 1) {
 		const found = cells(block[i]);
@@ -74,8 +98,23 @@ for (const file of roots.flatMap(files)) {
 	const lines = readFileSync(file, "utf8").split("\n");
 	let block = [];
 	let blockStart = 0;
+	let fence = null;
 
 	for (const [index, line] of lines.entries()) {
+		if (fence !== null) {
+			if (closesFence(line, fence)) {
+				fence = null;
+			}
+
+			continue;
+		}
+
+		const marker = FENCE.exec(line);
+
+		if (marker !== null) {
+			fence = marker[1];
+		}
+
 		if (line.trimStart().startsWith("|")) {
 			if (block.length === 0) {
 				blockStart = index + 1;
