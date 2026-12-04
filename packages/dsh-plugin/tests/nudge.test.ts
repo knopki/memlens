@@ -184,6 +184,25 @@ describe("registerMemoryNudge", () => {
 		]);
 	});
 
+	it("takes no turn end from a session that is not the agent session", () => {
+		const { agent, injected } = subject();
+		registerMemoryNudge(agent, memory(nudgeConfig({ tool_calls: 0 })));
+		const child = { header: { cwd: tmpdir() } };
+		plainEmit(agent)("session/event", agent.session, { type: "turn/end" });
+		plainEmit(agent)("session/event", agent.session, { type: "turn/end" });
+		plainEmit(agent)("session/event", child, { type: "turn/end" });
+		expect(injected).toHaveLength(0);
+		plainEmit(agent)("session/event", agent.session, { type: "turn/end" });
+		expect(injected).toEqual([
+			{
+				id: expect.any(String),
+				role: "user",
+				content: [{ type: "text", text: "turns 3 since" }],
+				source: { kind: "memlens-nudge" },
+			},
+		]);
+	});
+
 	it("ignores the tool results of other contexts after disposal", async () => {
 		const { agent, injected } = subject();
 		registerMemoryNudge(agent, memory(nudgeConfig()));
