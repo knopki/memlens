@@ -111,15 +111,18 @@ export { candidates } from "./store/build.js";
 export {
 	amendWithSupersedes,
 	hide,
+	hideTx,
 	move,
 	note,
 	redact,
 	restore,
 	review,
+	reviewTx,
 } from "./store/notes.js";
 export {
 	pending,
 	propose,
+	proposeTx,
 } from "./store/proposals.js";
 export {
 	byAddress,

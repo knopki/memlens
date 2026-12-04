@@ -8,7 +8,12 @@
 
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { defineTool, type ToolDefinition } from "@deepseek-ai/dsh-tools";
-import { hide, normalizeScopeKey, propose, type ScopeKey } from "@memlens/core";
+import {
+	hideTx,
+	normalizeScopeKey,
+	proposeTx,
+	type ScopeKey,
+} from "@memlens/core";
 import type { AgentMemory } from "../service.js";
 import {
 	blocks,
@@ -35,27 +40,31 @@ function forgetAnswer(
 		input.scope === undefined
 			? memory.scope
 			: (normalizeScopeKey(input.scope) as ScopeKey);
-	const records: MemoryForgetOutput["records"] = [];
-	for (const target of input.targets) {
-		const resolved = resolveTarget(
+	const rows = input.targets.map((target) =>
+		resolveTarget(
 			memory,
 			fallback,
 			target,
 			(raw) => normalizeScopeKey(raw) as ScopeKey,
-		);
-		if (listedInProfile(memory, resolved.scope)) {
-			hide(memory.store, resolved.id, input.reason);
-			records.push({ ...noteEcho(resolved), action: "hidden" });
-			continue;
+		),
+	);
+	const records: MemoryForgetOutput["records"] = [];
+	memory.store.publish((tx) => {
+		for (const resolved of rows) {
+			if (listedInProfile(memory, resolved.scope)) {
+				hideTx(tx, { id: resolved.id, reason: input.reason });
+				records.push({ ...noteEcho(resolved), action: "hidden" });
+				continue;
+			}
+			proposeTx(tx, {
+				scope: resolved.scope,
+				op: "hide",
+				target: resolved.id,
+				payload: { session: agent.id },
+			});
+			records.push({ ...noteEcho(resolved), action: "proposed" });
 		}
-		propose(memory.store, {
-			scope: resolved.scope,
-			op: "hide",
-			target: resolved.id,
-			payload: { session: agent.id },
-		});
-		records.push({ ...noteEcho(resolved), action: "proposed" });
-	}
+	});
 	debug("Forget answered", {
 		event: "forget",
 		targets: input.targets.length,

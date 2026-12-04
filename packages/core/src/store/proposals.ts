@@ -55,6 +55,13 @@ export interface ProposalInput {
  * @ensures The change appends one journal fact without payload content.
  */
 export function propose(store: Store, input: ProposalInput): Proposal {
+	return store.publish((tx) => proposeTx(tx, input)).value;
+}
+// #endregion FUNC_propose
+
+// #region FUNC_proposeTx
+/** @purpose Store one pending change within the caller transaction. */
+export function proposeTx(tx: Tx, input: ProposalInput): Proposal {
 	const id = input.id ?? uuidV7Text(Date.now());
 	const created_at = new Date().toISOString();
 	const payload = JSON.stringify(input.payload) ?? "null";
@@ -67,21 +74,12 @@ export function propose(store: Store, input: ProposalInput): Proposal {
 		created_at,
 		status: "open",
 	};
-	store.publish((tx) => {
-		tx.db
-			.prepare(
-				"INSERT INTO proposals (id, scope, op, target, payload, created_at, closed) VALUES (?, ?, ?, ?, ?, ?, 0)",
-			)
-			.run(
-				id,
-				proposal.scope,
-				proposal.op,
-				proposal.target,
-				payload,
-				created_at,
-			);
-		tx.journal("propose", id, proposal.scope);
-	});
+	tx.db
+		.prepare(
+			"INSERT INTO proposals (id, scope, op, target, payload, created_at, closed) VALUES (?, ?, ?, ?, ?, ?, 0)",
+		)
+		.run(id, proposal.scope, proposal.op, proposal.target, payload, created_at);
+	tx.journal("propose", id, proposal.scope);
 	debug("Proposal stored", {
 		event: "propose",
 		id,
@@ -90,7 +88,7 @@ export function propose(store: Store, input: ProposalInput): Proposal {
 	});
 	return proposal;
 }
-// #endregion FUNC_propose
+// #endregion FUNC_proposeTx
 
 // #region FUNC_pending
 /**

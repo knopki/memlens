@@ -870,6 +870,24 @@ describe("memory tools of one agent", () => {
 		expect(state.state).toBe("live");
 	});
 
+	it("refuses a bad target and hides no record of the list", async () => {
+		const good = seed("user:notes", "The good record.");
+		const main = subject("main", "all");
+
+		await expect(
+			call(main, "memory_forget", {
+				targets: [good.pos, "user:notes#999"],
+				reason: "The note is wrong.",
+			}),
+		).rejects.toThrow();
+		const state = host.store
+			.handle()
+			.prepare("SELECT state FROM notes WHERE id = ?")
+			.get(good.id) as { state: string };
+		expect(state.state).toBe("live");
+		expect(pending(host.store)).toHaveLength(0);
+	});
+
 	it("lists the due records and sets the next review time", async () => {
 		const due = seed(
 			"user:notes",
@@ -929,6 +947,28 @@ describe("memory tools of one agent", () => {
 				reviewed: [`global:prefs#${record.pos}`],
 			}),
 		).rejects.toThrow(/not visible/);
+	});
+
+	it("refuses a bad target and re-dates no record of the list", async () => {
+		const good = seed(
+			"user:notes",
+			"The kept review record.",
+			"2026-11-01T00:00:00.000Z",
+		);
+		const main = subject("main", "all");
+
+		await expect(
+			call(main, "memory_review", {
+				reviewed: [good.pos, "user:notes#999"],
+				scope: "user:notes",
+				reviewIn: "10d",
+			}),
+		).rejects.toThrow();
+		const row = host.store
+			.handle()
+			.prepare("SELECT review_at FROM notes WHERE id = ?")
+			.get(good.id) as { review_at: string };
+		expect(row.review_at).toBe("2026-11-01T00:00:00.000Z");
 	});
 
 	it("writes a proposal for a child and stores no record", async () => {

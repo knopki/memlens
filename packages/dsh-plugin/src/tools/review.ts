@@ -7,7 +7,7 @@
  */
 
 import { defineTool, type ToolDefinition } from "@deepseek-ai/dsh-tools";
-import { dueRecords, MemlensError, nowIso, review } from "@memlens/core";
+import { dueRecords, MemlensError, nowIso, reviewTx } from "@memlens/core";
 import type { AgentMemory } from "../service.js";
 import {
 	blocks,
@@ -41,14 +41,21 @@ function reviewAnswer(
 		return { due: due.map((row) => ({ ...row })) };
 	}
 	const next: string[] = [];
-	for (const target of input.reviewed) {
+	const rows = input.reviewed.map((target) => {
 		if (typeof target === "number" && scope === null)
 			throw new MemlensError("Usage", "A numeric review target needs a scope.");
 		const resolved = resolveTarget(memory, scope ?? memory.scope, target);
-		const reviewAt = reviewTime(memory, resolved.kind, input.reviewIn);
-		review(memory.store, resolved.id, reviewAt);
-		if (reviewAt !== null) next.push(reviewAt);
-	}
+		return {
+			id: resolved.id,
+			reviewAt: reviewTime(memory, resolved.kind, input.reviewIn),
+		};
+	});
+	memory.store.publish((tx) => {
+		for (const row of rows) {
+			reviewTx(tx, row);
+			if (row.reviewAt !== null) next.push(row.reviewAt);
+		}
+	});
 	next.sort();
 	debug("Review written", {
 		event: "review-mark",
