@@ -21,9 +21,9 @@
 
 import { DatabaseSync } from "node:sqlite";
 import { debuglog } from "node:util";
-import { ulidToUuid } from "../domain/ulid.js";
 import { MemlensError } from "../types/errors.js";
 import { storeId } from "./clock.js";
+import { ulidToUuid } from "./legacy-id.js";
 
 const debug = debuglog("memlens:schema");
 

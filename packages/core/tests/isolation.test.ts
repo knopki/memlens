@@ -58,7 +58,6 @@ describe("library isolation", () => {
 			"../domain/scope.js",
 			"../domain/time.js",
 			"../domain/tree.js",
-			"../domain/ulid.js",
 			"../domain/uuid.js",
 		]);
 		for (const file of sourceFiles(join(root, "store"))) {
@@ -72,6 +71,17 @@ describe("library isolation", () => {
 				if (!typeOnly && name.startsWith("../domain/")) {
 					expect(allowed.has(name), `${file} imports ${name}`).toBe(true);
 				}
+			}
+		}
+	});
+
+	it("keeps the domain free of packages", () => {
+		for (const file of sourceFiles(join(root, "domain"))) {
+			const text = readFileSync(file, "utf8");
+			for (const match of text.matchAll(/from\s+["']([^"']+)["']/g)) {
+				const name = match[1] ?? "";
+				const pure = name.startsWith(".") || name.startsWith("node:");
+				expect(pure, `${file} imports ${name}`).toBe(true);
 			}
 		}
 	});

@@ -2,7 +2,9 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Read and change the stored note row, so each note write keeps the row and the index in step.
- * @scope The row shape, the new-row write, the index row, the row read, the slot read, the duplicate test, and the body limits.
+ * @scope The note row: its shape, the values of a new row, its read by id, and its slot.
+ *  The search index row of one note. The checks of one write: the duplicate, the scope key, the
+ *  reason, and the body.
  *  NOT: the operations, the transactions, the journal, and the nodes.
  * @invariants The slot of a note is the count of the rows of its scope with a smaller id.
  * @keywords note, row, slot, fts, index, refs, duplicate, body

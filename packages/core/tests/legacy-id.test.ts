@@ -5,8 +5,8 @@
  * #endregion moduleContract
  */
 import { describe, expect, it } from "vitest";
-import { ulidToUuid } from "../src/domain/ulid.js";
 import { isUuid7, uuidTime } from "../src/domain/uuid.js";
+import { ulidToUuid } from "../src/store/legacy-id.js";
 
 /** One legacy id of a real store. */
 const FIRST = "01M7BG8C2B17RAMWF1HSCVTNBC";

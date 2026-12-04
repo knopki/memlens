@@ -2,7 +2,8 @@
  * #region moduleContract
  * @modulecontract
  * @purpose Build one row shape from one SQLite row, so each read of a note or a node agrees.
- * @scope The note row, the node row, the note columns, the slot expression, and the refs text.
+ * @scope The shape of one stored row: the note row with its columns, its slot expression, and its
+ *  refs text, and the node row.
  *  NOT: the queries, the validity keys, or the store.
  * @invariants A cleared value of 0 gives false. A missing column gives null. The refs field is JSON text.
  * @invariants Each read computes the slot of a row, and the caller gives it.
