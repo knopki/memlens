@@ -59,6 +59,7 @@ describe("library isolation", () => {
 			"../domain/time.js",
 			"../domain/tree.js",
 			"../domain/ulid.js",
+			"../domain/uuid.js",
 		]);
 		for (const file of sourceFiles(join(root, "store"))) {
 			const text = readFileSync(file, "utf8");

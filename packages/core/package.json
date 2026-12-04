@@ -37,6 +37,7 @@
 	"dependencies": {
 		"picomatch": "^4.0.7",
 		"smol-toml": "^1.9.1",
+		"uuid": "^14.0.3",
 		"zod": "4.6.6"
 	}
 }

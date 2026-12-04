@@ -1234,7 +1234,7 @@ describe("@memlens/cli commands", () => {
 			"project:acme/x",
 		);
 		const copy = readFileSync(join(out, "project%3Aacme%2Fx.jsonl"), "utf8");
-		expect(copy).toContain('"format":1');
+		expect(copy).toContain('"format":2');
 		expect(copy).not.toContain('"pos"');
 		expect(copy).toContain("project:acme/x");
 		expect(copy).not.toContain("project:other/y");

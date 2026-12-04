@@ -10,7 +10,7 @@
  * #endregion moduleContract
  */
 
-import type { NoteKind, ScopeKey, Ulid } from "../types/primitives.js";
+import type { NoteKind, ScopeKey, Uuid } from "../types/primitives.js";
 import type { Node, Note, NoteState } from "./types.js";
 
 /**
@@ -75,7 +75,7 @@ export function noteFieldsFromRow(
 	row: Record<string, unknown>,
 ): Omit<Note, "pos"> {
 	return {
-		id: String(row.id) as Ulid,
+		id: String(row.id) as Uuid,
 		scope: String(row.scope) as ScopeKey,
 		state: String(row.state) as NoteState,
 		cleared: Number(row.cleared) !== 0,
@@ -83,7 +83,7 @@ export function noteFieldsFromRow(
 		body: String(row.body),
 		longform: nullable(row.longform),
 		refs: parseRefs(row.refs),
-		superseded_by: nullable(row.superseded_by) as Ulid | null,
+		superseded_by: nullable(row.superseded_by) as Uuid | null,
 		ts: String(row.ts),
 		created_at: String(row.created_at),
 		modified_at: String(row.modified_at),

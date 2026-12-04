@@ -7,7 +7,7 @@
  * #endregion moduleContract
  */
 
-export type Ulid = string;
+export type Uuid = string;
 
 export type IsoTime = string;
 

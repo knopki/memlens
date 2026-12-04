@@ -1,65 +1,59 @@
 /**
  * #region moduleContract
  * @modulecontract
- * @purpose Check the ULID generation and its timestamp limits.
+ * @purpose Prove the UUIDv7 copy of one legacy id: the time, the order, and the refusal of another text.
  * #endregion moduleContract
  */
 import { describe, expect, it } from "vitest";
-import { ulid, ulidAt, ulidTime } from "../src/domain/ulid.js";
+import { ulidToUuid } from "../src/domain/ulid.js";
+import { isUuid7, uuidTime } from "../src/domain/uuid.js";
 
-const CROCKFORD = /^[0-9A-HJKMNP-TV-Z]{26}$/;
+/** One legacy id of a real store. */
+const FIRST = "01M7BG8C2B17RAMWF1HSCVTNBC";
 
-describe("ulid", () => {
-	it("generates a 26-character string", () => {
-		expect(ulid(Date.now())).toHaveLength(26);
+/** One legacy id of a later time. */
+const LATER = "01M7BG9PEEXTGFJD7S0X4E04NF";
+
+/** One legacy id of the same time as FIRST, with a greater random part. */
+const SAME_TIME = "01M7BG8C2B97RAMWF1HSCVTNBC";
+
+/** Decode the time of one legacy id straight from its text, with no shared code. */
+function legacyTime(id: string): number {
+	const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+	let time = 0;
+	for (const character of id.slice(0, 10))
+		time = time * 32 + ALPHABET.indexOf(character);
+	return time;
+}
+
+describe("the UUIDv7 copy of one legacy id", () => {
+	it("gives the canonical UUIDv7 form", () => {
+		expect(isUuid7(ulidToUuid(FIRST) ?? "")).toBe(true);
 	});
 
-	it("uses only Crockford base32 characters", () => {
-		expect(ulid(Date.now())).toMatch(CROCKFORD);
+	it("keeps the time of its source", () => {
+		expect(uuidTime(ulidToUuid(FIRST) ?? "")).toBe(legacyTime(FIRST));
+		expect(uuidTime(ulidToUuid(LATER) ?? "")).toBe(legacyTime(LATER));
 	});
 
-	it("sorts by time when generated at different times", () => {
-		expect(ulid(1000) < ulid(2000)).toBe(true);
+	it("keeps the order inside one millisecond", () => {
+		const first = ulidToUuid(FIRST) ?? "";
+		const same = ulidToUuid(SAME_TIME) ?? "";
+		expect(uuidTime(first)).toBe(uuidTime(same));
+		expect(first < same).toBe(true);
 	});
 
-	it("generates different ids at the same time", () => {
-		const t = Date.now();
-		expect(ulid(t)).not.toBe(ulid(t));
+	it("keeps the order across two milliseconds", () => {
+		expect((ulidToUuid(FIRST) ?? "") < (ulidToUuid(LATER) ?? "")).toBe(true);
 	});
 
-	it("rejects negative timestamps", () => {
-		expect(() => ulid(-1)).toThrow();
+	it("gives the same id for the same source", () => {
+		expect(ulidToUuid(FIRST)).toBe(ulidToUuid(FIRST));
 	});
 
-	it("rejects non-finite timestamps", () => {
-		expect(() => ulid(Number.NaN)).toThrow();
-		expect(() => ulid(Number.POSITIVE_INFINITY)).toThrow();
-	});
-});
-
-describe("the id of one clock state", () => {
-	it("keeps the counter order inside one millisecond", () => {
-		const time = 1_760_000_000_000;
-		const first = ulidAt(time, 0);
-		const second = ulidAt(time, 1);
-		expect(first < second).toBe(true);
-		expect(ulidTime(first)).toBe(time);
-		expect(ulidTime(second)).toBe(time);
-		expect(first).toMatch(CROCKFORD);
-	});
-
-	it("sorts by time across two milliseconds", () => {
-		expect(ulidAt(1_760_000_000_000, 999) < ulidAt(1_760_000_000_001, 0)).toBe(
-			true,
-		);
-	});
-
-	it("rejects a counter that does not fit three characters", () => {
-		expect(() => ulidAt(1_760_000_000_000, 32768)).toThrow(/counter/);
-	});
-
-	it("gives no time for a text that is not a ULID", () => {
-		expect(ulidTime("note-1")).toBe(null);
-		expect(ulidTime("01j0z0000000000000000000b")).toBe(null);
+	it("gives no copy for another text", () => {
+		expect(ulidToUuid("note-1")).toBeNull();
+		expect(ulidToUuid("")).toBeNull();
+		expect(ulidToUuid(FIRST.toLowerCase())).toBeNull();
 	});
 });

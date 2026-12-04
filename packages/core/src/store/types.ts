@@ -9,7 +9,7 @@
  * #endregion moduleContract
  */
 
-import type { NoteKind, ScopeKey, Ulid } from "../types/primitives.js";
+import type { NoteKind, ScopeKey, Uuid } from "../types/primitives.js";
 
 /** The lifecycle state. */
 export type NoteState = "live" | "hidden" | "deleted";
@@ -19,7 +19,7 @@ export type ProposalStatus = "open" | "accepted" | "dismissed";
 
 /** One note row. The content exists here one time. */
 export interface Note {
-	readonly id: Ulid;
+	readonly id: Uuid;
 	readonly scope: ScopeKey;
 
 	/** The slot: the rank of the note by its `id` over the note rows of its scope. */
@@ -30,7 +30,7 @@ export interface Note {
 	readonly body: string;
 	readonly longform: string | null;
 	readonly refs: readonly string[];
-	readonly superseded_by: Ulid | null;
+	readonly superseded_by: Uuid | null;
 
 	/** The content date. It is a label and a search filter, and it places no note. */
 	readonly ts: string;
@@ -63,10 +63,10 @@ export interface Node {
 
 /** One proposal row. A pending change that waits for a human. */
 export interface Proposal {
-	readonly id: Ulid;
+	readonly id: Uuid;
 	readonly scope: ScopeKey;
 	readonly op: string;
-	readonly target: Ulid | null;
+	readonly target: Uuid | null;
 	readonly payload: string;
 	readonly created_at: string;
 	readonly status: ProposalStatus;
@@ -80,7 +80,7 @@ export interface IndexHit {
 	readonly addr: string;
 	readonly scope: ScopeKey;
 	readonly pos: number;
-	readonly id: Ulid;
+	readonly id: Uuid;
 	readonly ts: string;
 	readonly kind: NoteKind;
 	readonly body: string;

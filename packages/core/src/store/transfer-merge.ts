@@ -8,7 +8,7 @@
  * #endregion moduleContract
  */
 
-import { ulidTime } from "../domain/ulid.js";
+import { uuidTime } from "../domain/uuid.js";
 import { formatVersion, parseVersion } from "./clock.js";
 import type { LocalRow, Row } from "./transfer-format.js";
 import type { NoteState } from "./types.js";
@@ -135,7 +135,7 @@ export function foldClock(
 	for (const value of versions)
 		if (parseVersion(value) !== null && value > greatest) greatest = value;
 	const embedded = ids.reduce((max, id) => {
-		const time = ulidTime(id);
+		const time = uuidTime(id);
 		return time !== null && time > max ? time : max;
 	}, 0);
 	const found = parseVersion(greatest);

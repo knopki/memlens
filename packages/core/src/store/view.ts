@@ -26,7 +26,7 @@ import {
 	noteText,
 	topRangeOf,
 } from "../domain/tree.js";
-import type { ScopeKey, Ulid } from "../types/primitives.js";
+import type { ScopeKey, Uuid } from "../types/primitives.js";
 import type { Lines, Pos, Range, SliceLine } from "../types/tree.js";
 import {
 	NOTE_COLUMNS,
@@ -57,7 +57,7 @@ const NODE_COLUMNS =
 /** One slot of the index: the id, the state, the time, and the validity key of its occupant, without its document. */
 interface Entry {
 	readonly pos: Pos;
-	readonly id: Ulid;
+	readonly id: Uuid;
 	readonly state: NoteState;
 	readonly ts: string;
 	readonly key: string;
@@ -178,7 +178,7 @@ function buildIndex(db: DatabaseSync, scope: ScopeKey): Index {
 		const state = String(row.state) as NoteState;
 		const entry: Entry = {
 			pos: Number(row.pos),
-			id: String(row.id) as Ulid,
+			id: String(row.id) as Uuid,
 			state,
 			ts: String(row.ts),
 			key: leafKeyOf(String(row.v_content), state),

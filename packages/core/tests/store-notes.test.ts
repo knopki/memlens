@@ -12,9 +12,10 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { v7 } from "uuid";
 import { afterAll, describe, it, vi } from "vitest";
 import { nowIso } from "../src/domain/time.js";
-import { ulid, ulidTime } from "../src/domain/ulid.js";
+import { uuidTime } from "../src/domain/uuid.js";
 import {
 	amend,
 	amendWithSupersedes,
@@ -411,8 +412,8 @@ describe("slot order", () => {
 		});
 		vi.useRealTimers();
 		// The clock does not move, so the counter of the id sets the order.
-		assert.equal(ulidTime(idOf(first)), Date.parse("2026-01-01T00:00:00.000Z"));
-		assert.equal(ulidTime(idOf(first)), ulidTime(idOf(second)));
+		assert.equal(uuidTime(idOf(first)), Date.parse("2026-01-01T00:00:00.000Z"));
+		assert.equal(uuidTime(idOf(first)), uuidTime(idOf(second)));
 		assert.ok(idOf(first) < idOf(second));
 		assert.equal(second.value.pos, 1);
 		assert.deepEqual(order(store, BASE.scope), [idOf(first), idOf(second)]);
@@ -834,12 +835,7 @@ describe("redact", () => {
 		addNode(db, `A summary with ${marker}.`);
 		db.prepare(
 			"INSERT INTO proposals (id, scope, op, target, payload, created_at) VALUES (?, 'p:test', 'amend', ?, ?, ?)",
-		).run(
-			ulid(Date.now()),
-			id,
-			`{"body":"${marker}"}`,
-			"2026-01-01T00:00:00.000Z",
-		);
+		).run(v7(), id, `{"body":"${marker}"}`, "2026-01-01T00:00:00.000Z");
 		assert.equal(count(store, "SELECT count(*) AS c FROM nodes"), 1);
 		assert.equal(count(store, "SELECT count(*) AS c FROM proposals"), 1);
 		const cleared = redact(store, id, "Operator request.");
@@ -873,7 +869,7 @@ describe("redact", () => {
 			db.prepare(
 				"INSERT INTO proposals (id, scope, op, target, payload, created_at) VALUES (?, 'p:test', 'amend', ?, ?, ?)",
 			).run(
-				ulid(Date.now()),
+				v7(),
 				id,
 				JSON.stringify({ body: `${markers[3]} `.repeat(512) }),
 				"2026-01-01T00:00:00.000Z",
