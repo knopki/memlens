@@ -11,11 +11,20 @@ set -eu
 # number with the text. The check fails when the count passes the number.
 BASELINE=103
 
+# A tree without .git gives no list, and the heredoc hides the failure of git.
+# The linter reads no file and reports zero violations. The check must fail here.
 set --
 while IFS= read -r document; do
-  set -- "$@" "$document"
+  if [ -n "$document" ]; then
+    set -- "$@" "$document"
+  fi
 done <<EOF
 $(git ls-files -- '*.md' '*.feature' '*.html' ':!docs/arch/README.md')
 EOF
+
+if [ "$#" -eq 0 ]; then
+  echo "ste-lint: no document. The check needs a git tree." >&2
+  exit 1
+fi
 
 exec python3 scripts/vendor/ste-lint.py --baseline "$BASELINE" "$@"
