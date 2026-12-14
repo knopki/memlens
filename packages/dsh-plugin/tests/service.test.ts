@@ -18,10 +18,14 @@ import { join } from "node:path";
 import { Context, Service } from "@deepseek-ai/cordis";
 import { type Agent, agentEvents } from "@deepseek-ai/dsh-agent";
 import { createScope, scopeOf } from "@deepseek-ai/dsh-scope";
+import PersistedSessionDataService from "@deepseek-ai/dsh-session-data-persisted";
+import SessionProjectionRegistry from "@deepseek-ai/dsh-session-projection";
+import SessionStore from "@deepseek-ai/dsh-session-store";
 import {
 	renderContextSections,
 	SystemPrompt,
 } from "@deepseek-ai/dsh-system-prompt";
+import * as NativeToolRegistry from "@deepseek-ai/dsh-tool-registry-native";
 import { ToolsService } from "@deepseek-ai/dsh-tools";
 import { liveCounts, Store } from "@memlens/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -71,8 +75,12 @@ async function composition(
 	vi.stubEnv("MEMLENS_STORE", store);
 	const root = new Context();
 	roots.push(root);
-	new SystemPrompt(root, {});
-	root.plugin(ToolsService, {});
+	await root.plugin(SessionStore);
+	await root.plugin(PersistedSessionDataService);
+	await root.plugin(SessionProjectionRegistry);
+	await root.plugin(SystemPrompt, {});
+	await root.plugin(ToolsService, {});
+	await root.plugin(NativeToolRegistry);
 	await root.plugin(WorkerLlm);
 	const hostFiber = root.plugin(host, patch);
 	await hostFiber;
@@ -188,14 +196,6 @@ describe("Memlens host service", () => {
 			{} as Parameters<typeof find.execute>[1],
 		);
 		expect(found).toMatchObject({ hits: [{ body: "A note after restart." }] });
-		root.tools.setExecutor({
-			describe: () => ({ schemas: [] }),
-			execute: async () => ({
-				results: [],
-				additionalContexts: [],
-				concluded: false,
-			}),
-		});
 		const assembly = await root.systemPrompt.assemble({ scope: agentKey });
 		expect(
 			renderContextSections(assembly).map((section) => section.name),
@@ -533,8 +533,12 @@ async function startHost(directory: string, config: "directory" | string) {
 	vi.stubEnv("MEMLENS_STORE", undefined);
 	const root = new Context();
 	roots.push(root);
-	new SystemPrompt(root, {});
-	root.plugin(ToolsService, {});
+	await root.plugin(SessionStore);
+	await root.plugin(PersistedSessionDataService);
+	await root.plugin(SessionProjectionRegistry);
+	await root.plugin(SystemPrompt, {});
+	await root.plugin(ToolsService, {});
+	await root.plugin(NativeToolRegistry);
 	await root.plugin(WorkerLlm);
 	const hostFiber = root.plugin(host, {});
 	await hostFiber;

@@ -14,6 +14,7 @@
  */
 
 import { debuglog } from "node:util";
+import { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
 import type { ToolDefinition } from "@deepseek-ai/dsh-tools";
@@ -103,7 +104,7 @@ function reportProposals(
 	const parentId = header.parentSession;
 	if (!child || parentId === undefined) return;
 	try {
-		const parent = agent.ctx.root.get("agents")?.get(parentId);
+		const parent = agent.ctx[Context.root].get("agents")?.get(parentId);
 		if (parent === undefined) return;
 		const lines = pending(memory.store).flatMap((proposal) => {
 			const payload = payloadOf(proposal);
