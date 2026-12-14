@@ -135,7 +135,7 @@ dsh plugin --profile web add @memlens/dsh-plugin
 
 ### Версия
 
-Минимальная принятая версия — DeepSeek Harness `0.2.2-rc.3`. Манифест принимает `>=0.2.2-rc.3 <0.3.0-0`.
+Минимальная принятая версия — DeepSeek Harness `0.3.0-alpha.1`. Манифест принимает `>=0.3.0-alpha.1 <0.4.0-0`.
 
 -----
 

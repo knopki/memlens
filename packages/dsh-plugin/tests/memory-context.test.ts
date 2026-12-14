@@ -10,8 +10,9 @@
  * @invariants The redaction test uses the real session log, so it shows what the derived history
  * keeps after a store redaction.
  * @dependencies USES API: @deepseek-ai/cordis, @deepseek-ai/dsh-llm, @deepseek-ai/dsh-session
- * @deepseek-ai/dsh-scope, @deepseek-ai/dsh-system-prompt, @memlens/core,
- * ../src/memory-context.ts, ../src/service.ts
+ * @deepseek-ai/dsh-scope, @deepseek-ai/dsh-session-data-persisted,
+ * @deepseek-ai/dsh-session-projection, @deepseek-ai/dsh-session-store, @deepseek-ai/dsh-system-prompt,
+ * @memlens/core, ../src/memory-context.ts, ../src/service.ts
  * #endregion moduleContract
  */
 
@@ -26,7 +27,10 @@ import {
 	createScope,
 	type ScopeKey as RegistrationScope,
 } from "@deepseek-ai/dsh-scope";
-import { Session } from "@deepseek-ai/dsh-session";
+import type { SessionEvent, SessionId } from "@deepseek-ai/dsh-session";
+import PersistedSessionDataService from "@deepseek-ai/dsh-session-data-persisted";
+import SessionProjectionRegistry from "@deepseek-ai/dsh-session-projection";
+import SessionStore, { Session } from "@deepseek-ai/dsh-session-store";
 import {
 	renderContextSections,
 	SystemPrompt,
@@ -109,11 +113,17 @@ interface Harness {
 	readonly host: Memlens;
 }
 
-function newHarness(includeRuntimeContext = true, store?: string): Harness {
+async function newHarness(
+	includeRuntimeContext = true,
+	store?: string,
+): Promise<Harness> {
 	if (store === undefined) delete process.env.MEMLENS_STORE;
 	else process.env.MEMLENS_STORE = store;
 	const root = new Context();
-	new SystemPrompt(root, { includeRuntimeContext });
+	await root.plugin(SessionStore);
+	await root.plugin(PersistedSessionDataService);
+	await root.plugin(SessionProjectionRegistry);
+	await root.plugin(SystemPrompt, { includeRuntimeContext });
 	const host = new Memlens(root, {});
 	return { root, host };
 }
@@ -143,13 +153,20 @@ function mount(
 	const scope = createScope(harness.root, key);
 	bindScopeParent(key, presetKey);
 	const history = options.history ?? [];
+	const header = {
+		cwd: options.cwd ?? cwdAlpha,
+		...(options.origin === undefined ? {} : { origin: options.origin }),
+	};
 	const session = options.session ?? {
 		id: `session-${options.name}`,
-		header: {
-			cwd: options.cwd ?? cwdAlpha,
-			...(options.origin === undefined ? {} : { origin: options.origin }),
-		},
+		header,
 		deriveMessages: () => history,
+		readonlyView: () => ({
+			header,
+			inheritedEventCount: 0,
+			seq: 0,
+			snapshotEvents: () => [],
+		}),
 	};
 	const agent = {
 		id: session.id,
@@ -184,7 +201,7 @@ function fire(
 ): void {
 	// The compaction event types come from a package that this plugin does not import.
 	const emit = harness.root.emit as (name: string, ...args: unknown[]) => void;
-	emit("session/event", agent.session, { type, data });
+	emit("session/event", agent.session, { type, data, seq: 0 });
 }
 
 function write(
@@ -215,14 +232,17 @@ function snapshotMessage(sections: readonly { name: string; text: string }[]) {
  * @param cwd - The working directory of the session header.
  * @returns The real session, with an empty log.
  */
-function realSession(cwd: string): Session {
-	return Session.create("session-real" as never, undefined, {
-		version: 4,
-		id: "session-real",
-		createdAt: Date.now(),
-		cwd,
-		isSeeded: false,
-	} as never);
+async function realSession(
+	ctx: Context,
+	cwd: string,
+	seed?: readonly SessionEvent[],
+): Promise<Session> {
+	const data = await ctx.sessionData.create(
+		"session-real" as SessionId,
+		{ cwd },
+		seed === undefined ? undefined : { seed },
+	);
+	return Session.fromData(data, { mode: "create" });
 }
 // #endregion FUNC_realSession
 
@@ -259,7 +279,7 @@ function appendSnapshot(session: Session, text: string): void {
 
 describe("memory context", () => {
 	it("renders a fresh slice when the history holds no snapshot", async () => {
-		const harness = newHarness();
+		const harness = await newHarness();
 		const mounted = mount(harness, { name: "one" });
 		write(harness.host.store, "project:alpha", "alpha fact");
 		register(harness, mounted);
@@ -273,7 +293,7 @@ describe("memory context", () => {
 	});
 
 	it("restores the Memlens section of the last runtime context message", async () => {
-		const harness = newHarness();
+		const harness = await newHarness();
 		const mounted = mount(harness, {
 			name: "restore",
 			history: [
@@ -292,7 +312,7 @@ describe("memory context", () => {
 	});
 
 	it("keeps the exact text after a new process with the same history", async () => {
-		const first = newHarness();
+		const first = await newHarness();
 		const firstMount = mount(first, { name: "restart" });
 		write(first.host.store, "project:alpha", "alpha fact");
 		register(first, firstMount);
@@ -300,7 +320,7 @@ describe("memory context", () => {
 		expect(text).toBeDefined();
 		await first.root.fiber.dispose();
 
-		const second = newHarness();
+		const second = await newHarness();
 		const secondMount = mount(second, {
 			name: "restart",
 			history: [snapshotMessage([{ name: "memlens", text: text ?? "" }])],
@@ -312,7 +332,7 @@ describe("memory context", () => {
 	});
 
 	it("keeps one snapshot for each session", async () => {
-		const harness = newHarness();
+		const harness = await newHarness();
 		const alpha = mount(harness, {
 			name: "alpha",
 			history: [snapshotMessage([{ name: "memlens", text: "ALPHA TEXT" }])],
@@ -331,8 +351,8 @@ describe("memory context", () => {
 	});
 
 	it("keeps the earlier snapshot text after a store redact of a note in it", async () => {
-		const first = newHarness();
-		const session = realSession(cwdAlpha);
+		const first = await newHarness();
+		const session = await realSession(first.root, cwdAlpha);
 		const firstMount = mount(first, { name: "redact", session });
 		const id = write(first.host.store, "project:alpha", "canary alpha fact");
 		register(first, firstMount);
@@ -353,8 +373,8 @@ describe("memory context", () => {
 		expect(cleared.body).toBe("");
 		await first.root.fiber.dispose();
 
-		const second = newHarness();
-		const restored = Session.create("session-real" as never, seed);
+		const second = await newHarness();
+		const restored = await realSession(second.root, cwdAlpha, seed);
 		const secondMount = mount(second, { name: "redact", session: restored });
 		register(second, secondMount);
 		const after = await sectionOf(second, secondMount.key);
@@ -365,7 +385,7 @@ describe("memory context", () => {
 	});
 
 	it("keeps the text after a note write", async () => {
-		const harness = newHarness();
+		const harness = await newHarness();
 		const mounted = mount(harness, { name: "write" });
 		write(harness.host.store, "project:alpha", "alpha fact");
 		register(harness, mounted);
@@ -379,7 +399,7 @@ describe("memory context", () => {
 	});
 
 	it("keeps the snapshot on config reload and uses the new config after session compaction", async () => {
-		const harness = newHarness();
+		const harness = await newHarness();
 		const mounted = mount(harness, { name: "reload" });
 		write(harness.host.store, "project:alpha", "alpha fact");
 		write(harness.host.store, "project:alpha", "second fact");
@@ -402,7 +422,7 @@ describe("memory context", () => {
 	});
 
 	it("refreshes the text after a successful compaction only", async () => {
-		const harness = newHarness();
+		const harness = await newHarness();
 		const mounted = mount(harness, { name: "compact" });
 		write(harness.host.store, "project:alpha", "alpha fact");
 		register(harness, mounted);
@@ -420,7 +440,7 @@ describe("memory context", () => {
 	});
 
 	it("keeps the text after a write with no compaction", async () => {
-		const harness = newHarness();
+		const harness = await newHarness();
 		const mounted = mount(harness, { name: "idle" });
 		write(harness.host.store, "project:alpha", "alpha fact");
 		register(harness, mounted);
@@ -432,7 +452,7 @@ describe("memory context", () => {
 	});
 
 	it("gives an off subagent no context, and an off main agent a context", async () => {
-		const harness = newHarness();
+		const harness = await newHarness();
 		const child = mount(harness, {
 			name: "child",
 			profile: "child",
@@ -448,7 +468,7 @@ describe("memory context", () => {
 	});
 
 	it("gives a propose subagent the scope catalog in the slice", async () => {
-		const harness = newHarness();
+		const harness = await newHarness();
 		const mounted = mount(harness, { name: "propose", origin: "subagent" });
 		write(harness.host.store, "project:alpha", "alpha fact");
 		write(harness.host.store, "project:beta", "beta fact");
@@ -462,7 +482,7 @@ describe("memory context", () => {
 	});
 
 	it("keeps the context when the harness disables optional runtime context", async () => {
-		const harness = newHarness(false);
+		const harness = await newHarness(false);
 		const mounted = mount(harness, { name: "required" });
 		register(harness, mounted);
 
@@ -471,7 +491,7 @@ describe("memory context", () => {
 	});
 
 	it("renders the slice with no LLM service", async () => {
-		const harness = newHarness();
+		const harness = await newHarness();
 		const mounted = mount(harness, { name: "no-llm" });
 		write(harness.host.store, "project:alpha", "alpha fact");
 
@@ -483,7 +503,7 @@ describe("memory context", () => {
 	});
 
 	it("removes the context with the agent context", async () => {
-		const harness = newHarness();
+		const harness = await newHarness();
 		const mounted = mount(harness, { name: "dispose" });
 		register(harness, mounted);
 		const handle = vi.spyOn(harness.host.store, "handle");
@@ -511,7 +531,7 @@ function blocker(): string {
 
 describe("memory context of a store that does not open", () => {
 	it("keeps the snapshot at compaction after store loss and refreshes after recovery", async () => {
-		const harness = newHarness();
+		const harness = await newHarness();
 		try {
 			const mounted = mount(harness, { name: "store-loss" });
 			write(harness.host.store, "project:alpha", "original fact");
@@ -541,7 +561,7 @@ describe("memory context of a store that does not open", () => {
 	});
 
 	it("gives no section, then gives the memory after the open", async () => {
-		const harness = newHarness(true, blocker());
+		const harness = await newHarness(true, blocker());
 		expect(harness.host.storeState().ready).toBe(false);
 		const mounted = mount(harness, { name: "offline" });
 		const dispose = registerMemoryContext(
@@ -561,7 +581,7 @@ describe("memory context of a store that does not open", () => {
 	});
 
 	it("keeps a saved section unchanged while the store is not open", async () => {
-		const harness = newHarness(true, blocker());
+		const harness = await newHarness(true, blocker());
 		const mounted = mount(harness, {
 			name: "historic",
 			history: [

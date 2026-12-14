@@ -139,7 +139,7 @@ hasta que una persona la decide.
 
 ### Versión
 
-La versión mínima aceptada es DeepSeek Harness `0.2.2-rc.3`. El manifiesto acepta `>=0.2.2-rc.3 <0.3.0-0`.
+La versión mínima aceptada es DeepSeek Harness `0.3.0-alpha.1`. El manifiesto acepta `>=0.3.0-alpha.1 <0.4.0-0`.
 
 -----
 

@@ -25,6 +25,7 @@ import {
 	directionsData,
 	liveCounts,
 	loadView,
+	MemlensError,
 	nowIso,
 	renderContext,
 	type ScopeKey,
@@ -68,6 +69,12 @@ export function registerMemoryContext(
 			});
 			return () => {};
 		}
+		const systemPrompt = agent.ctx.get("systemPrompt");
+		if (systemPrompt === undefined)
+			throw new MemlensError(
+				"Data",
+				"The system-prompt service is not available.",
+			);
 		let text = saved ?? renderSlice(memory);
 
 		/** @purpose Install a new text, or keep the old text when the render gives the same text. */
@@ -83,7 +90,7 @@ export function registerMemoryContext(
 				chars: text.length,
 			});
 		};
-		const removeContext = agent.ctx.systemPrompt.context({
+		const removeContext = systemPrompt.context({
 			name: CONTEXT_NAME,
 			order: CONTEXT_ORDER,
 			required: true,

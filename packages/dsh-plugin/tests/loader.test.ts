@@ -15,10 +15,14 @@ import { Context } from "@deepseek-ai/cordis";
 import Loader from "@deepseek-ai/cordis-plugin-loader";
 import { type Agent, agentEvents } from "@deepseek-ai/dsh-agent";
 import { createScope, scopeOf } from "@deepseek-ai/dsh-scope";
+import PersistedSessionDataService from "@deepseek-ai/dsh-session-data-persisted";
+import SessionProjectionRegistry from "@deepseek-ai/dsh-session-projection";
+import SessionStore from "@deepseek-ai/dsh-session-store";
 import {
 	renderContextSections,
 	SystemPrompt,
 } from "@deepseek-ai/dsh-system-prompt";
+import * as NativeToolRegistry from "@deepseek-ai/dsh-tool-registry-native";
 import { ToolsService } from "@deepseek-ai/dsh-tools";
 import { TypertRegistry } from "@deepseek-ai/dsh-typert-registry";
 import { type ConsoleModel, note } from "@memlens/core";
@@ -76,8 +80,12 @@ it("restores a live agent through the built host entry", async () => {
 	vi.stubEnv("XDG_DATA_HOME", directory);
 	vi.stubEnv("MEMLENS_STORE", undefined);
 	root = new Context();
-	new SystemPrompt(root, {});
+	await root.plugin(SessionStore);
+	await root.plugin(PersistedSessionDataService);
+	await root.plugin(SessionProjectionRegistry);
+	await root.plugin(SystemPrompt, {});
 	await root.plugin(ToolsService, {});
+	await root.plugin(NativeToolRegistry);
 	root.provide("llm", {} as Context["llm"]);
 	await root.plugin(Loader, {
 		baseUrl: new URL("../package.json", import.meta.url).href,
@@ -245,8 +253,12 @@ it("skips the memory surface of one agent when its start fails", async () => {
 	vi.stubEnv("XDG_DATA_HOME", directory);
 	vi.stubEnv("MEMLENS_STORE", undefined);
 	root = new Context();
-	new SystemPrompt(root, {});
+	await root.plugin(SessionStore);
+	await root.plugin(PersistedSessionDataService);
+	await root.plugin(SessionProjectionRegistry);
+	await root.plugin(SystemPrompt, {});
 	await root.plugin(ToolsService, {});
+	await root.plugin(NativeToolRegistry);
 	root.provide("llm", {} as Context["llm"]);
 	await root.plugin(Loader, {
 		baseUrl: new URL("../package.json", import.meta.url).href,
@@ -295,14 +307,6 @@ it("skips the memory surface of one agent when its start fails", async () => {
 			{} as Parameters<typeof note.execute>[1],
 		),
 	).toMatchObject({ state: "live" });
-	root.tools.setExecutor({
-		describe: () => ({ schemas: [] }),
-		execute: async () => ({
-			results: [],
-			additionalContexts: [],
-			concluded: false,
-		}),
-	});
 	const sectionOf = async (key: object): Promise<string | undefined> => {
 		if (!root) throw new Error("The harness root is absent.");
 		const assembly = await root.systemPrompt.assemble({ scope: key });
@@ -322,8 +326,12 @@ it("keeps the host active when the store does not open, and gives the memory aft
 	vi.stubEnv("XDG_DATA_HOME", directory);
 	vi.stubEnv("MEMLENS_STORE", join(blocker, "store"));
 	root = new Context();
-	new SystemPrompt(root, {});
+	await root.plugin(SessionStore);
+	await root.plugin(PersistedSessionDataService);
+	await root.plugin(SessionProjectionRegistry);
+	await root.plugin(SystemPrompt, {});
 	await root.plugin(ToolsService, {});
+	await root.plugin(NativeToolRegistry);
 	root.provide("llm", {} as Context["llm"]);
 	await root.plugin(Loader, {
 		baseUrl: new URL("../package.json", import.meta.url).href,
@@ -350,14 +358,6 @@ it("keeps the host active when the store does not open, and gives the memory aft
 			{} as Parameters<typeof offline.execute>[1],
 		),
 	).rejects.toThrow(/not open/);
-	root.tools.setExecutor({
-		describe: () => ({ schemas: [] }),
-		execute: async () => ({
-			results: [],
-			additionalContexts: [],
-			concluded: false,
-		}),
-	});
 	const sectionOf = async (): Promise<string | undefined> => {
 		if (!root) throw new Error("The harness root is absent.");
 		const assembly = await root.systemPrompt.assemble({ scope: key });
@@ -426,8 +426,12 @@ it("restores the surface when the first respawn attempt of a recovered store fai
 	vi.stubEnv("XDG_DATA_HOME", directory);
 	vi.stubEnv("MEMLENS_STORE", join(blocker, "store"));
 	root = new Context();
-	new SystemPrompt(root, {});
+	await root.plugin(SessionStore);
+	await root.plugin(PersistedSessionDataService);
+	await root.plugin(SessionProjectionRegistry);
+	await root.plugin(SystemPrompt, {});
 	await root.plugin(ToolsService, {});
+	await root.plugin(NativeToolRegistry);
 	root.provide("llm", {} as Context["llm"]);
 	await root.plugin(Loader, {
 		baseUrl: new URL("../package.json", import.meta.url).href,
@@ -465,14 +469,6 @@ it("restores the surface when the first respawn attempt of a recovered store fai
 		},
 		{ timeout: 5000 },
 	);
-	root.tools.setExecutor({
-		describe: () => ({ schemas: [] }),
-		execute: async () => ({
-			results: [],
-			additionalContexts: [],
-			concluded: false,
-		}),
-	});
 	const online = root.tools.get("memory_note", key);
 	if (!online)
 		throw new Error("The note tool of the recovered agent is absent.");

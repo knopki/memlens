@@ -141,8 +141,8 @@ bis ein Mensch ihn entscheidet.
 
 ### Version
 
-Die niedrigste akzeptierte Version ist DeepSeek Harness `0.2.2-rc.3`. Das Manifest akzeptiert
-`>=0.2.2-rc.3 <0.3.0-0`.
+Die niedrigste akzeptierte Version ist DeepSeek Harness `0.3.0-alpha.1`. Das Manifest akzeptiert
+`>=0.3.0-alpha.1 <0.4.0-0`.
 
 -----
 

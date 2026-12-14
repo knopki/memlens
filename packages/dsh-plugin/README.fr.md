@@ -140,7 +140,7 @@ ouverte jusqu'à ce qu'un humain la décide.
 
 ### Version
 
-La version minimale acceptée est DeepSeek Harness `0.2.2-rc.3`. Le manifeste accepte `>=0.2.2-rc.3 <0.3.0-0`.
+La version minimale acceptée est DeepSeek Harness `0.3.0-alpha.1`. Le manifeste accepte `>=0.3.0-alpha.1 <0.4.0-0`.
 
 -----
 

@@ -17,7 +17,11 @@ import { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import type { UserMessage } from "@deepseek-ai/dsh-llm";
 import { createScope, type Scope, type ScopeKey } from "@deepseek-ai/dsh-scope";
+import PersistedSessionDataService from "@deepseek-ai/dsh-session-data-persisted";
+import SessionProjectionRegistry from "@deepseek-ai/dsh-session-projection";
+import SessionStore from "@deepseek-ai/dsh-session-store";
 import SystemPrompt from "@deepseek-ai/dsh-system-prompt";
+import * as NativeToolRegistry from "@deepseek-ai/dsh-tool-registry-native";
 import {
 	type ToolDefinition,
 	ToolsService,
@@ -159,8 +163,12 @@ beforeEach(async () => {
 	process.env.HOME = rootDir;
 	delete process.env.MEMLENS_STORE;
 	root = new Context();
-	root.plugin(SystemPrompt, {});
-	root.plugin(ToolsService, {});
+	await root.plugin(SessionStore);
+	await root.plugin(PersistedSessionDataService);
+	await root.plugin(SessionProjectionRegistry);
+	await root.plugin(SystemPrompt, {});
+	await root.plugin(ToolsService, {});
+	await root.plugin(NativeToolRegistry);
 	await settle();
 	host = new Memlens(root, {});
 });
@@ -266,7 +274,7 @@ function render(
 /** List the tool names that one agent scope sees. */
 function names(subject: Subject): string[] {
 	return root.tools
-		.definitions(subject.key)
+		.getAll(subject.key)
 		.map((definition) => definition.name)
 		.sort();
 }
@@ -1157,7 +1165,7 @@ describe("memory tools of one agent", () => {
 
 		await main.scope.dispose();
 
-		expect(root.tools.definitions(main.key)).toHaveLength(0);
+		expect(root.tools.getAll(main.key)).toHaveLength(0);
 	});
 
 	it("names the address form and the review rule in its description", () => {
