@@ -1083,6 +1083,33 @@ describe("note actions", () => {
 		expect(row.review_at).toBe("2026-12-01T00:00:00.000Z");
 	});
 
+	it("keeps the body and the document that an amendment omits", () => {
+		const store = newStore();
+		addNote(store, {
+			pos: 0,
+			body: "body",
+			longform: "# Document\n\nText.",
+		});
+		const host = actionHost(store);
+		consoleAction(
+			host,
+			{ action: "amend", target: "project:a#0", refs: "doc:one" },
+			"project:a",
+		);
+		const kept = opened(host, "project:a#0");
+		expect(kept.body).toBe("body");
+		expect(kept.longform).toBe("# Document\n\nText.");
+		expect(kept.refs).toEqual(["doc:one"]);
+		consoleAction(
+			host,
+			{ action: "amend", target: "project:a#0", body: "changed" },
+			"project:a",
+		);
+		const changed = opened(host, "project:a#0");
+		expect(changed.body).toBe("changed");
+		expect(changed.longform).toBe("# Document\n\nText.");
+	});
+
 	it("keeps the stored text of an unchanged time", () => {
 		const store = newStore();
 		addNote(store, {

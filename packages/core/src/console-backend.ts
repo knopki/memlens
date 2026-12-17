@@ -437,6 +437,7 @@ function applyRecordAction(
  * @purpose Let a human correct one note.
  * @invariants The note changes before its targets link, so a note that moves takes the targets of
  *   the destination scope.
+ * @invariants The body and the document that the request omits keep their stored text.
  */
 function amendRecord(host: ConsoleHost, record: Note, fields: Fields): void {
 	const destination = text(fields, "dest") || record.scope;
@@ -453,8 +454,10 @@ function amendRecord(host: ConsoleHost, record: Note, fields: Fields): void {
 		amendTx(tx, {
 			id: record.id,
 			scope: destScope,
-			body: text(fields, "body"),
-			longform: text(fields, "longform"),
+			...(fields.body === undefined ? {} : { body: text(fields, "body") }),
+			...(fields.longform === undefined
+				? {}
+				: { longform: text(fields, "longform") }),
 			...(kind ? { kind: noteKind(kind) } : {}),
 			...(ts ? { ts } : {}),
 			...(refs === undefined ? {} : { refs }),
