@@ -43,4 +43,10 @@ minimumReleaseAgeExclude:
 
 versioning:
   fixed:
-    - ["@memlens/cli", "@memlens/core", "@memlens/dsh-plugin", "@memlens/ui"]
+    - [
+        "@memlens/root",
+        "@memlens/cli",
+        "@memlens/core",
+        "@memlens/dsh-plugin",
+        "@memlens/ui",
+      ]
