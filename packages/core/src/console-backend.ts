@@ -433,7 +433,11 @@ function applyRecordAction(
 // #endregion FUNC_applyRecordAction
 
 // #region FUNC_amendRecord
-/** @purpose Let a human correct one note. */
+/**
+ * @purpose Let a human correct one note.
+ * @invariants The note changes before its targets link, so a note that moves takes the targets of
+ *   the destination scope.
+ */
 function amendRecord(host: ConsoleHost, record: Note, fields: Fields): void {
 	const destination = text(fields, "dest") || record.scope;
 	const kind = text(fields, "kind");
@@ -446,7 +450,6 @@ function amendRecord(host: ConsoleHost, record: Note, fields: Fields): void {
 		(target) => targetRecord(host, destScope, target).id,
 	);
 	host.store.publish((tx) => {
-		if (targets.length > 0) linkSupersedesTx(tx, record.id, targets);
 		amendTx(tx, {
 			id: record.id,
 			scope: destScope,
@@ -456,6 +459,7 @@ function amendRecord(host: ConsoleHost, record: Note, fields: Fields): void {
 			...(ts ? { ts } : {}),
 			...(refs === undefined ? {} : { refs }),
 		});
+		if (targets.length > 0) linkSupersedesTx(tx, record.id, targets);
 		if (reviewAt !== undefined) reviewTx(tx, { id: record.id, reviewAt });
 	});
 }

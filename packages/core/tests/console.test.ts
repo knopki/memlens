@@ -960,6 +960,81 @@ describe("note actions", () => {
 		).toEqual({ state: "hidden", superseded_by: row.id });
 	});
 
+	it("moves a note and supersedes a target of the destination scope", () => {
+		const store = newStore();
+		addNote(store, { scope: "project:b", pos: 0, body: "target" });
+		addNote(store, { pos: 0, body: "own" });
+		const host = actionHost(store);
+		expect(
+			consoleAction(
+				host,
+				{
+					action: "amend",
+					target: "project:a#0",
+					dest: "project:b",
+					body: "own body",
+					supersedes: "project:b#0",
+				},
+				"project:a",
+			),
+		).toEqual({ ok: true });
+		expect(
+			store
+				.handle()
+				.prepare(
+					"SELECT scope, body FROM notes WHERE id = 'id-2026-11-10-project:a-0000'",
+				)
+				.get(),
+		).toEqual({ scope: "project:b", body: "own body" });
+		expect(
+			store
+				.handle()
+				.prepare(
+					"SELECT state, superseded_by FROM notes WHERE id = 'id-2026-11-10-project:b-0000'",
+				)
+				.get(),
+		).toEqual({
+			state: "hidden",
+			superseded_by: "id-2026-11-10-project:a-0000",
+		});
+	});
+
+	it("refuses a supersede target of the source scope when the note moves", () => {
+		const store = newStore();
+		addNote(store, { pos: 0, body: "target" });
+		addNote(store, { pos: 1, body: "own" });
+		const host = actionHost(store);
+		expect(() =>
+			consoleAction(
+				host,
+				{
+					action: "amend",
+					target: "project:a#1",
+					dest: "project:b",
+					body: "own body",
+					supersedes: "project:a#0",
+				},
+				"project:a",
+			),
+		).toThrow(/another scope/);
+		expect(
+			store
+				.handle()
+				.prepare(
+					"SELECT scope, body FROM notes WHERE id = 'id-2026-11-10-project:a-0001'",
+				)
+				.get(),
+		).toEqual({ scope: "project:a", body: "own" });
+		expect(
+			store
+				.handle()
+				.prepare(
+					"SELECT state, superseded_by FROM notes WHERE id = 'id-2026-11-10-project:a-0000'",
+				)
+				.get(),
+		).toEqual({ state: "live", superseded_by: null });
+	});
+
 	it("clears links and keeps a review time when no new date is supplied", () => {
 		const store = newStore();
 		addNote(store, {
