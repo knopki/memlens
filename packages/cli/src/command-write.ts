@@ -21,6 +21,7 @@ import type { DueRecord, Note, NoteKind, ScopeKey } from "@memlens/core";
 import {
 	addDaysAtTime,
 	amendWithSupersedes,
+	concreteScopeKey,
 	dayOf,
 	dueRecords,
 	hide,
@@ -380,7 +381,8 @@ export async function redactCommand(
 /**
  * @purpose Apply one correction to a record, so a user fixes a note without a new note.
  * @invariants The address scope gives the current scope of the record. The flag --scope gives the
- *   destination scope, and it also names the current scope when the address holds none.
+ *   destination scope, and it also names the current scope when the address holds none. The
+ *   destination scope holds no scope pattern.
  * @invariants Supersede targets take the address form, and they resolve in the destination scope.
  *   Each target takes the amended note as its supersede link.
  */
@@ -402,10 +404,13 @@ export async function amendCommand(
 			input.target,
 			input.scope ?? null,
 		);
-		const target =
+		const destination =
 			input.scope === undefined
-				? scope
+				? null
 				: (normalizeScopeKey(input.scope) as ScopeKey);
+		if (destination !== null && !concreteScopeKey(destination))
+			throw new MemlensError("Data", "The scope key is not valid.");
+		const target = destination ?? scope;
 		if (!validateScopeKey(target))
 			throw new MemlensError("Data", "The scope key is not valid.");
 		if (!profileLists(runtime, target))
@@ -444,7 +449,7 @@ export async function amendCommand(
 // #region FUNC_moveCommand
 /**
  * @purpose Move a scope from the terminal, so a user corrects many notes with one command.
- * @invariants Both scope keys must match the profile, including an empty destination or source.
+ * @invariants Both scope keys must be concrete and must match the profile. An empty scope is valid.
  * @invariants The answer names both scopes, the moved count, and each cleared source address.
  */
 export async function moveCommand(
@@ -458,7 +463,7 @@ export async function moveCommand(
 ): Promise<string> {
 	const source = normalizeScopeKey(input.source) as ScopeKey;
 	const destination = normalizeScopeKey(input.destination) as ScopeKey;
-	if (!validateScopeKey(source) || !validateScopeKey(destination))
+	if (!concreteScopeKey(source) || !concreteScopeKey(destination))
 		throw new MemlensError("Data", "The scope key is not valid.");
 	return withRuntime(io, input.store, async (runtime) => {
 		for (const scope of [source, destination]) {

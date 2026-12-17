@@ -820,6 +820,18 @@ describe("memory tools of one agent", () => {
 		expect(scopeNotes(host.store, "user:notes")).toHaveLength(1);
 	});
 
+	it("refuses a scope pattern on the write tool", async () => {
+		const main = subject("pattern", "all");
+		await expect(
+			call(main, "memory_note", {
+				body: "The note of a pattern.",
+				scope: "user:*",
+			}),
+		).rejects.toThrow("The scope key is not valid.");
+		expect(pending(host.store)).toEqual([]);
+		expect(scopeNotes(host.store, "user:*")).toEqual([]);
+	});
+
 	it("finds no note when the profile matches no live scope", async () => {
 		seed("p:private", "The private decision.");
 		seed("p:work", "The work decision.");

@@ -1110,6 +1110,21 @@ describe("note actions", () => {
 		expect(changed.longform).toBe("# Document\n\nText.");
 	});
 
+	it("refuses a scope pattern as the destination of an amendment", () => {
+		const store = newStore();
+		addNote(store, { pos: 0, body: "own" });
+		const host = actionHost(store);
+		expect(() =>
+			consoleAction(
+				host,
+				{ action: "amend", target: "project:a#0", dest: "project:*" },
+				"project:a",
+			),
+		).toThrow(/The scope key is invalid/);
+		const row = opened(host, "project:a#0");
+		expect(row.scope).toBe("project:a");
+	});
+
 	it("keeps the stored text of an unchanged time", () => {
 		const store = newStore();
 		addNote(store, {
