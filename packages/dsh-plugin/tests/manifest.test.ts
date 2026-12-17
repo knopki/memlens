@@ -171,7 +171,7 @@ describe("plugin manifest", () => {
 		expect(manifest.devDependencies?.["@memlens/core"]).toBe("workspace:*");
 		expect(manifest.devDependencies?.["@memlens/ui"]).toBe("workspace:*");
 		expect(manifest.devDependencies?.["@deepseek-ai/schemastery"]).toBe(
-			"^3.20.0",
+			"^3.20.1",
 		);
 	});
 
@@ -179,7 +179,7 @@ describe("plugin manifest", () => {
 		expect(manifest.peerDependencies?.["@deepseek-ai/cordis"]).toBe(
 			"^4.2.0-alpha.4",
 		);
-		expect(manifest.devDependencies?.["@deepseek-ai/cordis"]).toBe("4.2.0");
+		expect(manifest.devDependencies?.["@deepseek-ai/cordis"]).toBe("4.2.1");
 		expect(manifest.peerDependencies?.["@deepseek-ai/schemastery"]).toBe(
 			"^3.20.0-alpha.4",
 		);
@@ -188,7 +188,7 @@ describe("plugin manifest", () => {
 
 		for (const [name, range] of Object.entries(DSH_PEERS)) {
 			expect(manifest.peerDependencies?.[name]).toBe(range);
-			expect(manifest.devDependencies?.[name]).toBe("0.3.0-rc.2");
+			expect(manifest.devDependencies?.[name]).toBe("0.3.0-rc.4");
 		}
 	});
 
@@ -203,7 +203,7 @@ describe("plugin manifest", () => {
 	it("keeps the loader as a development dependency only", () => {
 		expect(
 			manifest.devDependencies?.["@deepseek-ai/cordis-plugin-loader"],
-		).toBe("^1.2.0");
+		).toBe("^1.2.1");
 		expect(
 			manifest.peerDependencies?.["@deepseek-ai/cordis-plugin-loader"],
 		).toBe(undefined);
