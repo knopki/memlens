@@ -12,6 +12,7 @@ import type { ContentBlock } from "@deepseek-ai/dsh-llm";
 import {
 	addDaysAtTime,
 	checkedScope as checkedStoreScope,
+	concreteScopeKey,
 	listed,
 	liveCounts,
 	MAX_ADD_DAYS,
@@ -229,6 +230,19 @@ export function checkedScope(memory: AgentMemory, raw: string): ScopeKey {
 	return scope;
 }
 // #endregion FUNC_checkedScope
+
+// #region FUNC_writeScope
+/**
+ * @purpose Give the scope key of one write request, so no request writes a scope pattern as the
+ *   scope of a row.
+ */
+export function writeScope(raw: string): ScopeKey {
+	const scope = checkedStoreScope(raw);
+	if (!concreteScopeKey(scope))
+		throw new MemlensError("Data", "The scope key is not valid.");
+	return scope;
+}
+// #endregion FUNC_writeScope
 
 // #region FUNC_visibleScopeList
 /**

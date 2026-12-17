@@ -18,7 +18,7 @@
 
 import { debuglog } from "node:util";
 import { z } from "zod";
-import { listed } from "./config/glob.js";
+import { concreteScopeKey, listed } from "./config/glob.js";
 import type { ConsoleModel } from "./console.js";
 import {
 	CONSOLE_SCREENS,
@@ -40,7 +40,6 @@ import {
 	openNote,
 	openRange,
 } from "./domain/reads.js";
-import { validateScopeKey } from "./domain/scope.js";
 import { resolveTarget } from "./domain/target.js";
 import { addDaysAtTime, nowIso, parseNoteTime } from "./domain/time.js";
 import { alignedRangeOf } from "./domain/tree.js";
@@ -118,13 +117,15 @@ function isoField(fields: Fields, key: string): string | undefined {
 }
 
 // #region FUNC_allowedScope
-/** @purpose Refuse a scope outside the profile of the host, so one request changes no record of
- *   another profile. */
+/**
+ * @purpose Refuse a scope pattern and a scope outside the profile of the host. Thus one request
+ *   writes no pattern as a scope and changes no record of another profile.
+ */
 export function allowedScope(
 	host: Pick<ConsoleHost, "config">,
 	raw: string,
 ): ScopeKey {
-	if (!validateScopeKey(raw))
+	if (!concreteScopeKey(raw))
 		throw new MemlensError("Usage", "The scope key is invalid.");
 	const key = raw as ScopeKey;
 	if (!listed(host.config.profile.scopes, key))

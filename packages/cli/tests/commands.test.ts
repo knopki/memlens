@@ -283,6 +283,8 @@ describe("@memlens/cli commands", () => {
 		for (const [src, dst] of [
 			["bad", "project:dst"],
 			["project:src", "bad"],
+			["project:*", "project:dst"],
+			["project:src", "project:*"],
 		] as const) {
 			expect((await run(test, "move", src, dst)).code).toBe(1);
 		}
@@ -1116,6 +1118,15 @@ describe("@memlens/cli commands", () => {
 		await run(test, "note", "First text", "--scope", "project:acme/x");
 		const bad = await run(test, "amend", "project:acme/x#0", "--scope", "bad");
 		expect(bad.code).toBe(1);
+		const pattern = await run(
+			test,
+			"amend",
+			"project:acme/x#0",
+			"--scope",
+			"project:*",
+		);
+		expect(pattern.code).toBe(1);
+		expect(pattern.err).toContain("The scope key is not valid.");
 		const unlisted = await run(
 			test,
 			"amend",
@@ -1735,7 +1746,18 @@ describe("@memlens/cli commands", () => {
 		);
 		expect(refused.code).toBe(1);
 		expect(refused.err).toContain("The scope key is not valid.");
+		const pattern = await run(
+			second,
+			"import",
+			"--in",
+			input,
+			"--as",
+			"project:*",
+		);
+		expect(pattern.code).toBe(1);
+		expect(pattern.err).toContain("The scope key is not valid.");
 		const found = await run(second, "find", "Move");
 		expect(found.out).not.toContain("myproject");
+		expect(found.out).not.toContain("project:*");
 	});
 });
