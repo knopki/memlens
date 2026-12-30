@@ -137,7 +137,7 @@ decidir.
 
 ### Versão
 
-A versão mínima aceita é DeepSeek Harness `0.3.0-alpha.1`. O manifesto aceita `>=0.3.0-alpha.1 <0.4.0-0`.
+A versão mínima aceita é DeepSeek Harness `0.3.0-alpha.1`. O manifesto aceita `>=0.3.0-alpha.1 <0.4.2-0`.
 
 -----
 

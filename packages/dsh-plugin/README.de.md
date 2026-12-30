@@ -142,7 +142,7 @@ bis ein Mensch ihn entscheidet.
 ### Version
 
 Die niedrigste akzeptierte Version ist DeepSeek Harness `0.3.0-alpha.1`. Das Manifest akzeptiert
-`>=0.3.0-alpha.1 <0.4.0-0`.
+`>=0.3.0-alpha.1 <0.4.2-0`.
 
 -----
 

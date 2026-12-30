@@ -13,6 +13,7 @@
 import { randomUUID } from "node:crypto";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { MessageId } from "@deepseek-ai/dsh-llm";
+import type {} from "@deepseek-ai/dsh-llm/types";
 import type {} from "@deepseek-ai/dsh-session";
 import type {} from "@deepseek-ai/dsh-tools";
 import type { ResolvedConfig } from "@memlens/core";
@@ -21,7 +22,7 @@ import type { AgentMemory } from "./service.js";
 /** The resolved nudge settings of one agent. */
 type NudgeSettings = ResolvedConfig["nudge"];
 
-declare module "@deepseek-ai/dsh-llm" {
+declare module "@deepseek-ai/dsh-llm/types" {
 	interface MessageSourceMap {
 		/** The nudge line of the memlens plugin. */
 		"memlens-nudge": { kind: "memlens-nudge" };
