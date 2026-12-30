@@ -14,6 +14,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LANGS } from "@memlens/ui";
+import { satisfies } from "semver";
 import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 
@@ -50,16 +51,20 @@ const manifest = JSON.parse(
 	readFileSync(join(root, "package.json"), "utf8"),
 ) as Manifest;
 
+/** The corridor of each DeepSeek Harness line that this plugin supports. */
+const DSH_CORRIDOR =
+	">=0.3.0-alpha.1 <0.4.2-0 || >=0.4.0-0 <0.4.2-0 || >=0.4.1-0 <0.4.2-0";
+
 /** The service packages that the host entry imports at run time. */
 const DSH_PEERS: Record<string, string> = {
-	"@deepseek-ai/dsh-agent": ">=0.3.0-alpha.1 <0.4.2-0",
-	"@deepseek-ai/dsh-llm": ">=0.3.0-alpha.1 <0.4.2-0",
-	"@deepseek-ai/dsh-scope": ">=0.3.0-alpha.1 <0.4.2-0",
-	"@deepseek-ai/dsh-session": ">=0.3.0-alpha.1 <0.4.2-0",
-	"@deepseek-ai/dsh-system-prompt": ">=0.3.0-alpha.1 <0.4.2-0",
-	"@deepseek-ai/dsh-tools": ">=0.3.0-alpha.1 <0.4.2-0",
-	"@deepseek-ai/dsh-typert-protocol": ">=0.3.0-alpha.1 <0.4.2-0",
-	"@deepseek-ai/dsh-typert-registry": ">=0.3.0-alpha.1 <0.4.2-0",
+	"@deepseek-ai/dsh-agent": DSH_CORRIDOR,
+	"@deepseek-ai/dsh-llm": DSH_CORRIDOR,
+	"@deepseek-ai/dsh-scope": DSH_CORRIDOR,
+	"@deepseek-ai/dsh-session": DSH_CORRIDOR,
+	"@deepseek-ai/dsh-system-prompt": DSH_CORRIDOR,
+	"@deepseek-ai/dsh-tools": DSH_CORRIDOR,
+	"@deepseek-ai/dsh-typert-protocol": DSH_CORRIDOR,
+	"@deepseek-ai/dsh-typert-registry": DSH_CORRIDOR,
 };
 
 /** Read one export target as an object with the type and the default paths. */
@@ -177,13 +182,13 @@ describe("plugin manifest", () => {
 
 	it("mirrors each host peer in the development dependencies", () => {
 		expect(manifest.peerDependencies?.["@deepseek-ai/cordis"]).toBe(
-			">=4.2.0-alpha.4 <4.4.0-0",
+			">=4.2.0-alpha.4 <4.4.0-0 || >=4.2.2-0 <4.4.0-0 || >=4.3.1-0 <4.4.0-0",
 		);
 		expect(manifest.devDependencies?.["@deepseek-ai/cordis"]).toBe(
 			"4.3.1-alpha.1",
 		);
 		expect(manifest.peerDependencies?.["@deepseek-ai/schemastery"]).toBe(
-			">=3.20.0-alpha.4 <3.22.0-0",
+			">=3.20.0-alpha.4 <3.22.0-0 || >=3.20.2-0 <3.22.0-0 || >=3.21.1-0 <3.22.0-0",
 		);
 		expect(manifest.peerDependencies?.zod).toBe("^4.6.6");
 		expect(manifest.devDependencies?.zod).toBe("4.6.6");
@@ -191,6 +196,27 @@ describe("plugin manifest", () => {
 		for (const [name, range] of Object.entries(DSH_PEERS)) {
 			expect(manifest.peerDependencies?.[name]).toBe(range);
 			expect(manifest.devDependencies?.[name]).toBe("0.4.1-alpha.1");
+		}
+	});
+
+	it("accepts the pinned prerelease of each host peer range", () => {
+		// A range holds a prerelease only through a comparator on the same tuple.
+		// The pinned host versions are 4.3.1-alpha.1, 3.21.1-alpha.1, and
+		// 0.4.1-alpha.1, so each range must hold them.
+		expect(
+			satisfies(
+				"4.3.1-alpha.1",
+				manifest.peerDependencies?.["@deepseek-ai/cordis"] ?? "",
+			),
+		).toBe(true);
+		expect(
+			satisfies(
+				"3.21.1-alpha.1",
+				manifest.peerDependencies?.["@deepseek-ai/schemastery"] ?? "",
+			),
+		).toBe(true);
+		for (const [name, range] of Object.entries(DSH_PEERS)) {
+			expect(satisfies("0.4.1-alpha.1", range), name).toBe(true);
 		}
 	});
 
@@ -212,7 +238,10 @@ describe("plugin manifest", () => {
 	});
 
 	it("accepts the DeepSeek Harness 0.3 and 0.4 lines", () => {
-		expect(manifest.engines?.dsh).toBe(">=0.3.0-alpha.1 <0.4.2-0");
+		expect(manifest.engines?.dsh).toBe(DSH_CORRIDOR);
+		expect(satisfies("0.4.1-alpha.1", manifest.engines?.dsh ?? "")).toBe(true);
+		expect(satisfies("0.3.0-rc.4", manifest.engines?.dsh ?? "")).toBe(true);
+		expect(satisfies("0.4.2-0", manifest.engines?.dsh ?? "")).toBe(false);
 		expect(manifest.engines?.node).toBeTruthy();
 	});
 });
