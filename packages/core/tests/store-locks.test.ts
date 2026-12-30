@@ -67,11 +67,9 @@ interface Child {
 
 /** @purpose Run one child script, and pipe its input and output to the test. */
 function run(script: string): Child {
-	const proc = spawn(
-		process.execPath,
-		["--experimental-transform-types", "--input-type=module", "-e", script],
-		{ stdio: ["pipe", "pipe", "pipe"] },
-	);
+	const proc = spawn(process.execPath, ["--input-type=module", "-e", script], {
+		stdio: ["pipe", "pipe", "pipe"],
+	});
 	const lines: string[] = [];
 	const waiters: ((line: string) => void)[] = [];
 	let buffer = "";
@@ -211,9 +209,9 @@ const CORE_ENTRY = pathToFileURL(
 
 /**
  * @purpose Teach a child to load the TypeScript source, which the source imports as ".js".
- * @invariants Node strips and transforms the types. The hook maps each ".js" import to its ".ts" file.
- * @invariants The flag is required, because a constructor parameter property needs a transform.
+ * @invariants Node strips the types. The hook maps each ".js" import to its ".ts" file.
  * @invariants The script imports the library after this preamble, because a static import runs first.
+ * @invariants The source holds no constructor parameter properties, so the default type stripping loads it.
  */
 const SOURCE_PREAMBLE = `
 import { registerHooks } from "node:module";
