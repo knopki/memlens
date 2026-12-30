@@ -40,8 +40,11 @@ const NOTE_TOOL = "memory_note";
 export class NudgeCounters {
 	private toolCalls = 0;
 	private turns = 0;
+	config: NudgeSettings;
 
-	constructor(public config: NudgeSettings) {}
+	constructor(config: NudgeSettings) {
+		this.config = config;
+	}
 
 	current(): { readonly toolCalls: number; readonly turns: number } {
 		return { toolCalls: this.toolCalls, turns: this.turns };

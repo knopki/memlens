@@ -231,12 +231,22 @@ export class Store {
  * @invariants The transaction owns every statement of the change. The caller writes no BEGIN.
  */
 export class Tx {
+	readonly db: DatabaseSync;
+	readonly store: string;
+	readonly version: Version;
+	readonly clock: ClockState;
+
 	constructor(
-		readonly db: DatabaseSync,
-		readonly store: string,
-		readonly version: Version,
-		readonly clock: ClockState,
-	) {}
+		db: DatabaseSync,
+		store: string,
+		version: Version,
+		clock: ClockState,
+	) {
+		this.db = db;
+		this.store = store;
+		this.version = version;
+		this.clock = clock;
+	}
 
 	// #region METHOD_mintId
 	/**

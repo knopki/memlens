@@ -178,14 +178,20 @@ export class MemoryWorker {
 	/** State whether a call of the pass met the call limit of one hour. */
 	private rateDenied = false;
 	private readonly journal: WorkerEvent[] = [];
+	private readonly store: Store;
+	private readonly llm: WorkerLlm;
+	private readonly onRetire?: () => void;
 
 	constructor(
 		ctx: Context,
-		private readonly store: Store,
+		store: Store,
 		inputs: WorkerInputs,
-		private readonly llm: WorkerLlm,
-		private readonly onRetire?: () => void,
+		llm: WorkerLlm,
+		onRetire?: () => void,
 	) {
+		this.store = store;
+		this.llm = llm;
+		if (onRetire !== undefined) this.onRetire = onRetire;
 		this.inputs = inputs;
 		this.rate = new RateWindow(inputs.compaction.maxCallsPerHour);
 		if (!hasRoute(inputs.compaction)) {
