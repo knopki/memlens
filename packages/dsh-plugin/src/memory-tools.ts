@@ -17,6 +17,7 @@ import { debuglog } from "node:util";
 import { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
+import type {} from "@deepseek-ai/dsh-llm/types";
 import type { ToolDefinition } from "@deepseek-ai/dsh-tools";
 import {
 	dayOf,
@@ -218,7 +219,7 @@ export function registerMemoryTools(
 }
 // #endregion FUNC_registerMemoryTools
 
-declare module "@deepseek-ai/dsh-llm" {
+declare module "@deepseek-ai/dsh-llm/types" {
 	interface MessageSourceMap {
 		/** The proposals of a subagent, reported to its parent. */
 		memlens: {
